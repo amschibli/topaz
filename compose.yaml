@@ -1,0 +1,22 @@
+# Docker finds the data by the names of the project and the volume. Under other names, Topaz would start empty.
+name: topaz
+services:
+  topaz:
+    build: .
+    image: topaz
+    restart: unless-stopped
+    # Topaz does not run as root and needs no special rights.
+    cap_drop: [ALL]
+    # Set these values in a file named .env, see .env.example. Other changes belong in compose.override.yaml, see its example.
+    ports:
+      - "${TOPAZ_BIND:-127.0.0.1}:${TOPAZ_PORT:-18000}:18000"
+    environment:
+      TOPAZ_TRUST_PROXY: ${TOPAZ_TRUST_PROXY:-}
+      # Days for which nightly backups are kept, 0 for none.
+      TOPAZ_BACKUP_KEEP: ${TOPAZ_BACKUP_KEEP:-7}
+    volumes:
+      - data:/data
+    logging:
+      options: { max-size: 10m, max-file: "3" }
+volumes:
+  data:

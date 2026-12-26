@@ -1,0 +1,60 @@
+import { expect, it } from 'vitest'
+import { readQuick } from '../src/calendar/quick.ts'
+
+// A Saturday.
+const NOW = new Date(2026, 11, 26, 15, 0)
+const read = (s: string, monthFirst = false) => {
+  const q = readQuick(s, NOW, 60, monthFirst)
+  return [q.title, q.start && (q.allDay ? q.start : `${q.start.replace('T', ' ')}-${q.end!.slice(0, 10) === q.start.slice(0, 10) ? q.end!.slice(11) : q.end!.replace('T', ' ')}`), q.location, q.repeat].map(x => x ?? '').join(' | ').replace(/( \| )+$/, '')
+}
+
+it('reads a line in English', () => {
+  expect(read('Maths exam Friday 10:00 room 204')).toBe('Maths exam | 2027-01-01 10:00-11:00 | room 204')
+  expect(read('Dentist tomorrow at 3')).toBe('Dentist | 2026-12-27 15:00-16:00')
+  expect(read('Team meeting Mon 9-10:30 @ Café Central')).toBe('Team meeting | 2026-12-28 09:00-10:30 | Café Central')
+  expect(read('Call Ana today 5pm for 30 min')).toBe('Call Ana | 2026-12-26 17:00-17:30')
+  expect(read('Workshop January 14 from 10 to 4pm')).toBe('Workshop | 2027-01-14 10:00-16:00')
+  expect(read('Trip 3rd of May')).toBe('Trip | 2027-05-03')
+  expect(read('Standup every Monday 9:15 for 15 minutes')).toBe('Standup | 2026-12-28 09:15-09:30 |  | WEEKLY')
+  expect(read('Cinema tonight at 8')).toBe('Cinema | 2026-12-26 20:00-21:00')
+  expect(read('Review 2027-02-03 14:00-15:00, Room B12')).toBe('Review | 2027-02-03 14:00-15:00 | Room B12')
+  expect(read('Maintenance 23:00-01:00 tomorrow')).toBe('Maintenance | 2026-12-27 23:00-2026-12-28 01:00')
+  expect(read('Report in 2 weeks')).toBe('Report | 2027-01-09')
+  expect(read('Lunch day after tomorrow at noon')).toBe('Lunch | 2026-12-28 12:00-13:00')
+})
+it('reads a line in German', () => {
+  expect(read('Matheprüfung Freitag 10:00 Zimmer 204')).toBe('Matheprüfung | 2027-01-01 10:00-11:00 | Zimmer 204')
+  expect(read('Zahnarzt am 12.1. um 14 Uhr')).toBe('Zahnarzt | 2027-01-12 14:00-15:00')
+  expect(read('Zahnarzt morgen 14-15 Uhr')).toMatch(/^Zahnarzt \| \S+ 14:00-15:00$/)
+  expect(read('Sitzung Di 10.30 im Raum 3.12')).toBe('Sitzung | 2026-12-29 10:30-11:30 | Raum 3.12')
+  expect(read('Training jeden Donnerstag von 18 bis 19.30 Uhr')).toBe('Training | 2026-12-31 18:00-19:30 |  | WEEKLY')
+  expect(read('Übung übermorgen 8-9.45')).toBe('Übung | 2026-12-28 08:00-09:45')
+  expect(read('Essen heute Abend')).toBe('Essen | 2026-12-26 19:00-20:00')
+  expect(read('Abgabe 3. März 2027')).toBe('Abgabe | 2027-03-03')
+  expect(read('Lerngruppe morgen 10h für 1,5 Stunden')).toBe('Lerngruppe | 2026-12-27 10:00-11:30')
+  expect(read('Besprechung nächste Woche Mittwoch 9:00')).toBe('Besprechung | 2026-12-30 09:00-10:00')
+  expect(read('Geburtstag Ana 14. Juni jährlich')).toBe('Geburtstag Ana | 2027-06-14 |  | YEARLY')
+})
+it('leaves words alone that only look like a day, a time or a place', () => {
+  expect(read('Do homework for chapter 3-5')).toBe('Do homework for chapter 3-5')
+  expect(read('Sun protection talk')).toBe('Sun protection talk')
+  expect(read('Clean the room a bit')).toBe('Clean the room a bit')
+  expect(read('Upgrade to version 2.10')).toBe('Upgrade to version 2.10')
+  expect(read('Montageanleitung lesen')).toBe('Montageanleitung lesen')
+  expect(read('May I help')).toBe('May I help')
+  expect(read('Day 31.2. does not exist')).toBe('Day 31.2. does not exist')
+  expect(read('')).toBe('')
+})
+it('chooses the next time that is not over', () => {
+  expect(read('Tea 14:00')).toBe('Tea | 2026-12-27 14:00-15:00')
+  expect(read('Tea 16:00')).toBe('Tea | 2026-12-26 16:00-17:00')
+  expect(read('Tea Saturday 16:00')).toBe('Tea | 2026-12-26 16:00-17:00')
+  expect(read('Tea Saturday 9:00')).toBe('Tea | 2027-01-02 09:00-10:00')
+  expect(read('Tea next Saturday 16:00')).toBe('Tea | 2027-01-02 16:00-17:00')
+  expect(read('Tea next week')).toBe('Tea | 2027-01-02')
+  expect(read('Tea 26.12.')).toBe('Tea | 2026-12-26')
+  expect(read('Tea 24.12.')).toBe('Tea | 2027-12-24')
+  expect(read('Tea 1/2')).toBe('Tea | 2027-02-01')
+  expect(read('Tea 1/2', true)).toBe('Tea | 2027-01-02')
+  expect(read('Tea 12/31')).toBe('Tea | 2026-12-31')
+})

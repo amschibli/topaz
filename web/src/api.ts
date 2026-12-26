@@ -1,0 +1,249 @@
+import type { AuthenticationResponseJSON, PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON, RegistrationResponseJSON } from '@simplewebauthn/browser'
+import { t, translateMessage } from './i18n.ts'
+import type { AnkiExport, AnkiNote, MediaPaths } from './cards/convert.ts'
+
+import type { VaultSettings } from './vaultSettings.ts'
+import type { Reminder } from './reminders/plan.ts'
+
+export interface Entry { path: string; type: 'file' | 'folder'; etag: string | null; size: number; modified?: number }
+export interface RemoteFile { content: string; etag: string }
+export type SaveResult = RemoteFile & (
+  | { status: 'saved' | 'merged' | 'restored' }
+  | { status: 'conflict'; conflictPath: string }
+)
+export type ReadResult = { path: string } & (RemoteFile | { error: string; status: number })
+export interface SaveRequest { path: string; content: string; baseEtag: string | null; baseContent: string }
+export type Session = { /** Whether anyone can log in with a passkey. */ passkeys?: boolean } & (
+  | { state: 'setup' | 'login' }
+  | { state: 'ready'; username: string; vaultLocked: boolean; vault: { url: string; username: string } | null })
+
+export class ApiError extends Error {
+  /** 0 means the server could not be reached. */
+  status: number
+  constructor(status: number, message: string) { super(message); this.status = status }
+}
+
+let onLoggedOut = () => {}
+export const setLoggedOutHandler = (fn: () => void) => { onLoggedOut = fn }
+
+async function request(method: string, url: string, body?: object, signal?: AbortSignal): Promise<Response> {
+  const file = body instanceof Blob
+  try {
+    return await fetch('/api' + url, {
+      method, signal,
+      headers: body && { 'Content-Type': file ? 'application/octet-stream' : 'application/json' },
+      body: file ? body : body && JSON.stringify(body),
+    })
+  } catch (e) {
+    if (signal?.aborted) throw e
+    throw new ApiError(0, t`No connection to the server`)
+  }
+}
+async function call<T>(method: string, url: string, body?: object, signal?: AbortSignal): Promise<T> {
+  const res = await request(method, url, body, signal)
+  const data = await res.json().catch(() => null)
+  if (res.ok && data !== null) return data as T
+  return fail(res, data)
+}
+function fail(res: Response, data: { error?: string } | null): never {
+  if (res.status === 401) onLoggedOut()
+  // No JSON means the answer came from a proxy, so Topaz itself is unreachable.
+  if (data === null) throw new ApiError(0, t`No connection to the server`)
+  throw new ApiError(res.status, data.error ? translateMessage(data.error) : t`Something went wrong`)
+}
+
+export type AiProvider = 'anthropic' | 'gemini' | 'openai' | 'ollama'
+export const AI_NAMES: Record<AiProvider, string> = { anthropic: 'Claude', gemini: 'Gemini', openai: t`OpenAI or compatible`, ollama: 'Ollama' }
+/** `id` is the provider, or "own-…" for one of several servers of the user. Only those have a name. */
+export interface SavedAi { id: string; name: string; provider: AiProvider; model: string; baseUrl: string; hasKey: boolean }
+export interface AiStatus {
+  locked: boolean
+  defaultModel: string
+  /** The one in use. */
+  ai: SavedAi | null
+  saved: SavedAi[]
+}
+export const aiName = (a: Pick<SavedAi, 'name' | 'provider'>) => a.name || AI_NAMES[a.provider]
+/** With a name it is a server of the user: a new one without `id`. */
+export interface AiForm { id?: string; name?: string; provider: AiProvider; model: string; baseUrl: string; apiKey: string }
+export interface ChatMessage { role: 'user' | 'assistant'; content: string }
+export interface ChatContext { front: string; back: string; note: string; title: string; excerpt: boolean }
+
+/** Hands over each line of a streamed answer as it arrives. */
+async function stream<T>(url: string, body: object, onItem: (item: T) => void, signal?: AbortSignal) {
+  const res = await request('POST', url, body, signal)
+  if (!res.ok || !res.body) fail(res, await res.json().catch(() => null))
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let rest = ''
+  for (;;) {
+    let part: ReadableStreamReadResult<string>
+    try { part = await reader.read() } catch (e) {
+      if (signal?.aborted) throw e
+      throw new ApiError(0, t`The connection broke off`)
+    }
+    if (part.done) throw new ApiError(0, t`The connection broke off`)
+    const lines = (rest + part.value).split('\n')
+    rest = lines.pop()!
+    for (const line of lines) {
+      const m = JSON.parse(line) as T & { error?: string; done?: boolean | number }
+      if (m.error) throw new ApiError(502, translateMessage(m.error))
+      if (m.done === true) return
+      onItem(m)
+    }
+  }
+}
+
+/** How answers should be. Must match server/src/ai.ts. */
+export interface AiStyle { length: string; effort: string; language: string; instructions: string; spoken?: boolean }
+
+const chat = (context: ChatContext, messages: ChatMessage[], style: AiStyle, onText: (t: string) => void, signal: AbortSignal) =>
+  stream<{ text: string }>('/ai/chat', { context, messages, style }, m => onText(m.text), signal)
+
+/** Must match server/src/assistant.ts. */
+export type Turn =
+  | { role: 'user'; text: string; open?: string; selection?: string; day?: string }
+  | { role: 'assistant'; service: string; raw: unknown }
+  | { role: 'tools'; results: { id: string; text: string; failed?: boolean }[] }
+export interface ToolCall { id: string; name: string; input: Record<string, unknown> }
+interface Answer { answer: Turn; calls: ToolCall[] }
+async function assistant(turns: Turn[], style: AiStyle, onText: (t: string) => void, signal: AbortSignal): Promise<Answer> {
+  let answer: Answer | undefined
+  await stream<{ text: string } | Answer>('/ai/assistant', { turns, style }, m => { if ('answer' in m) answer = m; else onText(m.text) }, signal)
+  if (!answer) throw new ApiError(0, t`The connection broke off`)
+  return answer
+}
+
+/** Must match server/src/caldav.ts. */
+/** `account` is the name of another account, if it is not next to the notes. */
+/** What the AI suggests as the outcome of a meeting. */
+/** Whether the notes cover a learning goal, with the numbers of the passages where it is, counted from 1. */
+export interface GoalCheck { state: 'covered' | 'partly' | 'missing'; missing: string; sources: number[] }
+export interface Minutes { summary: string[]; decisions: string[]; tasks: { text: string; who: string; due: string }[] }
+export interface CalendarInfo { id: string; name: string; color: string; writable: boolean; account?: string }
+export interface CalendarAccount { id: number; name: string; url: string; username: string; readOnly: boolean }
+export interface EventFile { calendar: string; id: string; etag: string; ics: string; /** Not in the calendar yet, only on this device. */ waiting?: boolean }
+/** `calendars` is null if the vault is not in Nextcloud and there is no other account. */
+export interface CalendarData { calendars: CalendarInfo[] | null; events: EventFile[]; failed: string[] }
+
+export interface Passkey { id: string; name: string; host: string; created: number; used: number | null }
+export interface Share { id: number; path: string; created: number; expires: number; opened: number; last: number | null; secret: string }
+export interface AccessToken { id: number; name: string; add: boolean; read: boolean; note: string; folder: string; created: number; expires: number | null; used: number | null; usedFrom: string | null }
+export interface NewToken { name: string; add: boolean; read: boolean; note: string; folder: string; days: number; zone: string; password: string }
+/** Must match server/src/backup.ts. */
+export interface BackupStatus { on: boolean; running: boolean; last: { at: number; notes: number; others: number; bytes: number } | null; kept: number; problem: string | null
+  offsite: { place: string; form: Pick<OffsiteForm, 'kind' | 'url' | 'folder'>; username: string; keep: number; every: number; running: boolean; last: { at: number; bytes: number; name: string } | null; problem: string | null } | null }
+export interface OffsiteForm { kind: 'same' | 'nextcloud' | 'webdav'; url: string; username: string; password: string; folder: string; passphrase: string; keep: number; every: number; accountPassword: string }
+
+/** Must match server/src/store.ts. What is written in a picture or PDF file, page by page. Null is a scanned page that nobody has read yet. No pages: the file cannot be read. */
+export interface FileText { rev: number; path: string; etag: string; size: number; at: number; pages: (string | null)[] }
+export interface Version { id: number; at: number }
+export interface DeletedNote extends Version { path: string }
+/** For each day the number of answers, and how many of them were "Again". */
+/** A device that is logged in. `created` is 0 if it is from before Topaz kept a list. */
+export interface Login { id: string; here: boolean; device: string; address: string; how: 'password' | 'passkey'; created: number; seen: number; known: boolean }
+export type DayCounts = Record<string, [count: number, again: number, seconds?: number]>
+
+interface ImportedDeck { notes: AnkiNote[]; media: MediaPaths; missingMedia: number }
+async function importDeck(file: Blob, onProgress: (done: number, total: number) => void): Promise<ImportedDeck> {
+  let result: ImportedDeck | undefined
+  await stream<{ done: number; total: number } | { result: ImportedDeck }>('/apkg/import', file, m => {
+    if ('result' in m) result = m.result
+    else onProgress(m.done, m.total)
+  })
+  return result!
+}
+
+const q = encodeURIComponent
+export const api = {
+  session: () => call<Session>('GET', '/session'),
+  setup: (b: { code: string; username: string; password: string }) => call('POST', '/setup', b),
+  login: (b: { username: string; password: string }) => call('POST', '/login', b),
+  logout: () => call('POST', '/logout'),
+  logoutOthers: () => call('POST', '/logout-others'),
+  logins: () => call<Login[]>('GET', '/logins'),
+  endLogin: (id: string) => call('DELETE', `/logins?id=${q(id)}`),
+  knowLogin: (id: string) => call('POST', '/logins/known', { id }),
+  /** `copies` is where encrypted copies of the backup go on being sent. */
+  changePassword: (current: string, next: string, removeKeys: boolean) => call<{ copies: string | null }>('POST', '/password', { current, next, removeKeys }),
+  passkeyLoginOptions: () => call<PublicKeyCredentialRequestOptionsJSON>('POST', '/login/passkey/options', {}),
+  passkeyLogin: (response: AuthenticationResponseJSON) => call('POST', '/login/passkey', { response }),
+  passkeys: () => call<Passkey[]>('GET', '/passkeys'),
+  passkeyOptions: (password: string) => call<PublicKeyCredentialCreationOptionsJSON>('POST', '/passkeys/options', { password }),
+  addPasskey: (name: string, response: RegistrationResponseJSON) => call('POST', '/passkeys', { name, response }),
+  removePasskey: (id: string) => call('DELETE', `/passkeys?id=${q(id)}`),
+  tokens: () => call<AccessToken[]>('GET', '/tokens'),
+  addToken: (k: NewToken) => call<{ token: string }>('POST', '/tokens', k),
+  removeToken: (id: number) => call('DELETE', `/tokens?id=${id}`),
+  backup: () => call<BackupStatus>('GET', '/backup'),
+  startBackup: () => call<BackupStatus>('POST', '/backup', {}),
+  setOffsite: (form: OffsiteForm) => call<BackupStatus>('PUT', '/backup/offsite', form),
+  removeOffsite: () => call<BackupStatus>('DELETE', '/backup/offsite'),
+  preferences: () => call<unknown>('GET', '/preferences'),
+  savePreferences: (changes: Record<string, unknown>) => call('PATCH', '/preferences', changes),
+  connectVault: (b: { kind: string; url: string; username: string; password: string; folder: string }) => call('PUT', '/vault', b),
+  tree: (full: boolean) => call<Entry[]>('GET', full ? '/tree?full=1' : '/tree'),
+  read: (paths: string[]) => call<ReadResult[]>('POST', '/read', { paths }),
+  save: (b: SaveRequest) => call<SaveResult>('PUT', '/file', b),
+  createFolder: (path: string) => call('POST', '/folder', { path }),
+  move: (from: string, to: string) => call('POST', '/move', { from, to }),
+  moveFolder: (from: string, to: string) => call('POST', '/move-folder', { from, to }),
+  removeFolder: (path: string) => call('DELETE', `/folder?path=${q(path)}`),
+  cardSettings: () => call<{ settings: unknown }>('GET', '/card-settings'),
+  vaultSettings: () => call<VaultSettings>('GET', '/vault-settings'),
+  attach: (path: string, file: Blob) => call<{ path: string }>('POST', `/attachment?path=${q(path)}`, file),
+  removeFile: (path: string, etag: string) => call('DELETE', `/attachment?path=${q(path)}&etag=${q(etag)}`),
+  importDeck,
+  exportDeck: async (deck: AnkiExport) => {
+    const res = await request('POST', '/apkg/export', deck)
+    if (!res.ok) fail(res, await res.json().catch(() => null))
+    return { blob: await res.blob(), name: /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'topaz.apkg' }
+  },
+  ai: () => call<AiStatus>('GET', '/ai'),
+  aiModels: (b: AiForm) => call<{ models: string[] }>('POST', '/ai/models', b),
+  saveAi: (b: AiForm) => call<{ id: string }>('PUT', '/ai', b),
+  useAi: (id: string) => call('POST', '/ai/use', { id }),
+  embed: async (ai: string, model: string, kind: 'note' | 'query', texts: string[], signal: AbortSignal) => {
+    const r = await call<{ dims: number; vectors: string }>('POST', '/ai/embed', { ai, model, kind, texts }, signal)
+    return { dims: r.dims, rows: Int8Array.from(atob(r.vectors), c => c.charCodeAt(0)) }
+  },
+  transcribe: (ai: string, model: string, language: string, wav: Blob, signal: AbortSignal) => call<{ text: string }>('POST', `/ai/transcribe?ai=${q(ai)}&model=${q(model)}&language=${q(language)}`, wav, signal),
+  readPicture: (ai: string, model: string, jpeg: Blob, signal: AbortSignal) => call<{ text: string }>('POST', `/ai/read-picture?ai=${q(ai)}&model=${q(model)}`, jpeg, signal),
+  fileTexts: (since: number) => call<{ texts: FileText[]; revs: number[]; more: boolean }>('GET', `/file-texts?since=${since}`),
+  putFileText: (x: Omit<FileText, 'rev' | 'at'>) => call<{ rev: number; at: number }>('PUT', '/file-texts', x),
+  forgetFileTexts: (paths?: string[]) => call('POST', '/file-texts/forget', { paths }),
+  removeAi: (id: string) => call('DELETE', `/ai?id=${encodeURIComponent(id)}`),
+  /** From a note, or from passages of a document. Then `source` says which one, counted from 1. */
+  examSummary: (topic: string, passages: string[], style: AiStyle, signal: AbortSignal) => call<{ parts: { heading: string; points: { text: string; sources: number[] }[] }[] }>('POST', '/ai/summary', { topic, passages, style }, signal),
+  objectives: (goals: string[], passages: string[], style: AiStyle, signal: AbortSignal) => call<{ goals: (GoalCheck | null)[] }>('POST', '/ai/objectives', { goals, passages, style }, signal),
+  minutes: (title: string, day: string, note: string, style: AiStyle, signal: AbortSignal) => call<Minutes>('POST', '/ai/minutes', { title, day, note, style }, signal),
+  draftCards: (from: { note: string } | { passages: string[] }, existing: string[], style: AiStyle, signal: AbortSignal) => call<{ cards: { front: string; back: string; source?: number | null }[] }>('POST', '/ai/cards', { ...from, existing, style }, signal),
+  chat,
+  calendar: (from: Date, to: Date) => call<CalendarData>('GET', `/calendar?from=${from.toISOString()}&to=${to.toISOString()}`),
+  shares: () => call<Share[]>('GET', '/shares'),
+  addShare: (path: string, days: number) => call<{ id: number; secret: string }>('POST', '/shares', { path, days }),
+  removeShare: (id: number) => call<object>('DELETE', `/shares?id=${id}`),
+  calendarAccounts: () => call<CalendarAccount[]>('GET', '/calendar-accounts'),
+  addCalendarAccount: (a: Omit<CalendarAccount, 'id'> & { password: string }) => call<{ calendars: string[] }>('POST', '/calendar-accounts', a),
+  removeCalendarAccount: (id: number) => call<object>('DELETE', `/calendar-accounts?id=${id}`),
+  /** Null if it is gone. */
+  event: (calendar: string, id: string) => call<{ event: { etag: string; ics: string } | null }>('GET', `/calendar/event?${new URLSearchParams({ calendar, id })}`),
+  /** Answers with the new version, if the server says it. */
+  saveEvent: (e: { calendar: string; id: string; etag: string | null; ics: string }) => call<{ etag?: string | null }>('PUT', '/calendar/event', e),
+  /** Ends one series and begins another. Both, or nothing. */
+  splitEvent: (e: EventFile, next: { id: string; ics: string }) => call<object>('PUT', '/calendar/event/split', { ...e, next }),
+  removeEvent: (e: EventFile) => call<object>('DELETE', `/calendar/event?${new URLSearchParams({ calendar: e.calendar, id: e.id, etag: e.etag })}`),
+  assistant,
+  improveCard: (card: { front: string; back: string; others: { front: string; back: string }[]; note: string; title: string }, style: AiStyle, signal: AbortSignal) => call<{ reason: string; cards: { front: string; back: string }[] }>('POST', '/ai/improve', { ...card, style }, signal),
+  /** For each note the texts from when its cards were written, and which one belongs to which card. */
+  firstVersions: (notes: { path: string; cards: string[] }[]) => call<{ path: string; texts: string[]; of: (number | null)[] }[]>('POST', '/versions/first', { notes }),
+  versions: (path: string) => call<Version[]>('GET', `/versions?path=${q(path)}`),
+  version: (id: number) => call<{ content: string }>('GET', `/version?id=${id}`),
+  deletedNotes: () => call<DeletedNote[]>('GET', '/deleted'),
+  reminders: () => call<{ publicKey: string; devices: number; on: boolean }>('GET', '/reminders'),
+  setReminders: (group: 'plan' | 'focus' | 'backup' | 'expiry' | 'events', list: Reminder[]) => call('PUT', '/reminders', { group, list }),
+  addDevice: (d: { endpoint: string; p256dh: string; auth: string; language: string }) => call('PUT', '/reminders/device', d),
+  removeDevice: () => call('DELETE', '/reminders/device'),
+  testReminder: (r: Omit<Reminder, 'at'>) => call('POST', '/reminders/test', r),
+  reviews: (device: string, days: DayCounts) => call<DayCounts>('POST', '/reviews', { device, days }),
+  remove: (path: string, etag: string) => call('DELETE', `/file?path=${q(path)}&etag=${q(etag)}`),
+}

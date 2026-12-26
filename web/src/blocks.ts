@@ -1,0 +1,151 @@
+import { t } from './i18n.ts'
+import { Facet, StateEffect, StateField, type EditorState, type Range, type Transaction } from '@codemirror/state'
+import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view'
+import { findMathSpans } from './cards/math.ts'
+import { searchPanelOpen } from '@codemirror/search'
+import { findTables } from './table.ts'
+import { followInside, linkHost } from './wikilinks.ts'
+import { frontmatterEnd, isUntouched, justOpened } from './livePreview.ts'
+import { readProperties } from './properties.ts'
+import { showBase } from './bases/showBase.ts'
+import { showQuery } from './queries.ts'
+import { enrich, showDiagram, showMath } from './rich.ts'
+
+/** Whether the YAML at the top shows as one compact line. */
+export const compactProperties = Facet.define<boolean, boolean>({ combine: v => v[0] ?? false })
+
+function propertyLine(code: string): HTMLElement {
+  const el = document.createElement('div')
+  el.className = 'property-line'
+  el.title = t`Properties. Choose them to edit the text, or open the details`
+  const list = readProperties(code + '\n')
+  for (const p of list ?? []) {
+    const box = document.createElement('span')
+    const key = document.createElement('span')
+    key.textContent = p.key
+    const value = p.kind === 'complex' ? '…' : Array.isArray(p.value) ? p.value.join(', ') : p.value === true ? t`yes` : p.value === false ? t`no` : String(p.value ?? '')
+    box.append(key, value.length > 80 ? value.slice(0, 80) + '…' : value)
+    el.append(box)
+  }
+  if (!list?.length) el.textContent = t`Properties`
+  return el
+}
+
+/** Formulas and diagrams in the editor. They turn into their source when the cursor is in them. */
+interface Rich { from: number; to: number; kind: 'math' | 'display' | 'diagram' | 'properties' | 'table' | 'query' | 'base'; code: string; block: boolean }
+
+class RichWidget extends WidgetType {
+  rich: Rich
+  constructor(rich: Rich) { super(); this.rich = rich }
+  override eq(o: RichWidget) { return o.rich.code === this.rich.code && o.rich.kind === this.rich.kind && o.rich.block === this.rich.block }
+  toDOM(view: EditorView) {
+    const { kind, code, block } = this.rich
+    if (kind === 'properties') return propertyLine(code)
+    if (kind === 'table') {
+      const box = document.createElement('div')
+      box.className = 'md table-block'
+      box.innerHTML = view.state.facet(linkHost)?.html(code) ?? ''
+      enrich(box, false)
+      followInside(box)
+      for (const img of box.querySelectorAll('img')) img.addEventListener('load', () => view.requestMeasure())
+      return box
+    }
+    if (kind === 'query' || kind === 'base') {
+      // Around it, because its own size and margin have to be known to the editor.
+      const box = document.createElement('div')
+      const list = document.createElement('div')
+      box.append(list)
+      ;(kind === 'base' ? showBase : showQuery)(list, code, view.dom.closest<HTMLElement>('[data-note]')?.dataset.note)
+      followInside(box)
+      // Lives as long as the box, which the editor may keep for another widget. Not there in tests.
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => view.requestMeasure()).observe(box)
+      return box
+    }
+    const el = document.createElement(block ? 'div' : 'span')
+    el.className = kind === 'diagram' ? 'diagram' : block ? 'math-block' : 'math'
+    const done = kind === 'diagram' ? showDiagram(el, code) : showMath(el, code, kind === 'display')
+    // The size is only known now.
+    void done?.then(() => view.requestMeasure())
+    return el
+  }
+  override ignoreEvent() { return false }
+}
+
+export function findRich(state: EditorState): Rich[] {
+  // Not sliceDoc: with CRLF line ends its positions would not fit.
+  const text = state.doc.toString()
+  const fm = frontmatterEnd(state)
+  const out: Rich[] = []
+  if (fm && state.facet(compactProperties)) out.push({ from: 0, to: fm, kind: 'properties', code: text.slice(0, fm), block: true })
+  if (text.includes('$')) {
+    for (const { start, end } of findMathSpans(' '.repeat(fm) + text.slice(fm))) {
+      const display = text.startsWith('$$', start)
+      const code = display ? text.slice(start + 2, end - 2) : text.slice(start + 1, end - 1)
+      if (!code.trim()) continue
+      const [first, last] = [state.doc.lineAt(start), state.doc.lineAt(end)]
+      const block = display && first.from === start && last.to === end
+      if (first.number !== last.number && !block) continue
+      out.push({ from: start, to: end, kind: display ? 'display' : 'math', code, block })
+    }
+  }
+  if (/^[ \t]*\|?[ \t]*:?-+:?[ \t]*\|/m.test(text) && state.facet(linkHost)) {
+    for (const t of findTables(text.split('\n'))) {
+      const [from, to] = [state.doc.line(t.first + 1).from, state.doc.line(t.last + 1).to]
+      if (from >= fm) out.push({ from, to, kind: 'table', code: text.slice(from, to), block: true })
+    }
+  }
+  if (/^(?:```|~~~).*(?:mermaid|query|base)/im.test(text)) {
+    for (const m of text.matchAll(/^(`{3,}|~{3,})[ \t]*(mermaid|query|base)[ \t]*\n([\s\S]*?)\n\1[ \t]*$/gim)) {
+      if (m[3]!.trim()) out.push({ from: m.index, to: m.index + m[0].length, kind: ({ query: 'query', base: 'base' } as const)[m[2]!.toLowerCase()] ?? 'diagram', code: m[3]!, block: true })
+    }
+  }
+  return out.sort((a, b) => a.from - b.from)
+}
+
+interface Value { rich: Rich[]; focused: boolean; deco: DecorationSet }
+const setFocus = StateEffect.define<boolean>()
+
+function build(state: EditorState, rich: Rich[], focused: boolean): Value {
+  const deco: Range<Decoration>[] = []
+  focused ||= searchPanelOpen(state)
+  let covered = -1
+  for (const r of rich) {
+    // A formula inside a finished table belongs to the table.
+    if (r.from < covered) continue
+    if (focused && !isUntouched(state) && state.selection.ranges.some(s => s.from <= r.to && s.to >= r.from)) continue
+    if (r.block) covered = r.to
+    deco.push(Decoration.replace({ widget: new RichWidget(r), block: r.block }).range(r.from, r.to))
+  }
+  return { rich, focused, deco: Decoration.set(deco) }
+}
+
+const field = StateField.define<Value>({
+  create: state => build(state, findRich(state), false),
+  update(v, tr: Transaction) {
+    let { focused } = v
+    for (const e of tr.effects) if (e.is(setFocus)) focused = e.value
+    const switched = tr.startState.facet(compactProperties) !== tr.state.facet(compactProperties) || searchPanelOpen(tr.startState) !== searchPanelOpen(tr.state)
+    if (!tr.docChanged && !tr.selection && !switched && focused === v.focused && !tr.effects.some(e => e.is(justOpened))) return v
+    const rich = tr.docChanged || switched ? findRich(tr.state) : v.rich
+    return rich.length ? build(tr.state, rich, focused) : { rich, focused, deco: Decoration.none }
+  },
+  provide: f => EditorView.decorations.from(f, v => v.deco),
+})
+
+/** Arrow keys would jump over a formula or diagram. This stops in it, so it can be edited without a mouse. */
+const step = (forward: boolean) => (view: EditorView) => {
+  const { main } = view.state.selection
+  if (!main.empty) return false
+  const to = view.moveVertically(main, forward).head
+  const blocks = view.state.field(field).rich.filter(r => r.block && (forward ? r.from > main.head && r.from <= to + 1 : r.to < main.head && r.to >= to - 1))
+  const next = forward ? blocks[0] : blocks.at(-1)
+  if (!next) return false
+  view.dispatch({ selection: { anchor: forward ? next.from : next.to }, scrollIntoView: true, userEvent: 'select' })
+  return true
+}
+
+export const richBlocks = [
+  field,
+  EditorView.focusChangeEffect.of((_, focused) => setFocus.of(focused)),
+  keymap.of([{ key: 'ArrowDown', run: step(true) }, { key: 'ArrowUp', run: step(false) }]),
+]

@@ -1,0 +1,31 @@
+# Topaz without Docker, started by systemd. How to install it is in docs/install.md.
+[Unit]
+Description=Topaz notes
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=topaz
+WorkingDirectory=/opt/topaz
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=18000 TOPAZ_DATA=/var/lib/topaz TOPAZ_TRUST_PROXY=127.0.0.1
+# Your own values, one NAME=VALUE per line. They count more than those above.
+EnvironmentFile=-/etc/topaz.env
+ExecStart=/usr/bin/env node --disable-warning=ExperimentalWarning server/src/main.ts
+Restart=on-failure
+# Makes /var/lib/topaz, readable only by this account. Everything else is read-only for Topaz.
+StateDirectory=topaz
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

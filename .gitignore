@@ -1,0 +1,10 @@
+node_modules/
+dist/
+/data/
+/.dev-data/
+.env
+*.log
+# Settings and scripts of one installation
+/local/
+/deploy/deploy.conf
+/compose.override.yaml

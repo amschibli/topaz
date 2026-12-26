@@ -1,0 +1,17 @@
+# Copy this file to deploy/deploy.conf and change the copy. Git ignores it, so your addresses stay on your machine.
+# deploy/deploy.sh reads it, and writes the settings of Topaz on the server from it.
+
+# The server, as you would write it for ssh. This account must be allowed to use Docker and to write to DIR.
+TARGET=root@192.0.2.10
+# Only if you reach the server through another machine: user@address of that one.
+JUMP=
+# The folder for Topaz on the server. Accounts and settings are not in there, but in a Docker volume.
+DIR=/opt/topaz
+
+# Where Topaz accepts connections. 127.0.0.1 if the reverse proxy runs on the same server, 0.0.0.0 if it is another machine.
+BIND=127.0.0.1
+PORT=18000
+# Address of the reverse proxy as Topaz sees it. Only this one may tell Topaz who the client is. See docs/install.md.
+PROXY=
+# Days for which nightly backups are kept, 0 for none. Each one is a full copy of your notes.
+BACKUP_KEEP=7

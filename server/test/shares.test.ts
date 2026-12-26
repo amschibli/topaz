@@ -1,0 +1,125 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildApp } from '../src/app.ts'
+import { MockDav } from '../src/mock-dav.ts'
+import { publicText } from '../src/shares.ts'
+
+const SECRET = 'Zk4-made-up-9Qx'
+const NOTE = `---\ntags: [private]\nsr-due: 2026-12-30\n---\n# Network\r\n\n![[plan.png|300]] and ![pdf](../Files/My%20guide.pdf)\n%% ask the boss for more money %%\nQ::A\n<!--SR:!2026-12-30,3,250-->\n\`%% stays %%\`\npassword: ${SECRET}\n\n[[Diary]] ![[Diary]] [[hidden.png]]\n`
+let mock: MockDav
+let dataDir: string
+let ctx: Awaited<ReturnType<typeof buildApp>>
+let cookies: Record<string, string>
+
+async function call(method: 'GET' | 'POST' | 'DELETE' | 'PUT', url: string, payload?: object, headers: Record<string, string> = {}, as = cookies) {
+  const res = await ctx.app.inject({ method, url, payload, cookies: as, headers })
+  if (as === cookies) for (const c of res.cookies) cookies[c.name] = c.value
+  return { status: res.statusCode, body: res.headers['content-type']?.includes('json') ? res.json() : res.rawPayload, res }
+}
+/** Someone with nothing but the link. */
+const visit = (secret: string, target?: string) => call('GET', '/api/shared' + (target === undefined ? '' : '/file?target=' + encodeURIComponent(target)), undefined, { authorization: 'Bearer ' + secret }, {})
+const share = async (path: string, days = 7) => (await call('POST', '/api/shares', { path, days })).body as { id: number; secret: string }
+const list = async () => (await call('GET', '/api/shares')).body as { id: number; path: string; opened: number; secret: string; expires: number }[]
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 25, 12) })
+  mock = new MockDav()
+  await mock.listen()
+  mock.put('Work/Network.md', NOTE)
+  mock.put('Diary.md', 'very private')
+  mock.put('Files/plan.png', 'the plan')
+  mock.put('Files/My guide.pdf', 'the guide')
+  mock.put('Files/hidden.png', 'only linked')
+  dataDir = mkdtempSync(join(tmpdir(), 'topaz-test-'))
+  ctx = await buildApp({ dataDir, secureCookie: true })
+  cookies = {}
+  await call('POST', '/api/setup', { code: ctx.setupCode, username: 'sam', password: 'long enough pw' })
+  await call('PUT', '/api/vault', { kind: 'nextcloud', url: mock.origin, username: mock.username, password: mock.password, folder: '' })
+})
+afterEach(async () => { vi.useRealTimers(); await ctx.app.close(); await mock.close(); rmSync(dataDir, { recursive: true }) })
+
+it('leaves out what is not meant for others', () => {
+  const text = publicText(NOTE)
+  for (const secret of [SECRET, 'private', 'sr-due', 'boss', 'SR:']) expect(text).not.toContain(secret)
+  expect(text).toContain('`%% stays %%`')
+  expect(text).toMatch(/^# Network/)
+  expect(publicText('---\n---\nx')).toBe('x')
+  expect(publicText('a\n\n---\nb: c\n---\n')).toBe('a\n\n---\nb: c\n---\n')
+})
+
+it('leaves out the whole comment, also if a secret is at its end', () => {
+  for (const hidden of [`<!-- my remark, password: ${SECRET}-->`, `%%my remark, token: ${SECRET}%%`, `<!--\nmy remark\npassword: ${SECRET}-->`]) expect(publicText(`a ${hidden} b`)).toBe('a  b')
+  expect(publicText(`a ${SECRET.slice(0, 3)}\n<!-- my remark, never closed\nmore of it`)).toBe('a Zk4\n')
+})
+
+describe('a shared note', () => {
+  it('shows the note as it is now, and its pictures, without a login', async () => {
+    const { secret } = await share('Work/Network.md')
+    const { status, body, res } = await visit(secret)
+    expect(status).toBe(200)
+    expect(body.title).toBe('Network')
+    expect(body.text).toBe(publicText(NOTE))
+    expect(body.files).toEqual([{ target: 'plan.png', size: 8 }, { target: '../Files/My guide.pdf', size: 9 }])
+    expect(res.headers['cache-control']).toBe('no-store')
+    const picture = await visit(secret, 'plan.png')
+    expect([picture.body.toString(), picture.res.headers['content-type']]).toEqual(['the plan', 'image/png'])
+    expect((await visit(secret, '../Files/My guide.pdf')).body.toString()).toBe('the guide')
+    mock.put('Work/Network.md', 'changed')
+    expect((await visit(secret)).body).toMatchObject({ text: 'changed', files: [] })
+    expect((await list())[0]).toMatchObject({ path: 'Work/Network.md', opened: 2, secret })
+  })
+  it('shows nothing else', async () => {
+    const { secret } = await share('Work/Network.md')
+    for (const target of ['Diary', 'Diary.md', 'hidden.png', 'Files/hidden.png', 'Files/plan.png', '../Diary.md', '../../secret', '']) expect((await visit(secret, target)).status, target).toBe(404)
+    // The link is no login.
+    for (const url of ['/api/tree', '/api/shares', '/api/attachment?path=Files/plan.png', '/api/v1/notes']) {
+      expect((await call('GET', url, undefined, { authorization: 'Bearer ' + secret }, {})).status, url).toBe(401)
+    }
+    for (const wrong of ['', 'x'.repeat(43), secret.slice(1), secret + 'x']) expect((await visit(wrong)).status).toBe(404)
+  })
+  it('ends on its day, or at once when it is taken back', async () => {
+    const { secret } = await share('Work/Network.md', 1)
+    const second = await share('Work/Network.md', 30)
+    vi.setSystemTime(Date.now() + 86_400_000 - 1000)
+    expect((await visit(secret)).status).toBe(200)
+    vi.setSystemTime(Date.now() + 1000)
+    expect((await visit(secret)).status).toBe(404)
+    expect((await visit(secret, 'plan.png')).status).toBe(404)
+    expect((await list()).map(s => s.id)).toEqual([second.id])
+    expect((await visit(second.secret)).status).toBe(200)
+    await call('DELETE', '/api/shares?id=' + second.id)
+    expect((await visit(second.secret)).status).toBe(404)
+    expect((await visit(second.secret, 'plan.png')).status).toBe(404)
+  })
+  it('goes along when the note or its folder is renamed, and ends when it is deleted', async () => {
+    const { secret } = await share('Work/Network.md')
+    await call('POST', '/api/move', { from: 'Work/Network.md', to: 'Work/Net.md' })
+    await call('POST', '/api/move-folder', { from: 'Work', to: 'Job' })
+    expect((await visit(secret)).body.title).toBe('Net')
+    expect((await list())[0]!.path).toBe('Job/Net.md')
+    mock.files.delete('Job/Net.md')
+    expect((await visit(secret)).status).toBe(404)
+  })
+  it('belongs to one vault', async () => {
+    const { secret } = await share('Work/Network.md')
+    mock.put('Other/Work/Network.md', 'of the other vault')
+    await call('PUT', '/api/vault', { kind: 'nextcloud', url: mock.origin, username: mock.username, password: mock.password, folder: 'Other' })
+    expect((await visit(secret)).status).toBe(404)
+    expect(await list()).toEqual([])
+  })
+  it('can only be made by someone who is logged in, for a note that exists', async () => {
+    expect((await call('POST', '/api/shares', { path: 'Work/Network.md', days: 7 }, {}, {})).status).toBe(401)
+    expect((await call('DELETE', '/api/shares?id=1', undefined, {}, {})).status).toBe(401)
+    for (const [path, days, status] of [['Nothing.md', 7, 404], ['Files/plan.png', 7, 400], ['../x.md', 7, 400], ['Diary.md', 0, 400], ['Diary.md', 1000, 400], ['Diary.md', 'x', 400]] as const) {
+      expect((await call('POST', '/api/shares', { path, days })).status, path + days).toBe(status)
+    }
+    expect(await list()).toEqual([])
+  })
+  it('says honestly when Nextcloud cannot be reached, instead of that the link ended', async () => {
+    const { secret } = await share('Work/Network.md')
+    mock.before = () => 503
+    expect((await visit(secret)).status).toBe(502)
+  })
+})

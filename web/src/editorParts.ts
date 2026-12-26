@@ -1,0 +1,12 @@
+/** Everything that needs the editor. Nothing else may import from here or from what is listed, see editing.ts. */
+export { openSearchPanel } from '@codemirror/search'
+export { EditorView } from '@codemirror/view'
+export { render } from './cards/markdown.ts'
+export { findHeading, getText, replaceText, toEditorPos, toTextPos } from './editor.ts'
+export { linksFor } from './embeds.ts'
+export { toggleAllFolds, toggleFold } from './fold.ts'
+export { frontmatterEnd } from './livePreview.ts'
+export { Pane } from './Pane.tsx'
+export { insertBlock } from './slash.ts'
+export { insertFootnote, insertTable } from './tableEdit.ts'
+export { toolbar } from './toolbar.ts'
