@@ -690,3 +690,8 @@ If both sides changed the same line, the server's version stays and yours is sav
 ## Contributing
 
 How to run Topaz for development, and the tests: [CONTRIBUTING.md](CONTRIBUTING.md). Security: [SECURITY.md](SECURITY.md).
+
+## License
+
+[GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). You may use, change and share Topaz. If you let others use a version you
+changed, also over the network, you have to offer them its source code.
