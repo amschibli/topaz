@@ -1,0 +1,82 @@
+name: Checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  code:
+    name: Types and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Known holes in packages that reach the server or the browser
+        run: npm audit --omit=dev --audit-level=high
+
+  browser:
+    name: Browser (${{ matrix.app }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The development server, and the built app with its service worker.
+        app: [dev, demo]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start Topaz with made-up notes
+        run: |
+          npm run ${{ matrix.app }} > app.log 2>&1 &
+          for i in $(seq 90); do
+            curl -sf -o /dev/null http://127.0.0.1:18000/ && curl -sf -o /dev/null http://127.0.0.1:18000/api/session && exit
+            sleep 1
+          done
+          cat app.log; exit 1
+      - run: mkdir shots && npm run smoke -- http://127.0.0.1:18000 shots
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-${{ matrix.app }}
+          path: |
+            shots
+            app.log
+          retention-days: 7
+
+  docker:
+    name: Docker image and update (${{ matrix.store }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # New installations since Docker 29 use containerd, older ones that were updated go on with overlay2.
+        store: [containerd, overlay2]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Choose the image store
+        run: |
+          [ -f /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json
+          jq '.features["containerd-snapshotter"] = ${{ matrix.store == 'containerd' }}' /etc/docker/daemon.json > daemon.json
+          sudo mv daemon.json /etc/docker/daemon.json
+          sudo systemctl restart docker
+          docker info -f '{{.Driver}} {{.DriverStatus}}' | tee store.txt
+          [ "$(grep -c io.containerd.snapshotter store.txt)" = ${{ matrix.store == 'containerd' && 1 || 0 }} ]
+          rm store.txt
+      - run: deploy/test-update.sh

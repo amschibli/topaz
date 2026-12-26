@@ -1,0 +1,23 @@
+# The app was called Samidian before. The names of the project, the service and the volume stay as they were:
+# Docker finds your data by them, and would start with an empty volume under other names.
+name: samidian
+services:
+  samidian:
+    build: .
+    image: topaz
+    restart: unless-stopped
+    # Topaz does not run as root and needs no special rights.
+    cap_drop: [ALL]
+    # Set these values in a file named .env, see .env.example. Other changes belong in compose.override.yaml, see its example.
+    ports:
+      - "${TOPAZ_BIND:-${SAMIDIAN_BIND:-127.0.0.1}}:${TOPAZ_PORT:-18000}:18000"
+    environment:
+      TOPAZ_TRUST_PROXY: ${TOPAZ_TRUST_PROXY:-${SAMIDIAN_TRUST_PROXY:-}}
+      # Days for which nightly backups are kept, 0 for none.
+      TOPAZ_BACKUP_KEEP: ${TOPAZ_BACKUP_KEEP:-${SAMIDIAN_BACKUP_KEEP:-7}}
+    volumes:
+      - samidian-data:/data
+    logging:
+      options: { max-size: 10m, max-file: "3" }
+volumes:
+  samidian-data:

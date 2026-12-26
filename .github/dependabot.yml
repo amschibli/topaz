@@ -1,0 +1,26 @@
+# Each week GitHub looks for newer versions and suggests them. The checks run on every suggestion, nothing changes by itself.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: saturday }
+    open-pull-requests-limit: 5
+    groups:
+      # Small updates come together in one suggestion. Large ones come one by one, because they may need changes here.
+      small: { update-types: [minor, patch] }
+    ignore:
+      # Has to fit the Node version in the Dockerfile.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    ignore:
+      # Only versions of Node with long support, and only on purpose.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }

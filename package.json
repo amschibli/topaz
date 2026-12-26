@@ -1,0 +1,41 @@
+{
+  "name": "topaz",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n dav,api,web \"npm:dev:dav\" \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:dav": "node server/src/mock-dav-main.ts",
+    "dev:api": "node --disable-warning=ExperimentalWarning --watch server/src/dev.ts",
+    "dev:web": "npm run dev -w web",
+    "demo": "npm run build && concurrently -k -n dav,app \"npm:dev:dav\" \"node --disable-warning=ExperimentalWarning server/src/dev.ts --demo\"",
+    "build": "npm run build -w web",
+    "start": "node --disable-warning=ExperimentalWarning server/src/main.ts",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs",
+    "typecheck": "tsc -p server && tsc -p web"
+  },
+  "devDependencies": {
+    "@types/d3-force": "^3.0.10",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "age-encryption": "^0.4.0",
+    "concurrently": "^10.1.0",
+    "fake-indexeddb": "^6.2.9",
+    "http_ece": "^1.2.1",
+    "jsdom": "^31.3.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

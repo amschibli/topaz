@@ -1,0 +1,139 @@
+import { cardsText, notesText, t } from '../i18n.ts'
+import { Headphones, Sparkles } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { api } from '../api.ts'
+import type { Vault } from '../vault.ts'
+import { exportNotes, planImport } from './convert.ts'
+import { deckTree, questionsOf, type Deck, type Item } from './deck.ts'
+import { cardLine, difficultCards, examOpen, setExam } from './exam.ts'
+import { CardList } from './Exam.tsx'
+import { ImproveCard } from './ImproveCard.tsx'
+import { useReviewCounts } from './log.ts'
+import { OutdatedCards } from './OutdatedCards.tsx'
+import { useOutdated } from './useOutdated.ts'
+import { Statistics } from './Statistics.tsx'
+import { WeakTopics } from './WeakTopics.tsx'
+import { canSpeak } from '../voice.ts'
+import type { CardConfig } from './useCardSettings.ts'
+
+
+const IMPORTING = t`Importing…`
+const EXPORTING = t`Exporting…`
+
+export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { vault: Vault; dbName: string; config: CardConfig; day: string; onAiSettings: () => void; onOpen: (path: string, at: { from: number; to: number }) => void }) {
+  const counts = useReviewCounts(dbName)
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  /** The difficult card that the AI is to improve, and what came of the last one. */
+  const [improving, setImproving] = useState<Item | null>(null)
+  const [improved, setImproved] = useState<{ text: string; undo?: () => void } | null>(null)
+  const [busy, setBusy] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  const { settings, problem } = config
+  const outdated = useOutdated(vault, problem ? null : settings)
+  if (!settings) return <div className="cards"><p className={problem ? 'error' : 'muted'} role="status">{problem ?? t`Loading…`}</p></div>
+  const questions = questionsOf(vault, settings)
+  const root = deckTree(questions, day)
+  const difficult = difficultCards(questions, settings)
+
+  async function run(label: string, fn: () => Promise<string>) {
+    setBusy(label)
+    setMessage(null)
+    try { setMessage({ text: await fn() }) } catch (e) { setMessage({ text: e instanceof Error ? e.message : t`Something went wrong`, error: true }) } finally { setBusy('') }
+  }
+  const importDeck = (f: File) => run(IMPORTING, async () => {
+    const { notes, media, missingMedia } = await api.importDeck(f, (done, total) => setBusy(t`Importing file ${done} of ${total}…`))
+    if (Object.keys(media).length) vault.addFiles(Object.values(media))
+    const paths = new Set([...vault.notes.keys()].map(p => p.toLowerCase()))
+    const plan = planImport(notes, new Set(questionsOf(vault, settings!).map(q => q.key)), p => paths.has(p.toLowerCase()), settings!, media)
+    for (const n of plan.files) {
+      vault.create(n.path)
+      vault.update(n.path, () => n.text)
+    }
+    return [
+      plan.files.length ? t`Imported ${cardsText(plan.cards)} into ${notesText(plan.files.length)} in the folder Flashcards.` : t`There was nothing new to import.`,
+      plan.known && t`Already there: ${cardsText(plan.known)}.`,
+      plan.skipped && t`Left out, because they could not be converted: ${notesText(plan.skipped)}.`,
+      missingMedia && t`Images or audio files that could not be stored: ${missingMedia}. Their names are kept in the text.`,
+    ].filter(Boolean).join(' ')
+  })
+  const exportDeck = () => run(EXPORTING, async () => {
+    const { blob, name } = await api.exportDeck(exportNotes(questions, (t, source) => vault.findFile(t, source)))
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+    return t`Exported ${cardsText(root.total)}.`
+  })
+  const canReview = !problem && root.due + root.fresh > 0
+
+  return (
+    <div className="cards">
+      <div className="decks">
+        {problem && <p className="error" role="alert">{problem}</p>}
+        {root.total ? (
+          <>
+            <div className="deck-head">
+              <p><strong>{root.due}</strong> {t`due,`} <strong>{root.fresh}</strong> {t`new`}</p>
+              <button className="primary" disabled={!canReview} onClick={() => { location.hash = '#review/' }}>{t`Review all`}</button>
+              <button disabled={!!problem} onClick={() => { location.hash = '#exam' }}>{examOpen(dbName) ? t`Continue exam` : t`Exam`}</button>
+              {canSpeak() && <button className="with-icon" aria-label={t`Listen`} onClick={() => { location.hash = '#listen' }}><Headphones /><span className="desktop-only">{t`Listen`}</span></button>}
+            </div>
+            <table>
+              <thead><tr><th>{t`Deck`}</th><th>{t`Due`}</th><th>{t`New`}</th><th>{t`Total`}</th></tr></thead>
+              <tbody>{root.children.map(d => <Row key={d.path} deck={d} depth={0} locked={!!problem} />)}</tbody>
+            </table>
+          </>
+        ) : (
+          <div>
+            <p>{t`No flashcards yet. Tag a note with`} <code>{settings.flashcardTags[0]}</code> {t`and write cards like this:`}</p>
+            <pre>{t`Question`}{settings.singleLineCardSeparator}{t`Answer`}{'\n\n'}{t`Word`}{settings.singleLineReversedCardSeparator}{t`Translation, asked both ways`}</pre>
+          </div>
+        )}
+        {message && <p role="status" className={message.error ? 'error' : 'import-result'}>{message.text}</p>}
+        <div className="deck-actions">
+          <input ref={file} type="file" accept=".apkg" hidden aria-label={t`Anki deck`}
+            onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importDeck(f) }} />
+          <button disabled={!!busy || !!problem} onClick={() => file.current!.click()}>{busy && busy !== EXPORTING ? busy : t`Import Anki deck`}</button>
+          <button disabled={!!busy || !root.total} onClick={exportDeck}>{busy === EXPORTING ? busy : t`Export all to Anki`}</button>
+        </div>
+        {!problem && <OutdatedCards list={outdated} onOpen={onOpen} />}
+        {!problem && <WeakTopics questions={questions} settings={settings} dbName={dbName} />}
+        {(difficult.length > 0 || improved) && !problem && (
+          <section className="difficult" aria-label={t`Difficult cards`}>
+            <h2>{t`Difficult cards`} <span className="muted">{difficult.length}</span></h2>
+            <p className="muted">{t`You often answered these with Again or Hard. Simpler wording, or two cards instead of one, usually helps.`}</p>
+            {improved && <p className="improved" role="status">{improved.text} {improved.undo && <button onClick={improved.undo}>{t`Undo`}</button>}</p>}
+            <CardList items={difficult.slice(0, 8)} onOpen={onOpen} extra={i => <button className="icon" aria-label={t`Improve with AI: ${cardLine(i.q.cards[i.index]!)}`} title={t`Improve with AI`} onClick={() => setImproving(i)}><Sparkles /></button>} />
+            {difficult.length > 0 && <div className="deck-actions"><button onClick={() => { setExam(dbName, { items: difficult.slice(0, 50), at: 0, wrong: [] }); location.hash = '#exam' }}>{difficult.length > 50 ? t`Practice the hardest 50` : t`Practice them`}</button></div>}
+          </section>
+        )}
+        {improving && <ImproveCard vault={vault} item={improving} settings={settings} onClose={() => setImproving(null)} onAiSettings={onAiSettings} onDone={(n, before, after) => {
+          const { path } = improving.q
+          setImproved({
+            text: n === 1 ? t`The card was replaced by a clearer one.` : t`The card was replaced by ${n} new ones.`,
+            undo: () => { const same = vault.notes.get(path)?.text === after; if (same) vault.update(path, () => before); setImproved({ text: same ? t`The old card is back.` : t`The note was changed since then, so this cannot be undone here.` }) },
+          })
+        }} />}
+        {root.total > 0 && !problem && <Statistics questions={questions} counts={counts} today={day} />}
+      </div>
+    </div>
+  )
+}
+
+function Row({ deck, depth, locked }: { deck: Deck; depth: number; locked: boolean }) {
+  const ready = !locked && deck.due + deck.fresh > 0
+  return (
+    <>
+      <tr>
+        <td style={{ paddingLeft: depth * 18 }}>
+          <button disabled={!ready} onClick={() => { location.hash = '#review/' + encodeURIComponent(deck.path) }}>{deck.name}</button>
+        </td>
+        <td className={deck.due ? 'due' : 'muted'}>{deck.due}</td>
+        <td className={deck.fresh ? '' : 'muted'}>{deck.fresh}</td>
+        <td className="muted">{deck.total}</td>
+      </tr>
+      {deck.children.map(d => <Row key={d.path} deck={d} depth={depth + 1} locked={locked} />)}
+    </>
+  )
+}

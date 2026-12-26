@@ -1,0 +1,18 @@
+# Topaz behind a Traefik that finds its services through Docker. Copy this to compose.override.yaml, then change the name, the
+# certificate resolver, the entry point and the network to those of your Traefik.
+# The login limit needs TOPAZ_TRUST_PROXY, see docs/install.md: here it is the range of the network, such as 172.18.0.0/16.
+# Traefik ends uploads that take longer than 60 seconds. For large files on slow lines, raise
+# entryPoints.websecure.transport.respondingTimeouts.readTimeout there.
+services:
+  samidian:
+    networks: [default, proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.topaz.rule: Host(`topaz.example.com`)
+      traefik.http.routers.topaz.entrypoints: websecure
+      traefik.http.routers.topaz.tls.certresolver: letsencrypt
+      traefik.http.services.topaz.loadbalancer.server.port: "18000"
+networks:
+  proxy:
+    external: true
