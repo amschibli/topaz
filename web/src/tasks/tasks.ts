@@ -29,7 +29,7 @@ interface NoteText { path: string; text: string }
 const TASK = /^((?:\s|>)*(?:[-*+]|\d+[.)])\s+)\[(.)\]\s+(.*\S)/
 const DAY = String.raw`(\d{4}-\d\d-\d\d)`
 const DUE = new RegExp(String.raw`(?:📅|📆|🗓)\uFE0F?\s*${DAY}|[[(]due::\s*${DAY}[\])]|@\{${DAY}\}`, 'u')
-const FIELDS = new RegExp(String.raw`(?:📅|📆|🗓|⏳|⌛|🛫|➕|✅|❌)\uFE0F?\s*${DAY}|🔁\uFE0F?[^📅📆🗓⏳⌛🛫➕✅❌⏫🔼🔽🔺⏬]*|[⏫🔼🔽🔺⏬]\uFE0F?|[[(](?:due|scheduled|start|created|completion|priority|repeat)::[^\])]*[\])]|@\{${DAY}\}|\s\^[\w-]+$`, 'gu')
+export const FIELDS = new RegExp(String.raw`(?:📅|📆|🗓|⏳|⌛|🛫|➕|✅|❌)\uFE0F?\s*${DAY}|🔁\uFE0F?[^📅📆🗓⏳⌛🛫➕✅❌⏫🔼🔽🔺⏬]*|[⏫🔼🔽🔺⏬]\uFE0F?|[[(](?:due|scheduled|start|created|completion|priority|repeat)::[^\])]*[\])]|@\{${DAY}\}|\s\^[\w-]+$`, 'gu')
 
 const SIGNS = ['🔺', '⏫', '🔼', '', '🔽', '⏬']
 const WORDS = ['highest', 'high', 'medium', '', 'low', 'lowest']

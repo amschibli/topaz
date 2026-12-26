@@ -14,6 +14,8 @@ const { app, store } = await buildApp({
   lockVault: true,
   // The made-up school in mock-dav-main.ts.
   lockCalendars: `http://127.0.0.1:${dav + 2}`,
+  // Those of mock-tools.ts and mock-imap.ts.
+  lockTools: [`http://127.0.0.1:${dav + 4}`, `imap://127.0.0.1:${dav + 5}`],
   // The browser check listens here.
   pushTo: `http://127.0.0.1:${dav + 3}`,
   // TOPAZ_DEV_AI=1 allows a real AI here. Mind that anyone on your network can log in as demo.

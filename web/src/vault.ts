@@ -194,15 +194,27 @@ export class Vault {
     return t ? this.#index().files.resolve(t, source) : null
   }
   /** Address of a file on the server. It contains the version, so the browser can keep the file. */
-  fileUrl(path: string): string {
+  fileUrl(path: string, etag = this.files.get(path) ?? ''): string {
     const here = this.#blobs.get(this.#plan.get('up ' + path) ?? '')
-    return here ?? `/api/attachment?path=${encodeURIComponent(this.#plan.get('file ' + path) ?? path)}&v=${encodeURIComponent(this.files.get(path) ?? '')}`
+    return here ?? `/api/attachment?path=${encodeURIComponent(this.#plan.get('file ' + path) ?? path)}&v=${encodeURIComponent(etag)}`
   }
   /** Files that were just added on the server. */
   addFiles(paths: string[]) {
     for (const p of paths) if (!this.files.has(p)) this.files.set(p, null)
     this.#listChanged()
     this.#schedule(0, true)
+  }
+  /** Where the server has this file, which may be elsewhere until a move has arrived there. Null if it does not have it yet. */
+  placeOf(path: string): string | null { return !this.files.get(path) || this.#plan.has('up ' + path) ? null : this.#plan.get('file ' + path) ?? path }
+  /** The server has a new version of this file, which was made here. */
+  fileSaved(path: string, etag: string, size: number) {
+    // It may have been moved or deleted here in the meantime.
+    if (!this.files.has(path)) return
+    this.files = new Map(this.files).set(path, etag)
+    this.sizes.set(path, size)
+    this.#touch(null)
+    this.#listChanged()
+    this.#storeNow()
   }
   /** Adds a file at once, also offline. Answers with its path, which has a number if the name is taken. */
   async addFile(path: string, file: Blob): Promise<string> {

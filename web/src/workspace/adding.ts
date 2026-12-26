@@ -8,6 +8,7 @@ import { focusLine } from '../learn/journal.ts'
 import { folderOf, mediaKind, nameOf } from '../links.ts'
 import { recentNotes } from '../recent.ts'
 import { withTranscript } from '../recording/sound.ts'
+import { asTasks, titleOf } from '../scratch.ts'
 import { shrink } from '../shrink.ts'
 import { starterTemplates } from '../starter.ts'
 import { dailyPath, fillTemplate, insertTemplate, listTemplates } from '../templates.ts'
@@ -15,7 +16,7 @@ import { attachmentFolder } from '../vaultSettings.ts'
 import { errorText, MAX_FILE, type Desk } from './desk.ts'
 
 /** Whatever puts something new into notes: daily notes, quick notes, files, recordings and templates. */
-export function adding({ vault, dbName, prefs, vaultSettings, settingsMissing, openPath, view, setNotice, setPicking, setViewMode, open, editNote, changeNote }: Desk,
+export function adding({ vault, dbName, prefs, vaultSettings, settingsMissing, openPath, view, setNotice, setAsk, setPicking, setViewMode, open, editNote, changeNote }: Desk,
   setWriteOut: (of: { note: string; files: string[] }) => void, setMinutes: (note: string) => void) {
   /** The daily note of a day, which is created if it does not exist. */
   const dailyNote = async (day: Date): Promise<{ path: string; created: boolean } | null> => {
@@ -153,6 +154,28 @@ export function adding({ vault, dbName, prefs, vaultSettings, settingsMissing, o
     }
     return path
   }
+  /** Tasks from the scratchpad or a mail go where quick notes go. Answers with that note. */
+  const addTasks = async (lines: string[]) => {
+    const path = await captureNote()
+    changeNote(path, old => { const eol = old.includes('\r\n') ? '\r\n' : '\n'; return (!old || old.endsWith('\n') ? old : old + eol) + lines.join(eol) + eol })
+    return path
+  }
+  /** What a part of the scratchpad can become. `done` takes it out there. */
+  const scratched = {
+    task: (text: string, done: (message: string) => void) => {
+      const lines = asTasks(text)
+      if (!lines.length) return
+      addTasks(lines).then(path => { const text = lines.length === 1 ? t`The task is in “${nameOf(path)}”.` : t`${lines.length} tasks are in “${nameOf(path)}”.`; done(text); setNotice({ text, action: { label: t`Open`, run: () => open(path) } }) }, e => setNotice({ text: errorText(e) }))
+    },
+    note: (text: string, done: (message: string) => void) => setAsk({
+      title: t`New note`, label: t`Name, with folder if you like`, value: [prefs.newNotePlace === 'folder' ? prefs.newNoteFolder.trim().replace(/^\/+|\/+$/g, '') : '', titleOf(text)].filter(Boolean).join('/'), submit: t`Create`,
+      run: name => { const path = name.replace(/\.md$/i, '') + '.md'; vault.create(path, text.trimEnd() + '\n'); const said = t`“${nameOf(path)}” is a note now.`; done(said); setNotice({ text: said, action: { label: t`Open`, run: () => open(path) } }) },
+    }),
+    move: (scratch: string) => (text: string, done: (message: string) => void) => setPicking({
+      title: t`Put it into which note?`, paths: [...new Set([openPath, ...recentNotes(dbName), ...vault.notes.keys()])].filter((p): p is string => !!p && p !== scratch && vault.notes.has(p)),
+      run: path => { changeNote(path, old => appendText(old, text)); const said = t`Moved to “${nameOf(path)}”.`; done(said); setNotice({ text: said, action: { label: t`Open`, run: () => open(path) } }) },
+    }),
+  }
   const addStarters = () => {
     if (!vaultSettings) return settingsMissing()
     const folder = vaultSettings.templates.folder || 'Templates'
@@ -208,5 +231,7 @@ export function adding({ vault, dbName, prefs, vaultSettings, settingsMissing, o
       e => setNotice({ text: t`${minutes} minutes of focus could not be noted: ${errorText(e)}` }))
   }
 
-  return { dailyNote, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus }
+  /** Files that belong to a note, with links at its end. Answers with what went wrong. */
+  const addFiles = async (files: File[], note: string) => (await capture({ text: '', files }, note)).problem
+  return { addTasks, addFiles, scratched, dailyNote, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus }
 }

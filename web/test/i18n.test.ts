@@ -61,7 +61,8 @@ test('the German texts are Swiss and keep all values', () => {
 test('no text on the screen is written without t`…`', () => {
   const shown = new Set(['aria-label', 'title', 'placeholder', 'label', 'hint', 'note', 'about', 'intro', 'submit', 'alt'])
   // Names stay the same in all languages. Some are examples.
-  const names = new Set(['YYYY-MM-DD', 'Nextcloud', 'Topaz', 'Templates', 'Enter', 'https://mail.example.org', 'https://cloud.example.org', 'web01', 'runbook, server', 'topaz add "Backup done"'])
+  const names = new Set(['YYYY-MM-DD', 'Nextcloud', 'Topaz', 'Templates', 'Enter', 'https://mail.example.org', 'https://cloud.example.org', 'web01', 'runbook, server', 'topaz add "Backup done"',
+    'ab', 'Scratchpad', 'Mail', 'http://languagetool:8010', 'https://cloud.example.com', 'imap.example.com', 'anna@example.com'])
   const found: string[] = []
   for (const file of files) visit(file, (n, parent) => {
     if (n.type === 'TaggedTemplateExpression' && (n.tag as Node).name === 't') return
@@ -76,7 +77,7 @@ test('each message of the server has a German one', () => {
   const missing: string[] = []
   for (const f of globSync('server/src/*.ts', { cwd: root }).filter(f => !/mock|main|dev/.test(f))) {
     const src = readFileSync(join(root, f), 'utf8')
-    for (const m of src.matchAll(/new (?:Http|Dav|Ai|Apkg|Calendar|Path|Backup|Offsite|Passkey)Error\((?:[\w.]+, )?(?:'((?:[^'\\]|\\.)*)'|`([^`]*)`)/g)) {
+    for (const m of src.matchAll(/new (?:Http|Dav|Ai|Apkg|Calendar|Path|Backup|Offsite|Passkey|Outside)Error\((?:[\w.]+, )?(?:'((?:[^'\\]|\\.)*)'|`([^`]*)`)/g)) {
       const text = (m[1] ?? m[2]!).replace(/\$\{[^}]*\}/g, 'x')
       if (translateMessage(text, 'de') === text) missing.push(`${f}: ${text}`)
     }

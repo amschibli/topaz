@@ -36,6 +36,8 @@ export interface FileActions {
   togglePin: (path: string) => void
   isPinned: (path: string) => boolean
   toggleOffline: (folder: string) => void
+  /** Null if the notes are not in Nextcloud. */
+  inNextcloud: ((path: string) => void) | null
   /** Null if this browser cannot keep files for offline use. */
   isOffline: (folder: string) => boolean | null
 }

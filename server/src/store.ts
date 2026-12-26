@@ -130,6 +130,9 @@ export class Store {
         id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         name TEXT NOT NULL, base_url TEXT NOT NULL, only_calendar TEXT NOT NULL, username TEXT NOT NULL, password_enc BLOB NOT NULL, read_only INTEGER NOT NULL,
         UNIQUE (user_id, base_url, only_calendar, username));
+      -- Accounts for issues and mail. What is in them depends on the kind.
+      CREATE TABLE IF NOT EXISTS connections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, data_enc BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS offsite (
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, place_enc BLOB NOT NULL, state TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS push_keys (id INTEGER PRIMARY KEY CHECK (id = 1), keys_enc BLOB NOT NULL);
@@ -279,6 +282,13 @@ export class Store {
   putFileText(userId: number, vault: string, t: Omit<FileText, 'rev' | 'at'>, now = Date.now()): { rev: number; at: number } {
     const r = this.#db.prepare('INSERT OR REPLACE INTO file_texts (user_id, vault, path, etag, size, at, pages_enc) VALUES (?, ?, ?, ?, ?, ?, ?)').run(userId, vault, t.path, t.etag, t.size, now, this.#encrypt(JSON.stringify(t.pages)))
     return { rev: Number(r.lastInsertRowid), at: now }
+  }
+  /** The file has another version now, but says the same. The new number tells the other devices. */
+  keepFileText(userId: number, vault: string, path: string, from: string, to: string, size: number): { rev: number; at: number } | null {
+    const row = this.#db.prepare('SELECT at, pages_enc FROM file_texts WHERE user_id = ? AND vault = ? AND path = ? AND etag = ?').get(userId, vault, path, from) as { at: number; pages_enc: Uint8Array } | undefined
+    if (!row) return null
+    const r = this.#db.prepare('INSERT OR REPLACE INTO file_texts (user_id, vault, path, etag, size, at, pages_enc) VALUES (?, ?, ?, ?, ?, ?, ?)').run(userId, vault, path, to, size, row.at, row.pages_enc)
+    return { rev: Number(r.lastInsertRowid), at: row.at }
   }
   /** Without `paths` all of them. */
   forgetFileTexts(userId: number, vault: string, paths?: string[]) {
@@ -491,6 +501,19 @@ export class Store {
       { id: number; name: string; base_url: string; only_calendar: string; username: string; password_enc: Uint8Array; read_only: number }[]
     return rows.map(r => ({ id: r.id, name: r.name, baseUrl: r.base_url, only: r.only_calendar, username: r.username, password: this.#decrypt(r.password_enc), readOnly: r.read_only === 1 }))
   }
+  /** Other accounts, with their passwords or tokens. */
+  connections<T extends object>(userId: number, kind: string): (T & { id: number })[] {
+    const rows = this.#db.prepare('SELECT id, data_enc FROM connections WHERE user_id = ? AND kind = ? ORDER BY id').all(userId, kind) as { id: number; data_enc: Uint8Array }[]
+    return rows.map(r => ({ ...JSON.parse(this.#decrypt(r.data_enc)) as T, id: r.id }))
+  }
+  /** Without an `id` it is a new one. */
+  saveConnection(userId: number, kind: string, data: object, id?: number): number {
+    const enc = this.#encrypt(JSON.stringify(data))
+    if (id === undefined) return Number(this.#db.prepare('INSERT INTO connections (user_id, kind, data_enc) VALUES (?, ?, ?)').run(userId, kind, enc).lastInsertRowid)
+    this.#db.prepare('UPDATE connections SET data_enc = ? WHERE user_id = ? AND kind = ? AND id = ?').run(enc, userId, kind, id)
+    return id
+  }
+  removeConnection(userId: number, kind: string, id: number) { this.#db.prepare('DELETE FROM connections WHERE user_id = ? AND kind = ? AND id = ?').run(userId, kind, id) }
   removeCalendarAccount(userId: number, id: number) { this.#db.prepare('DELETE FROM calendar_accounts WHERE user_id = ? AND id = ?').run(userId, id) }
 
   // ---- Where the encrypted copy of the backup goes. The passphrase is in here, or the server could not make one at night. ----

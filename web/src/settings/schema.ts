@@ -31,6 +31,7 @@ export interface Settings {
   warnSecrets: boolean
   wordCount: boolean
   linkPreviews: boolean
+  selectionBar: boolean
   startPage: 'home' | 'last' | 'list' | 'calendar' | 'tasks' | 'cards' | 'learn'
   sortOrder: 'az' | 'za'
   confirmDelete: boolean
@@ -38,6 +39,7 @@ export interface Settings {
   newNoteFolder: string
   capturePath: string
   captureTime: boolean
+  scratchNote: string
   ownFolders: boolean
   dailyFolder: string
   dailyFormat: string
@@ -125,6 +127,19 @@ export interface Settings {
   checkTags: string
   checkMonths: '0' | '3' | '6' | '12'
   pollSeconds: '15' | '30' | '60' | '300'
+  /** Read by server/src/nextcloud.ts. */
+  nextcloudUrl: string
+  /** Where mails become notes. */
+  mailFolder: string
+  grammar: boolean
+  /** Read by server/src/connected.ts. */
+  grammarUrl: string
+  grammarGerman: 'de-CH' | 'de-DE' | 'de-AT'
+  grammarEnglish: 'en-GB' | 'en-US' | 'en-AU' | 'en-CA'
+  grammarPicky: boolean
+  /** Words that are right, and rules that the user does not want. */
+  grammarWords: string[]
+  grammarOff: string[]
   /** Read by server/src/store.ts. */
   versionDays: '30' | '90' | '365' | 'off'
   /** Read by server/src/backup.ts. */
@@ -149,8 +164,8 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   language: 'auto', theme: 'system', accent: 'malachite', tinted: true, uiSize: 15, density: 'comfortable', reduceMotion: false, graphFloat: true,
   textFont: 'atkinson', textSize: 17, lineHeight: 'normal', textWidth: 'normal', markup: 'live', propertiesInText: 'compact', openReading: false,
-  lineNumbers: false, activeLine: false, closeBrackets: false, spellcheck: true, warnSecrets: true, wordCount: true, linkPreviews: true,
-  startPage: 'home', sortOrder: 'az', confirmDelete: true, newNotePlace: 'same', newNoteFolder: '', capturePath: '', captureTime: true,
+  lineNumbers: false, activeLine: false, closeBrackets: false, spellcheck: true, warnSecrets: true, wordCount: true, linkPreviews: true, selectionBar: true,
+  startPage: 'home', sortOrder: 'az', confirmDelete: true, newNotePlace: 'same', newNoteFolder: '', capturePath: '', captureTime: true, scratchNote: 'Scratchpad',
   clipFolder: 'Clippings', lessonFolder: 'Lessons', lessonTemplate: '', transcribeAi: '', readAi: '', readModel: '', readNew: false, readPdfs: true, studyFrom: '17:00', studyTo: '21:00', studyWeekendFrom: '10:00', studyWeekendTo: '18:00', studyMinutes: '60', transcribeModel: '', ownFolders: false, dailyFolder: '', dailyFormat: 'YYYY-MM-DD', dailyTemplate: '', templateFolder: 'Templates', attachmentFolder: '', runFolder: 'Runs',
   weekStart: 'auto', timeFormat: 'auto', weekNumbers: false, calendarTasks: true, eventLength: '60', tomorrowFrom: '18:00', freeFrom: '08:00', freeTo: '18:00', freeWeekend: false,
   meetingFolder: 'Meetings', meetingTemplate: '', carryTasks: true, myNames: '', noNotesFor: '', lessonsDone: [], reviewFolder: 'Reviews', reviewDay: 'sunday', eventReminders: {}, noteKinds: {},
@@ -160,7 +175,7 @@ export const DEFAULTS: Settings = {
   remindTime: '07:30', remindEvening: 'off', remindCards: true, remindExams: true, remindTasks: true, remindEvents: true, remindLessons: true, remindFocus: true, remindBackup: true, remindExpiry: true, expiryDays: '30',
   quietFrom: '22:00', quietTo: '06:00', quietDays: 'none',
   aiLength: 'normal', aiEffort: 'medium', aiLanguage: '', aiInstructions: '', aiContext: true, aiHideSecrets: true, aiKeepChats: true, meaningAi: '', meaningModel: '', photoSize: '2560', voiceLang: 'auto', voiceAnswers: true, checkTags: 'runbook, server', checkMonths: '6',
-  pollSeconds: '30', versionDays: '90', backup: 'all', pins: [], searches: [], plans: [], cardsStillRight: [], holidays: [], examStart: { day: '', fresh: {} }, taskGroup: 'date', graphColors: 'folder', taskOrder: 'date', focusMinutes: '25', keys: {},
+  pollSeconds: '30', nextcloudUrl: '', mailFolder: 'Mail', grammar: true, grammarUrl: '', grammarGerman: 'de-CH', grammarEnglish: 'en-GB', grammarPicky: false, grammarWords: [], grammarOff: [], versionDays: '90', backup: 'all', pins: [], searches: [], plans: [], cardsStillRight: [], holidays: [], examStart: { day: '', fresh: {} }, taskGroup: 'date', graphColors: 'folder', taskOrder: 'date', focusMinutes: '25', keys: {},
 }
 export type Key = keyof Settings
 
@@ -176,7 +191,7 @@ export type Item = {
   | { type: 'toggle' | 'accent' }
   | { type: 'text' | 'long'; placeholder?: string }
 )
-export type SectionId = 'appearance' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'sync' | 'keys' | 'account'
+export type SectionId = 'appearance' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'connect' | 'sync' | 'keys' | 'account'
 export interface Section { id: SectionId; title: string; groups: { title: string; note?: string; items: Item[] }[] }
 
 const own = (s: Settings) => s.ownFolders
@@ -216,6 +231,7 @@ export const SECTIONS: Section[] = [
       { key: 'linkPreviews', label: t`Show the start of a note when the mouse rests on a link`, type: 'toggle' },
     ] },
     { title: t`Writing`, items: [
+      { key: 'selectionBar', label: t`Show buttons above text selected with the mouse`, type: 'toggle' },
       { key: 'closeBrackets', label: t`Close brackets automatically`, type: 'toggle' },
       { key: 'spellcheck', label: t`Check spelling`, hint: t`Uses the languages set in your browser.`, type: 'toggle' },
       { key: 'warnSecrets', label: t`Warn about passwords and keys in notes`, type: 'toggle' },
@@ -234,6 +250,9 @@ export const SECTIONS: Section[] = [
     { title: t`Quick capture`, items: [
       { key: 'capturePath', label: t`Note for quick capture`, hint: t`Leave empty to use the daily note.`, type: 'text', placeholder: t`Daily note` },
       { key: 'captureTime', label: t`Add the time`, type: 'toggle' },
+    ] },
+    { title: t`Scratchpad`, note: t`One page for what has no place yet. It opens above everything else, and any part of it can become a task or a note.`, items: [
+      { key: 'scratchNote', label: t`Note for the scratchpad`, type: 'text', placeholder: 'Scratchpad' },
     ] },
     { title: t`Runbooks`, note: t`A note with steps and the tag #runbook. Each time you start it, you get a new note with a log of what was done when.`, items: [
       { key: 'runFolder', label: t`Folder for runs`, type: 'text', placeholder: t`Top folder` },
@@ -358,6 +377,21 @@ export const SECTIONS: Section[] = [
       { key: 'voiceAnswers', label: t`Read answers aloud`, hint: t`If off, you talk and read the answers.`, type: 'toggle' },
     ] },
   ] },
+  { id: 'connect', title: t`Connections`, groups: [
+    { title: t`Grammar and style`, note: t`Topaz underlines mistakes in German, English and other languages while you write. It needs a LanguageTool server of your own, so your notes stay with you. Code, addresses and what looks like a password are never sent there.`, items: [
+      { key: 'grammarUrl', label: t`Address of LanguageTool`, hint: t`As the server of Topaz reaches it.`, type: 'text', placeholder: 'http://languagetool:8010' },
+      { key: 'grammar', label: t`Check while writing`, type: 'toggle', when: s => s.grammarUrl.trim() !== '' },
+      { key: 'grammarGerman', label: t`German of`, type: 'select', options: [['de-CH', t`Switzerland`], ['de-DE', t`Germany`], ['de-AT', t`Austria`]], when: s => s.grammarUrl.trim() !== '' },
+      { key: 'grammarEnglish', label: t`English of`, type: 'select', options: [['en-GB', t`Great Britain`], ['en-US', t`the United States`], ['en-AU', t`Australia`], ['en-CA', t`Canada`]], when: s => s.grammarUrl.trim() !== '' },
+      { key: 'grammarPicky', label: t`Be strict`, hint: t`Also comments on style, for formal texts.`, type: 'toggle', when: s => s.grammarUrl.trim() !== '' },
+    ] },
+    { title: 'Nextcloud', note: t`Word, Excel and PowerPoint files open in Nextcloud to change them, for example with OnlyOffice.`, items: [
+      { key: 'nextcloudUrl', label: t`Address of Nextcloud in the browser`, hint: t`Only needed if the server of Topaz reaches Nextcloud by another address than you do.`, type: 'text', placeholder: 'https://cloud.example.com' },
+    ] },
+    { title: t`Mail`, items: [
+      { key: 'mailFolder', label: t`Folder for mails`, hint: t`Notes made from mails go here. You connect a mailbox further below.`, type: 'text', placeholder: 'Mail' },
+    ] },
+  ] },
   { id: 'sync', title: t`Sync`, groups: [
     { title: t`Updates`, items: [
       { key: 'pollSeconds', label: t`Look for changes`, type: 'select', options: [['15', t`Every 15 seconds`], ['30', t`Every 30 seconds`], ['60', t`Every minute`], ['300', t`Every 5 minutes`]], device: true },
@@ -384,7 +418,7 @@ export function clean(raw: unknown): Partial<Settings> {
   for (const [key, fallback] of Object.entries(DEFAULTS)) {
     const v = (raw as Record<string, unknown>)[key]
     const item = byKey.get(key)
-    const ok = key === 'pins' || key === 'cardsStillRight' || key === 'lessonsDone' ? Array.isArray(v) && v.every(x => typeof x === 'string')
+    const ok = key === 'pins' || key === 'cardsStillRight' || key === 'lessonsDone' || key === 'grammarWords' || key === 'grammarOff' ? Array.isArray(v) && v.every(x => typeof x === 'string')
       : key === 'searches' ? Array.isArray(v) && v.every(isSavedSearch)
       : key === 'plans' ? Array.isArray(v) && v.every(isPlan)
       : key === 'holidays' ? Array.isArray(v) && v.every(isHoliday)

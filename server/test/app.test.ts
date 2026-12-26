@@ -59,7 +59,7 @@ describe('accounts', () => {
   it('blocks every vault route without a session', async () => {
     for (const [m, u] of [['GET', '/api/tree'], ['POST', '/api/read'], ['PUT', '/api/file'],
       ['DELETE', '/api/file?path=Note.md&etag=x'], ['POST', '/api/move'], ['POST', '/api/folder'], ['PUT', '/api/vault'], ['GET', '/api/card-settings'], ['GET', '/api/vault-settings'],
-      ['GET', '/api/attachment?path=a.png'], ['POST', '/api/attachment?path=a.png'], ['DELETE', '/api/attachment?path=a.png&etag=x'], ['POST', '/api/apkg/import'],
+      ['GET', '/api/attachment?path=a.png'], ['POST', '/api/attachment?path=a.png'], ['DELETE', '/api/attachment?path=a.png&etag=x'], ['PUT', '/api/attachment?path=a.pdf&etag=x'], ['POST', '/api/apkg/import'],
       ['POST', '/api/apkg/export'], ['GET', '/api/ai'], ['PUT', '/api/ai'], ['POST', '/api/ai/models'], ['POST', '/api/ai/use'], ['DELETE', '/api/ai?id=gemini'], ['POST', '/api/ai/chat'], ['GET', '/api/versions?path=Note.md'], ['GET', '/api/version?id=1'], ['GET', '/api/deleted'], ['GET', '/api/export'], ['POST', '/api/reviews'], ['POST', '/api/ai/cards'], ['POST', '/api/ai/improve'], ['POST', '/api/ai/summary'], ['POST', '/api/ai/minutes'], ['POST', '/api/ai/objectives'], ['GET', '/api/calendar/event?calendar=personal&id=a.ics'], ['PUT', '/api/calendar/event'], ['PUT', '/api/reminders'], ['POST', '/api/ai/embed'], ['PUT', '/api/backup/offsite'], ['DELETE', '/api/backup/offsite']] as const) {
       expect((await call(m, u, m === 'GET' || m === 'DELETE' ? undefined : {})).status, `${m} ${u}`).toBe(401)
     }

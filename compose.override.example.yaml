@@ -10,3 +10,10 @@ services:
       TOPAZ_BACKUP_DIR: /backups
     volumes:
       - /mnt/backup/topaz:/backups
+  # A server for grammar and style. Enter http://languagetool:8010 in Topaz, under Settings, Connections.
+  languagetool:
+    image: erikvl87/languagetool
+    restart: unless-stopped
+    environment:
+      Java_Xms: 256m
+      Java_Xmx: 1g

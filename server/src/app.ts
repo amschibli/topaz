@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { AiError, chat, DEFAULT_MODEL, checkObjectives, draftCards, writeMinutes, writeSummary, improveCard, listModels, readPicture, readStyle, transcribe, tutorSystem, type AiConfig, type ChatMessage } from './ai.ts'
 import { ApkgError, exportName, readApkg, writeApkg, type ExportNote } from './apkg.ts'
+import { nextcloudHome, nextcloudLink } from './nextcloud.ts'
 import { CalDav, calendarHome, CalendarError, checkIcs, checkName } from './caldav.ts'
 import { findCalendars, loadAccount, loadCalendars, serverUrl, splitId, type Loaded } from './calendarAccounts.ts'
 import { checkTurns, respond } from './assistant.ts'
@@ -24,8 +25,12 @@ import { readMany, saveNote } from './save.ts'
 import { Store, type SavedAi, type User } from './store.ts'
 import { readVaultSettings } from './vaultSettings.ts'
 import { zipProblem, zipVault } from './zip.ts'
+import { connectedRoutes } from './connected.ts'
+import { OutsideError } from './outside.ts'
 import { shareRoutes } from './shares.ts'
 import { Trees } from './trees.ts'
+import { isPdf } from '../../shared/links.ts'
+import { todoRoutes } from './todoSync.ts'
 import { cleanEtag, DavError, PreconditionFailed, WebDav, type DavConfig } from './webdav.ts'
 
 export interface AppOptions {
@@ -38,6 +43,8 @@ export interface AppOptions {
   lockAi?: boolean
   /** Development: the only server that calendar accounts may be on, so nobody stores a real password there. */
   lockCalendars?: string
+  /** Development: the only servers for grammar, issues and mail, so nobody stores a real token or password there. */
+  lockTools?: string[]
   /** Tests: a made-up push service on this computer. */
   pushTo?: string
   trustProxy?: boolean | string
@@ -107,6 +114,7 @@ export async function buildApp(opts: AppOptions) {
   app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
     if (err instanceof ApkgError) return reply.code(400).send({ error: err.message })
     if (err instanceof CalendarError) return reply.code(400).send({ error: err.message })
+    if (err instanceof OutsideError) return reply.code(400).send({ error: err.message })
     if (err instanceof OffsiteError) return reply.code(400).send({ error: err.message })
     if (err instanceof AiError) return reply.code(502).send({ error: err.message })
     if (err instanceof PasskeyError) return reply.code(400).send({ error: err.message })
@@ -623,6 +631,18 @@ export async function buildApp(opts: AppOptions) {
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src 'self'; frame-ancestors 'none'; sandbox",
     }).send(file.body ? Readable.fromWeb(file.body as import('node:stream/web').ReadableStream) : '')
   })
+  // A link in a new tab, so problems are shown as text.
+  app.get<{ Querystring: { path?: string } }>('/api/nextcloud', async (req, reply) => {
+    const user = requireUser(req)
+    const home = nextcloudHome(store.getVault(user.id)?.baseUrl ?? '', (store.getPreferences(user.id) as { nextcloudUrl?: unknown }).nextcloudUrl)
+    try {
+      if (!home) throw new HttpError(409, 'The notes are not in Nextcloud')
+      return await reply.redirect(await nextcloudLink(requireDav(req), home, checkAttachmentPath(req.query.path)))
+    } catch (e) {
+      if (!(e instanceof Error)) throw e
+      return reply.code(e instanceof DavError && e.status === 404 ? 404 : 502).type('text/plain; charset=utf-8').send(e.message)
+    }
+  })
   app.delete<{ Querystring: { path?: string; etag?: string } }>('/api/attachment', async req => {
     const path = checkAttachmentPath(req.query.path)
     await requireDav(req).remove(path, text(req.query.etag, 'ETag'))
@@ -635,6 +655,26 @@ export async function buildApp(opts: AppOptions) {
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'The file is empty')
     if (path.includes('/')) await dav.mkdirs(path.split('/').slice(0, -1).join('/'))
     return { path: await addAttachment(dav, path, req.body) }
+  })
+
+  // Marks in a PDF. Never over a version that the user has not seen.
+  app.put<{ Body: unknown; Querystring: { path?: string; etag?: string } }>('/api/attachment', large, async req => {
+    const dav = requireDav(req)
+    const path = checkAttachmentPath(req.query.path)
+    const etag = text(req.query.etag, 'ETag')
+    if (!isPdf(path)) throw new HttpError(400, 'Only PDF files can be changed here')
+    if (!Buffer.isBuffer(req.body) || !req.body.subarray(0, 1024).includes('%PDF-')) throw new HttpError(400, 'This is not a PDF file')
+    let now: string | null
+    try { now = await dav.write(path, req.body, etag) } catch (e) {
+      if (e instanceof PreconditionFailed || (e instanceof DavError && e.status === 404)) throw new HttpError(409, 'This file was changed in the meantime')
+      throw e
+    }
+    const size = req.body.length
+    // Some servers do not say which version they have made of it.
+    now ??= (await dav.list(path.split('/').slice(0, -1).join('/'))).find(e => e.path === path && e.size === size)?.etag ?? null
+    if (!now) throw new HttpError(502, 'The WebDAV server sends no ETags, so conflicts could not be detected')
+    const [user, vault] = vaultOf(req)
+    return { etag: now, size, text: store.keepFileText(user, vault, path, etag, now, size) }
   })
 
   // ---- Flashcards ----
@@ -896,6 +936,8 @@ export async function buildApp(opts: AppOptions) {
   })
 
   shareRoutes(app, { store, trees, vaultOf, davOf: requireDav })
+  todoRoutes(app, { store, userOf: req => requireUser(req).id, calendars: id => vaultCalendars({ id }) })
+  connectedRoutes(app, { store, userOf: req => requireUser(req).id, only: opts.lockTools })
 
   app.addHook('onSend', async (_req, reply) => {
     reply.headers({

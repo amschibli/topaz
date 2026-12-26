@@ -1,49 +1,17 @@
-import { TextLayer, type PDFDocumentProxy } from 'pdfjs-dist'
-import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { AnnotationMode, TextLayer, type PageViewport, type PDFDocumentProxy } from 'pdfjs-dist'
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { t } from '../i18n.ts'
+import { markAt, MarkupLayer, type LayerProps } from './MarkupLayer.tsx'
 import type { Mark, Selection } from './place.ts'
+import { boxesOf, type Box } from './spots.ts'
 
 /** Browsers cannot draw more than this, above all on phones. */
 const LARGEST = 16_000_000
-interface Rect { left: number; top: number; width: number; height: number }
-interface Link extends Rect { url: string | null; dest: unknown }
+interface Link extends Box { url: string | null; dest: unknown }
 
-/** What of the page is selected, or null. */
-export function selectionOn(pieces: HTMLElement[], range: Range): Selection | null {
-  const hit: number[] = []
-  pieces.forEach((p, i) => { if (p.firstChild && p.isConnected && range.intersectsNode(p)) hit.push(i) })
-  if (!hit.length) return null
-  const [first, last] = [hit[0]!, hit.at(-1)!]
-  const letter = (i: number, node: Node, offset: number, otherwise: number) => (pieces[i]!.contains(node) ? (node.nodeType === Node.TEXT_NODE ? offset : offset ? pieces[i]!.textContent!.length : 0) : otherwise)
-  const from = letter(first, range.startContainer, range.startOffset, 0)
-  const to = letter(last, range.endContainer, range.endOffset, pieces[last]!.textContent!.length)
-  return first < last || from < to ? [first, from, last, to] : null
-}
+const styleOf = (r: Box) => ({ left: `${r.left}%`, top: `${r.top}%`, width: `${r.width}%`, height: `${r.height}%` })
 
-/** Where a selection is on the page, in percent, one box for each line. */
-function boxesOf(pieces: HTMLElement[], [from, a, to, b]: Selection, page: DOMRect): Rect[] {
-  const out: DOMRect[] = []
-  for (let i = from; i <= to && i < pieces.length; i++) {
-    const text = pieces[i]!.firstChild
-    if (!text || !pieces[i]!.isConnected) continue
-    const length = text.textContent!.length
-    const range = document.createRange()
-    range.setStart(text, i === from ? Math.min(a, length) : 0)
-    range.setEnd(text, i === to ? Math.min(b, length) : length)
-    const r = range.getBoundingClientRect()
-    if (!r.width || !r.height) continue
-    const last = out.at(-1)
-    // Pieces of the same line that touch become one, so the color does not add up.
-    if (last && Math.abs(last.top - r.top) < r.height / 2 && r.left - last.right < r.height && r.left > last.left - 1) {
-      const top = Math.min(last.top, r.top)
-      out[out.length - 1] = new DOMRect(last.left, top, Math.max(last.right, r.right) - last.left, Math.max(last.bottom, r.bottom) - top)
-    } else out.push(r)
-  }
-  return out.map(r => ({ left: ((r.left - page.left) / page.width) * 100, top: ((r.top - page.top) / page.height) * 100, width: (r.width / page.width) * 100, height: (r.height / page.height) * 100 }))
-}
-const styleOf = (r: Rect) => ({ left: `${r.left}%`, top: `${r.top}%`, width: `${r.width}%`, height: `${r.height}%` })
-
-interface Props {
+interface Props extends LayerProps {
   doc: PDFDocumentProxy
   /** Counted from 1. */
   number: number
@@ -63,16 +31,20 @@ interface Props {
   onDest: (dest: unknown) => void
 }
 /** One page: the picture, and invisible text above it that can be selected. */
-export const PdfPage = memo(function PdfPage({ doc, number, width, shape, marks, found, current, arriving, onShape, onPieces, onMark, onDest }: Props) {
+export const PdfPage = memo(function PdfPage({ doc, number, width, shape, marks, found, current, arriving, onShape, onPieces, onMark, onDest, ...layer }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const picture = useRef<HTMLDivElement>(null)
   const text = useRef<HTMLDivElement>(null)
   const pieces = useRef<HTMLElement[]>([])
-  const [natural, setNatural] = useState(0)
+  const [view, setView] = useState<PageViewport | null>(null)
+  const natural = view?.width ?? 0
+  const { marking } = layer
+  /** Marks that were in the file and are deleted now. The page is drawn without them. */
+  const gone = useSyncExternalStore(marking.subscribe, () => marking.state.gone.flatMap(g => (g.page === number ? [g.id] : [])).join())
   const [ready, setReady] = useState(0)
   const [links, setLinks] = useState<Link[]>([])
   const [failed, setFailed] = useState(false)
-  const [boxes, setBoxes] = useState<{ marks: { mark: Mark; rects: Rect[] }[]; found: Rect[]; current: Rect[] }>({ marks: [], found: [], current: [] })
+  const [boxes, setBoxes] = useState<{ marks: { mark: Mark; rects: Box[] }[]; found: Box[]; current: Box[] }>({ marks: [], found: [], current: [] })
   // While zooming, the old picture is stretched until it stands still.
   const [drawn, setDrawn] = useState(width)
   useEffect(() => { const timer = setTimeout(() => setDrawn(width), 200); return () => clearTimeout(timer) }, [width])
@@ -85,7 +57,7 @@ export const PdfPage = memo(function PdfPage({ doc, number, width, shape, marks,
       const page = await doc.getPage(number)
       if (gone) return
       const viewport = page.getViewport({ scale: 1 })
-      setNatural(viewport.width)
+      setView(viewport)
       onShape(number, viewport.height / viewport.width)
       const [content, notes] = await Promise.all([page.getTextContent(), page.getAnnotations().catch(() => [])])
       if (gone) return
@@ -118,12 +90,12 @@ export const PdfPage = memo(function PdfPage({ doc, number, width, shape, marks,
       const canvas = document.createElement('canvas')
       canvas.width = Math.floor(viewport.width)
       canvas.height = Math.floor(viewport.height)
-      const task = page.render({ canvas, viewport })
+      const task = page.render({ canvas, viewport, annotationMode: AnnotationMode.ENABLE_STORAGE })
       stop = () => task.cancel()
       return task.promise.then(() => { if (!gone) picture.current?.replaceChildren(canvas) })
     }).catch((e: Error) => { if (!gone && e.name !== 'RenderingCancelledException') setFailed(true) })
     return () => { gone = true; stop() }
-  }, [doc, number, drawn])
+  }, [doc, number, drawn, gone])
 
   useLayoutEffect(() => {
     if (!ready) return
@@ -148,7 +120,11 @@ export const PdfPage = memo(function PdfPage({ doc, number, width, shape, marks,
     <div ref={box} className="pdf-page" data-page={number} role="region" aria-label={t`Page ${number}`} style={{ width, height, '--total-scale-factor': natural ? width / natural : 1 } as React.CSSProperties}
       onPointerDown={() => text.current!.classList.add('selecting')} onPointerUp={() => text.current!.classList.remove('selecting')} onPointerCancel={() => text.current!.classList.remove('selecting')}
       onMouseMove={e => { if (boxes.marks.length) box.current!.classList.toggle('over-mark', !!at(e)) }}
-      onClick={e => { const mark = document.getSelection()?.isCollapsed !== false && !(e.target as HTMLElement).closest('a') ? at(e) : undefined; if (mark) onMark(mark) }}>
+      onClick={e => {
+        if (document.getSelection()?.isCollapsed === false || (e.target as HTMLElement).closest('a, button, textarea, .pdf-catch') || !view) return
+        const [mark, page] = [at(e), box.current!.getBoundingClientRect()]
+        void markAt(marking, number, view, (e.clientX - page.left) / page.width, (e.clientY - page.top) / page.height, (4 * view.width) / page.width).then(drawn => { layer.onChoose(drawn); if (!drawn && mark) onMark(mark) })
+      }}>
       <div className="pdf-picture" ref={picture} aria-hidden="true" />
       <div className="pdf-marks" aria-hidden="true">
         {boxes.marks.flatMap(({ mark, rects }) => rects.map((r, i) => <i key={`${mark.note} ${mark.from} ${i}`} style={styleOf(r)} />))}
@@ -159,6 +135,7 @@ export const PdfPage = memo(function PdfPage({ doc, number, width, shape, marks,
       {links.map((l, i) => (l.url
         ? <a key={i} className="pdf-link" href={l.url} target="_blank" rel="noopener noreferrer" title={l.url} aria-label={l.url} style={styleOf(l)} />
         : <a key={i} className="pdf-link" href="#" aria-label={t`Link to another page`} style={styleOf(l)} onClick={e => { e.preventDefault(); onDest(l.dest) }} />))}
+      {view && <MarkupLayer {...layer} number={number} view={view} pieces={pieces} />}
       {failed && <p className="error" role="alert">{t`This page cannot be shown.`}</p>}
     </div>
   )

@@ -9,6 +9,8 @@ on Nextcloud, or on another WebDAV server.
 - **Flashcards** with spaced repetition, written in the notes themselves, and exam plans. Anki decks can be imported and exported.
 - **Calendar, tasks and boards**, with the calendars of Nextcloud and other CalDAV servers.
 - **AI if you want it**: Claude, Gemini, OpenAI, Ollama or a server of your own. It answers questions about your notes and changes nothing without your approval.
+- **PDFs** to read, quote, highlight, draw and write in. The marks are in the file, so other programs show them too.
+- **Works with** Nextcloud Tasks and OnlyOffice, LanguageTool, GitHub, GitLab, Forgejo and your mailbox, if you want it.
 - **For IT work**: runbooks, commands with placeholders, lines from scripts into your notes, and access for AI tools over MCP.
 - In English and German.
 
@@ -114,6 +116,8 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 - **Sharing on Android**: once installed, Topaz appears in the share menu and takes text, links, pictures, PDFs and other files. They wait in
   the quick capture until you choose Save. If Topaz is missing in the menu for pictures, open it once after the update or install it again.
 - **Ctrl+P** finds any command or note by name, also by some of its letters: `srvbck` for "Server Backup".
+- **Scratchpad** (Alt+Q) is one page for what has no place yet. It opens above everything else, on the phone too, and you just write. What you select there, or
+  the block with the cursor, becomes a task, a note of its own or a part of another note with one click. It is an ordinary note, `Scratchpad.md`; Settings → Notes sets another one.
 - **Reading view** (Ctrl+E) shows the finished note. **Print or save as PDF** uses it, too.
 - **Version history** (menu of a note) shows what a note said before it was changed, compared with now, and restores it. Topaz
   keeps the old text before a change, at most every ten minutes per note (always if much text goes away), up to 50 versions for 90 days.
@@ -146,6 +150,8 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 
 - **Type `/`** at the start of a line or after a space for a menu: table, task, code block, callout, date, template, picture and more.
   Keep typing to narrow it down. On the phone the first button above the keyboard opens the same menu.
+- **Highlight** text with Ctrl+Shift+H, or with the pen above the selection or in the bar on the phone. It is written as `==text==`, as Obsidian does it. The buttons above a
+  selection can be turned off in Settings → Editor. In a note with the tag for flashcards, a highlighted word also becomes a card with a gap; Topaz says so the first time.
 - **Collapse** headings, long lists and code with the arrow in front of them, or with Alt+Z for all. Each device remembers it; the text of
   the note stays as it is.
 - **Details** (Alt+I) shows the outline, the properties of a note and the notes that link to it. Changing a property only rewrites its own
@@ -305,17 +311,29 @@ PDFs in the vault open inside Topaz, best beside a note. Select text, then:
   highlighted places. You choose and change the cards before they are saved, and each links to its page. The text of these pages goes to
   the AI service.
 
-All places that notes link to are highlighted. The PDF itself is never changed. **Ctrl+F** searches in it, and it opens again at the page
+All places that notes link to are highlighted. That alone never changes the PDF. **Ctrl+F** searches in it, and it opens again at the page
 where you stopped. Opening a PDF needs a connection, unless its folder is kept on the device (Settings, Sync). Scanned pages have no text to
 select. There the button **Text** shows what an AI has read from the page, to copy, quote or ask about; see
 [Text in pictures and files](#text-in-pictures-and-files).
+
+### Mark up a PDF
+
+The button with the pen shows the tools: **highlighter** (H), **pen** (P), **text** (T) and **eraser** (E), each with colors and sizes.
+
+- Drag over text to highlight it. Where there is no text, the highlighter draws a broad line, for example on a scanned page.
+- Click a mark to change its color, write a **comment** to it, or delete it. Ctrl+Z and Ctrl+Y undo and redo.
+- On a phone or tablet, one finger draws and two fingers scroll. With a pen, choose that only the pen draws; then the hand can rest on the page.
+- **The marks are saved in the PDF itself**, in the usual format, so other programs show them and can change them. Topaz only adds to the end of the file; what was in it stays.
+- Without a connection the marks wait on the device. If somebody changed the file in the meantime, Topaz puts your marks into the newer version.
+- A PDF whose author does not allow marks cannot be changed. If one is signed, Topaz warns you: other programs will show that it was changed after that.
 
 ## Word and PowerPoint files
 
 Files that end in `.docx` and `.pptx` open inside Topaz as well, to read, search, quote, ask about and make flashcards from, the same way as PDFs. Slides
 come with their notes. A link leads to the slide or part: `[[Lecture.pptx#page=3|Lecture, slide 3]]`.
 
-- Topaz only reads them. To change a file, open it with the button for downloading.
+- Topaz only reads them. **Edit in Nextcloud** opens the file there, for example in OnlyOffice or Collabora, if your notes are in Nextcloud. This also works for Excel files. If your
+  server reaches Nextcloud by another address than your browser does, enter that of the browser in Settings → Connections.
 - Text, tables, lists, formulas, pictures and diagrams are shown, but a complicated layout does not look exactly like in PowerPoint or Word. Animations and
   macros are left out, and macros never run.
 - The old formats `.doc` and `.ppt`, and files with a password, cannot be shown. Save them in the new format first.
@@ -348,6 +366,45 @@ come with their notes. A link leads to the slide or part: `[[Lecture.pptx#page=3
   review tell you what others should have done by now.
 - Notes in the format of the Obsidian plugin **Kanban** open as a board. Drag cards, or use their menu, which also works on a phone.
   Lists are added and renamed in the text.
+- Tasks can also appear in **Nextcloud Tasks** and in the task app of your phone, and issues from GitHub, GitLab or Forgejo below your tasks: see [Connections](#connections).
+
+## Connections
+
+All of these are off until you set them up in Settings → **Connections**. Passwords and tokens are stored encrypted on your server and are never sent to the browser.
+
+### Grammar and style
+
+Topaz underlines mistakes while you write, in German, English and [many other languages](https://dev.languagetool.org/languages), and suggests something better. Alt+K goes to the next one.
+It needs a [LanguageTool](https://github.com/languagetool-org/languagetool) server of your own, so that your notes stay with you.
+[docs/install.md](docs/install.md#grammar-server) shows how to run one next to Topaz.
+
+- Code, formulas, links, addresses and what looks like a password are left out. The rest of the text you are working on goes to that server.
+- The language is recognized for each part. The property `language: de` in a note sets it for the whole note.
+- **Add to dictionary** keeps a word, and **Never check this rule** turns a rule off. Both can be taken back in the settings.
+- The public servers of LanguageTool do not allow programs that check while you write, so Topaz does not accept their addresses.
+
+### Tasks in Nextcloud
+
+Your open tasks with a day also appear in a list of Nextcloud Tasks, and so in every app that can show it, for example Tasks.org with DAVx⁵ on Android or Reminders on an iPhone. Choose a new list "Topaz" or one you have.
+
+- Ticking, the text, the day and the priority go both ways. If both sides changed the same thing, the note wins.
+- A new task from the phone is added where your quick notes go.
+- A task you delete in Nextcloud stays in its note. One whose line you delete also goes from Nextcloud. If many disappear at once, Topaz asks first.
+- Reminders, descriptions and other details that were added in Nextcloud stay. Tasks that repeat by a rule of Nextcloud are left out; those that repeat in a note (🔁) work.
+- Topaz compares both while it is open: after each change in your notes, and otherwise every five minutes.
+
+### Issues
+
+What is assigned to you on GitHub, GitLab, Forgejo or Gitea is listed below your tasks, with the day it is due. A button adds it to your own tasks. Topaz only reads, so give the token no more rights than the form says.
+
+### Mail
+
+Mails in one folder of your mailbox become notes, with their attachments. Make a folder such as "Topaz" in your mail program and move mails there, or let a rule do it for what you forward to yourself.
+
+- Choose whether a mail becomes a note, or a task with a link to its note. A subject that begins with `Task:` or `Note:` decides it for this one mail.
+- Topaz opens the mailbox for reading only: nothing is moved, deleted or marked as read. It looks every few minutes while it is open.
+- Pictures from the web in a mail are not loaded, because they would tell the sender that you opened it.
+- It needs IMAP with a password. Gmail and others want an app password for that. Microsoft 365 no longer allows passwords here, so many school and company accounts do not work.
 
 ## Your day and meetings
 
@@ -612,7 +669,7 @@ Turn off its tools for the terminal and files if you do not need them there.
 - If a safety filter of a current Claude model declines a request, Anthropic answers it with another Claude model instead.
 - What looks like a password, private key or token in your notes is replaced by `[secret hidden]` before it is sent (Settings, AI). This
   works with patterns, so it cannot find everything, and it does not change what you type into the chat yourself.
-- The AI address is called from the server, and so are those of notes, calendars and copies. Before letting people you do not trust use your Topaz, restrict what the server can reach.
+- The AI address is called from the server, and so are those of notes, calendars, copies and [connections](#connections). Before letting people you do not trust use your Topaz, restrict what the server can reach.
 
 The development server only uses a mock AI. `TOPAZ_DEV_AI=1 npm run dev` allows a real one, but anyone who can reach
 port 18000 can then use it with the demo password.
@@ -626,6 +683,8 @@ The settings list all shortcuts and can change most of them.
 | Ctrl+K, Ctrl+O or Ctrl+Shift+F | Search names and text, arrow keys and Enter to open |
 | Alt+B, Alt+W, Alt+O | Open a note beside this one, close the tab, go to the other half |
 | Alt+S | Find a command or block of code |
+| Alt+Q | Open or close the scratchpad |
+| Alt+K | Next mistake in the text |
 | Alt+Z | Collapse or open all parts of the note |
 | Alt+N | New note |
 | Alt+E | New event |
@@ -642,7 +701,8 @@ The settings list all shortcuts and can change most of them.
 | Alt+Shift+W | Full width, or the width of a page |
 | F2 | Rename or move the note |
 | Ctrl+\ | Show or hide the sidebar |
-| Ctrl+B, Ctrl+I | Bold, italic |
+| Ctrl+B, Ctrl+I, Ctrl+Shift+H | Bold, italic, highlight |
+| H, P, T, E | In a PDF: highlighter, pen, text, eraser |
 | Ctrl+click | Follow a link on the line you are editing |
 | Ctrl+S | Sync now |
 | Space, then 1 to 4 | Flashcards: show the answer, then Again, Hard, Good or Easy |

@@ -1,7 +1,7 @@
 import { ClipButton } from '../clip/ClipButton.tsx'
 import { TranscribePart } from '../recording/TranscribeDialog.tsx'
 import { t } from '../i18n.ts'
-import { Bell, Bot, Calendar, ChevronLeft, ChevronRight, CircleUser, FileText, GalleryVerticalEnd, Keyboard, Palette, PenLine, RefreshCw, X, type LucideIcon } from 'lucide-react'
+import { Bell, Bot, Calendar, ChevronLeft, ChevronRight, CircleUser, FileText, GalleryVerticalEnd, Keyboard, Palette, PenLine, Plug, RefreshCw, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { api } from '../api.ts'
 import type { OfflineFiles } from '../offlineFiles.ts'
@@ -20,6 +20,10 @@ import { OfflinePart } from './OfflineFiles.tsx'
 import { placeText } from './Offsite.tsx'
 import { Devices } from './Devices.tsx'
 import { Passkeys } from './Passkeys.tsx'
+import { GrammarPart } from './GrammarPart.tsx'
+import { IssueAccounts } from './IssueAccounts.tsx'
+import { MailAccounts } from './MailAccounts.tsx'
+import { NextcloudTasks } from './NextcloudTasks.tsx'
 import { MeaningPart } from './MeaningPart.tsx'
 import { ReadingPart } from './ReadingPart.tsx'
 import type { FileTexts } from '../fileTexts.ts'
@@ -28,7 +32,7 @@ import { findSettings } from './find.ts'
 import { ACCENTS, SECTIONS, type Item, type Settings, type SectionId } from './schema.ts'
 import { settings, useSettings } from './store.ts'
 
-const ICONS: Record<SectionId, LucideIcon> = { reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, sync: RefreshCw, keys: Keyboard, account: CircleUser }
+const ICONS: Record<SectionId, LucideIcon> = { reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, connect: Plug, sync: RefreshCw, keys: Keyboard, account: CircleUser }
 export interface SyncInfo { status: string; failed: boolean; address: string; notes: number; files: number }
 interface Props {
   vault: Vault
@@ -109,6 +113,7 @@ export function SettingsWindow(p: Props) {
               {current.id === 'ai' && <MeaningPart meaning={p.meaning} />}
               {current.id === 'ai' && <ReadingPart texts={p.texts} />}
               {current.id === 'ai' && <TranscribePart />}
+              {current.id === 'connect' && <><GrammarPart s={s} /><NextcloudTasks /><IssueAccounts /><MailAccounts /></>}
               {current.id === 'notes' && <ClipButton />}
               {current.id === 'calendar' && <><CalendarChoices /><CalendarAccounts /></>}
               {current.id === 'reminders' && <Holidays />}

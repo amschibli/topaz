@@ -49,6 +49,10 @@ export const isSlides = (path: string) => /\.pptx$/i.test(path)
 export const isOffice = (path: string) => /\.(docx|pptx)$/i.test(path)
 export const isDocument = (path: string) => isPdf(path) || isOffice(path)
 /** The address of a note within the app. */
+/** What an office program in Nextcloud can change. Topaz itself shows some of them. */
+export const isEditable = (path: string) => /\.(?:docx?|xlsx?|pptx?|od[tsp]|rtf|csv)$/i.test(path)
+/** Leads to the file in Nextcloud. The server of Topaz looks up where that is. */
+export const nextcloudLink = (path: string) => '/api/nextcloud?path=' + encodeURIComponent(path)
 export const hashOf = (path: string) => '#/' + path.split('/').map(encodeURIComponent).join('/')
 export const nameOf = (path: string) => path.split('/').at(-1)!.replace(/\.md$/i, '')
 export const folderOf = (path: string) => path.split('/').slice(0, -1).join('/')

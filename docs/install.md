@@ -138,8 +138,17 @@ If there is a firewall between the parts:
 | Topaz | the internet, TCP 443, and DNS | AI services, push services of the browsers |
 | Topaz | servers of other calendar accounts, usually TCP 443 | more calendars |
 | Topaz | your own AI servers, for example TCP 11434 (Ollama) | AI in your network |
+| Topaz | your LanguageTool server, for example TCP 8010 | grammar and style |
+| Topaz | GitHub, GitLab or Forgejo, usually TCP 443 | issues |
+| Topaz | your mail server, TCP 993 or 143 | mails that become notes |
 | The server, for building | the internet, TCP 80 and 443, and DNS | Debian, Docker and npm packages |
 | Your computer | the server, TCP 22 | the deploy script |
+
+### Grammar server
+
+For the check of grammar and style, Topaz needs a LanguageTool server. The easiest way is to run one next to it: `compose.override.example.yaml` has the lines for it, with the image
+[erikvl87/languagetool](https://github.com/Erikvl87/docker-languagetool). It needs about 1 GB of memory. Then enter `http://languagetool:8010` in Topaz, under Settings → Connections.
+No port has to be open to the outside, because only Topaz talks to it.
 
 ## Settings
 

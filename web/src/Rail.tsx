@@ -1,8 +1,8 @@
 import { t } from './i18n.ts'
-import { Calendar, FileText, GalleryVerticalEnd, GraduationCap, House, ListTodo, Settings, Sparkles, Waypoints, type LucideIcon } from 'lucide-react'
+import { Calendar, FileText, GalleryVerticalEnd, GraduationCap, House, ListTodo, Settings, Sparkles, StickyNote, Waypoints, type LucideIcon } from 'lucide-react'
 
 export type View = 'home' | 'notes' | 'calendar' | 'tasks' | 'cards' | 'learn' | 'graph'
-interface Props { view: View | null; assistant: boolean; tasks: number; cards: number; onView: (v: View) => void; onAssistant: () => void; onSettings: () => void }
+interface Props { view: View | null; assistant: boolean; tasks: number; cards: number; onView: (v: View) => void; onAssistant: () => void; scratch: boolean; onScratch: () => void; onSettings: () => void }
 
 /** The main navigation: at the left on a PC, at the bottom on a phone. */
 export function Rail(p: Props) {
@@ -22,6 +22,7 @@ export function Rail(p: Props) {
       {item('learn', t`Learn`, GraduationCap, 'desktop-only')}
       {item('graph', t`Graph`, Waypoints, 'desktop-only')}
       <button aria-expanded={p.assistant} onClick={p.onAssistant}><span className="glyph"><Sparkles /></span><span>{t`Ask AI`}</span></button>
+      <button className="desktop-only" aria-expanded={p.scratch} onClick={p.onScratch}><span className="glyph"><StickyNote /></span><span>{t`Scratchpad`}</span></button>
       <button className="desktop-only last" onClick={p.onSettings}><span className="glyph"><Settings /></span><span>{t`Settings`}</span></button>
     </nav>
   )

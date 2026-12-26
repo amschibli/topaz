@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Minus, Plus, ScanText, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Highlighter, MessageSquarePlus, Minus, PenLine, Plus, ScanText, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { t } from '../i18n.ts'
 import { nameOf } from '../links.ts'
@@ -6,10 +6,15 @@ import type { FileTexts } from '../fileTexts.ts'
 import { PaneHead } from '../Pane.tsx'
 import { fold } from '../search.ts'
 import type { Vault } from '../vault.ts'
+import { markingOf, type Marking } from './marking.ts'
+import { around, HIGHLIGHTS, newKey, type HighlightItem, type Item, type TextItem } from './markup.ts'
+import { ChosenBar, MarkupBar, TOOL_KEYS, useTools } from './MarkupBar.tsx'
+import { textRect, type Chosen } from './MarkupLayer.tsx'
 import { openPdf, type Opened } from './open.ts'
 import { findIn, flow, GAP, keepSpot, marksIn, pageAt, pageName, readSpot, textOf, topsOf, type Mark, type Piece, type Place, type Selection } from './place.ts'
 import { CardsMenu, MarksMenu, PageField, PickedBar, useZoom } from './parts.tsx'
-import { PdfPage, selectionOn } from './PdfPage.tsx'
+import { PdfPage } from './PdfPage.tsx'
+import { quadsOf, selectionOn } from './spots.ts'
 
 const NO_MARKS: Mark[] = []
 const NOTHING: Selection[] = []
@@ -40,10 +45,13 @@ interface Props {
   onMark: (mark: Mark) => void
 }
 
-/** A PDF of the vault: to read, to search, and to quote from. The file itself is never changed. */
+/** A PDF of the vault: to read, to search, to quote from, and to mark up. Marks are saved in the file itself, its own content stays as it is. */
 export function PdfPane({ vault, texts, onText, dbName, path, active, half, target, quoteInto, onActivate, onClose, onQuote, onCopy, onAsk, onCards, onMark }: Props) {
-  const url = vault.fileUrl(path)
-  const [opened, setOpened] = useState<Opened | null>(null)
+  const latest = vault.fileUrl(path)
+  const [url, setUrl] = useState(latest)
+  const [opened, setOpened] = useState<Opened & { marking: Marking } | null>(null)
+  // A version that was made here by marking something is on the screen already.
+  if (latest !== url && !(opened?.marking.path === path && opened.marking.knows(vault.files.get(path)))) { setUrl(latest); setOpened(null) }
   const [error, setError] = useState('')
   const [password, setPassword] = useState<{ answer: (password: string) => void; wrong: boolean } | null>(null)
   useEffect(() => {
@@ -51,9 +59,20 @@ export function PdfPane({ vault, texts, onText, dbName, path, active, half, targ
     setOpened(null)
     setError('')
     const { opened, done } = openPdf(url, (answer, wrong) => { if (!gone) setPassword({ answer, wrong }) })
-    opened.then(o => { if (!gone) { setOpened(o); setPassword(null) } }, (e: Error) => { if (!gone) setError(e.message) })
-    return () => { gone = true; done() }
-  }, [url])
+    let leave = () => Promise.resolve()
+    opened.then(async o => {
+      if (gone) return
+      const m = markingOf(vault, texts, path, o.doc)
+      leave = m.done
+      const marking = await m.marking
+      if (!gone) { setOpened({ ...o, marking }); setPassword(null) }
+    }).catch((e: Error) => { if (!gone) setError(e.message) })
+    // The file is needed until its last marks are saved.
+    return () => { gone = true; void leave().finally(done) }
+    // The path belongs to the address, and the texts are only told about it.
+  }, [url, vault])
+  const online = useSyncExternalStore(vault.subscribe, () => vault.state.kind === 'synced')
+  useEffect(() => { if (online) opened?.marking.again() }, [online, opened])
 
   return (
     <section className={`pane pdf ${active ? 'active' : ''}`} aria-label={nameOf(path)} onFocusCapture={active ? undefined : onActivate} onPointerDownCapture={active ? undefined : onActivate}>
@@ -78,9 +97,9 @@ function Password({ wrong, onAnswer }: { wrong: boolean; onAnswer: (password: st
   )
 }
 
-type PagesProps = Pick<Props, 'vault' | 'texts' | 'onText' | 'dbName' | 'path' | 'active' | 'target' | 'quoteInto' | 'onQuote' | 'onCopy' | 'onAsk' | 'onCards' | 'onMark'> & { opened: Opened }
+type PagesProps = Pick<Props, 'vault' | 'texts' | 'onText' | 'dbName' | 'path' | 'active' | 'target' | 'quoteInto' | 'onQuote' | 'onCopy' | 'onAsk' | 'onCards' | 'onMark'> & { opened: Opened & { marking: Marking } }
 function Pages({ vault, texts, onText, dbName, path, active, target, quoteInto, onQuote, onCopy, onAsk, onCards, onMark, opened }: PagesProps) {
-  const { doc } = opened
+  const { doc, marking } = opened
   const scroller = useRef<HTMLDivElement>(null)
   const [shapes, setShapes] = useState(opened.shapes)
   const [room, setRoom] = useState(0)
@@ -179,6 +198,42 @@ function Pages({ vault, texts, onText, dbName, path, active, target, quoteInto, 
     void textOn(place.page).then(p => { fn(textOf(p, place.selection!), place); document.getSelection()?.removeAllRanges(); setPicked(null) })
   }
 
+  // ---- Marking up ----
+  const [marksUp, setMarksUp] = useState(() => localStorage.getItem('topaz-marking') === 'on')
+  const [tools, setTools] = useTools()
+  const [picking, setPicking] = useState<{ mark: Chosen; writing: boolean } | null>(null)
+  const [editing, setEditing] = useState<Chosen | null>(null)
+  useSyncExternalStore(marking.subscribe, () => marking.version)
+  /** It may have been taken back in the meantime. */
+  const isThere = (m: Chosen | null | undefined) => !!m && ('kind' in m ? marking.state.items.includes(m) : !marking.state.gone.includes(m))
+  const mark = isThere(picking?.mark) ? picking!.mark : null
+  const showTools = (on: boolean) => { setMarksUp(on); setTools({ tool: on && !marking.locked ? 'highlight' : null }); localStorage.setItem('topaz-marking', on ? 'on' : 'off') }
+  const onChoose = useCallback((mark: Chosen | null) => setPicking(mark && { mark, writing: false }), [])
+  const penSeen = useRef(false)
+  const onPen = useCallback(() => { if (!penSeen.current) { penSeen.current = true; setTools({ finger: false }) } }, [])
+  /** Highlights the selected text. */
+  const highlight = async (comment: boolean) => {
+    const place = picked!
+    const pieces_ = pieces.current.get(place.page)
+    const page = scroller.current!.querySelector(`[data-page="${place.page}"]`)
+    if (!pieces_ || !page || marking.locked) return
+    const view = (await doc.getPage(place.page)).getViewport({ scale: 1 })
+    const quads = quadsOf(pieces_, place.selection!, page.getBoundingClientRect(), view)
+    if (!quads.length) return
+    const item: HighlightItem = { key: newKey(), kind: 'highlight', page: place.page, comment: '', color: tools.highlight, quads, rect: around(quads) }
+    marking.add(item)
+    document.getSelection()?.removeAllRanges()
+    setPicked(null)
+    setPicking(comment ? { mark: item, writing: true } : null)
+  }
+  const changeMark = (change: Partial<Item>) => { if (mark) setPicking({ mark: marking.change(mark, change), writing: false }) }
+  const resize = async (size: number) => {
+    const item = (mark && ('kind' in mark ? mark : mark.item)) as TextItem
+    const view = (await doc.getPage(item.page)).getViewport({ scale: 1 })
+    setTools({ size })
+    changeMark({ size, rect: textRect(view, item.rect, item.text, size) } as Partial<Item>)
+  }
+
   // ---- Flashcards ----
   /** Whole pages, or only the selected parts of them. */
   const cardsFrom = async (places: Place[]) => {
@@ -250,10 +305,30 @@ function Pages({ vault, texts, onText, dbName, path, active, target, quoteInto, 
     window.addEventListener('keydown', onFind)
     return () => window.removeEventListener('keydown', onFind)
   }, [active])
-  const onKey = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).closest('input') || e.ctrlKey || e.metaKey || e.altKey) return
+  const onKey = (e: Pick<KeyboardEvent, 'target' | 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'preventDefault'>) => {
+    if ((e.target as HTMLElement).closest('input, textarea') || e.altKey) return
+    const key = e.key.toLowerCase()
+    if ((e.ctrlKey || e.metaKey) && !marking.locked) {
+      const run = key === 'z' ? (e.shiftKey ? () => marking.redo() : () => marking.undo()) : key === 'y' ? () => marking.redo() : null
+      if (run) { e.preventDefault(); run() }
+      return
+    }
+    if (e.ctrlKey || e.metaKey) return
+    if (e.key === 'Escape' && (mark || tools.tool)) { e.preventDefault(); setPicking(null); if (!mark) setTools({ tool: null }) }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && mark && !marking.locked) { e.preventDefault(); marking.remove(mark) }
+    else if (key === 'h' && picked) { e.preventDefault(); void highlight(false) }
+    else if (!e.shiftKey && Object.hasOwn(TOOL_KEYS, key) && !marking.locked) { e.preventDefault(); setMarksUp(true); setTools({ tool: tools.tool === TOOL_KEYS[key] ? null : TOOL_KEYS[key]! }) }
     else if (e.key === '+' || e.key === '-') { e.preventDefault(); zoomTo(z => (e.key === '+' ? z * 1.2 : z / 1.2)) }
   }
+  // When a button or a text field goes away, nothing has the focus. The keys still belong to this file.
+  const keys = useRef(onKey)
+  useEffect(() => { keys.current = onKey })
+  useEffect(() => {
+    if (!active) return
+    const run = (e: globalThis.KeyboardEvent) => { if (e.target === document.body && !e.defaultPrevented && !document.querySelector('[aria-modal=true], dialog[open]')) keys.current(e as unknown as KeyboardEvent) }
+    window.addEventListener('keydown', run)
+    return () => window.removeEventListener('keydown', run)
+  }, [active])
   return (
     <div className="pdf-view" onKeyDown={onKey}>
       <div className="pdf-bar" role="toolbar" aria-label={t`PDF`}>
@@ -266,8 +341,10 @@ function Pages({ vault, texts, onText, dbName, path, active, target, quoteInto, 
         <MarksMenu marks={marks} name={p => pageName(path, p)} onShow={show} />
         <CardsMenu page={seen.page} pages={doc.numPages} chosen={chosen.map(m => m.place)} onCreate={cardsFrom} />
         {bare && <button onClick={() => onText(seen.page)} title={t`This page is a picture. An AI can read its text.`}><ScanText /><span>{t`Text`}</span></button>}
+        <button className="icon" aria-label={t`Mark up`} title={t`Mark up: highlight, draw and write in this file`} aria-expanded={marksUp} onClick={() => showTools(!marksUp)}><PenLine /></button>
         <button className="icon" aria-label={t`Search in this file`} title={`${t`Search in this file`} (Ctrl+F)`} aria-expanded={finding} onClick={() => (finding ? closeFind() : setFinding(true))}><Search /></button>
       </div>
+      {marksUp && <MarkupBar marking={marking} tools={tools} onTools={setTools} />}
       {finding && (
         <form className="pdf-find" role="search" onSubmit={e => { e.preventDefault(); step(1) }}>
           <input type="search" autoFocus aria-label={t`Search in this file`} placeholder={t`Search in this file`} autoComplete="off" onChange={e => void lookFor(e.target.value)}
@@ -281,11 +358,16 @@ function Pages({ vault, texts, onText, dbName, path, active, target, quoteInto, 
       <div className="pdf-pages" ref={scroller} tabIndex={0} role="document" aria-label={nameOf(path)}>
         {room > 0 && shapes.map((shape, i) => (i >= seen.first - 1 && i <= seen.last + 1
           ? <PdfPage key={i} doc={doc} number={i + 1} width={width} shape={shape} marks={byPage.get(i + 1) ?? NO_MARKS} found={foundOn.get(i + 1) ?? NOTHING} current={current?.page === i + 1 ? current.selection : null} arriving={arriving}
-              onShape={onShape} onPieces={onPieces} onMark={onMark} onDest={onDest} />
+              onShape={onShape} onPieces={onPieces} onMark={onMark} onDest={onDest}
+              marking={marking} tools={tools} chosen={mark} editing={isThere(editing) ? editing : null} scroller={scroller} onChoose={onChoose} onEdit={setEditing} onPen={onPen} />
           : <div key={i} className="pdf-page" style={{ width, height: Math.round(width * shape) }} />))}
       </div>
+      {mark && !picked && !editing && <ChosenBar key={'kind' in mark ? mark.key : mark.id} mark={mark} writing={picking!.writing} locked={!!marking.locked} onChange={changeMark} onSize={s => void resize(s)} onEdit={() => { setEditing(mark); setPicking(null) }} onRemove={() => { marking.remove(mark); setPicking(null) }} onClose={() => setPicking(null)} />}
       {picked && (
-        <PickedBar into={quoteInto} onQuote={() => withText(onQuote)} onCopy={() => { onCopy(picked); document.getSelection()?.removeAllRanges() }}
+        <PickedBar more={marking.locked ? null : <>
+          <button className="pdf-high" onClick={() => void highlight(false)} title={`${t`Highlight`} (H)`} style={{ '--ink': `rgb(${tools.highlight.join(' ')})` } as React.CSSProperties}><Highlighter />{t`Highlight`}</button>
+          <button onClick={() => void highlight(true)}><MessageSquarePlus />{t`Comment`}</button>
+        </>} into={quoteInto} onQuote={() => withText(onQuote)} onCopy={() => { onCopy(picked); document.getSelection()?.removeAllRanges() }}
           onCards={() => withText((text, place) => onCards([{ text: flow(text), place }]))} onAsk={() => withText((text, place) => onAsk(text, place.page))} />
       )}
     </div>

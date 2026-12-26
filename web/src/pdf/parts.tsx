@@ -1,6 +1,6 @@
 /** What the views of PDF, Word and PowerPoint files have in common. */
 import { GalleryVerticalEnd, Highlighter, Link, MessageSquareQuote, Sparkles } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { t } from '../i18n.ts'
 import { nameOf } from '../links.ts'
 import { readPages, type Mark, type Place } from './place.ts'
@@ -80,11 +80,12 @@ export function CardsMenu({ page, pages, chosen, slides, onCreate }: { page: num
 }
 
 /** What can be done with the selected text. */
-export function PickedBar({ into, onQuote, onCopy, onCards, onAsk }: { into: string; onQuote: () => void; onCopy: () => void; onCards: () => void; onAsk: () => void }) {
+export function PickedBar({ more, into, onQuote, onCopy, onCards, onAsk }: { more?: ReactNode; into: string; onQuote: () => void; onCopy: () => void; onCards: () => void; onAsk: () => void }) {
   return (
     // The selection would be gone if a button took the focus.
     <div className="pdf-picked" role="toolbar" aria-label={t`Selected text`} onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()}>
       <button className="primary" onClick={onQuote} title={t`Goes to the end of “${into}”`}><MessageSquareQuote />{t`Quote in “${into}”`}</button>
+      {more}
       <button onClick={onCopy}><Link />{t`Copy link`}</button>
       <button onClick={onCards} title={t`Create flashcards with AI`}><GalleryVerticalEnd />{t`Flashcards`}</button>
       <button onClick={onAsk}><Sparkles />{t`Ask AI`}</button>

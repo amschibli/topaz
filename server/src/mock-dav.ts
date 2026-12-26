@@ -74,12 +74,17 @@ export class MockDav {
       this.log.push({ method, path, ifMatch: req.headers['if-match'], ifNoneMatch: req.headers['if-none-match'], status })
       res.writeHead(status, headers).end(body)
     }
+    // Stands for the page where Nextcloud opens a file.
+    if (pathname.startsWith('/index.php/f/')) return send(200, `<!doctype html><title>Nextcloud</title><h1>${escapeXml([...this.files.keys()][Number(pathname.split('/').at(-1)) - 100] ?? 'Not found')}</h1>`, { 'Content-Type': 'text/html; charset=utf-8' })
     const auth = 'Basic ' + Buffer.from(`${this.username}:${this.password}`).toString('base64')
     if (req.headers.authorization !== auth) return send(401)
     if (pathname.startsWith(CALENDAR_ROOT)) {
       return this.calendars.handle(method, pathname.slice(CALENDAR_ROOT.length).replace(/\/$/, ''), Buffer.concat(chunks).toString(), req.headers, send)
     }
     if (!pathname.startsWith(ROOT)) return send(404)
+    if (method === 'PROPFIND' && Buffer.concat(chunks).includes('oc:fileid') && this.files.has(path)) {
+      return send(207, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:response><d:href>${escapeXml(pathname)}</d:href><d:propstat><d:prop><oc:fileid>${[...this.files.keys()].indexOf(path) + 100}</oc:fileid></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`, { 'Content-Type': 'application/xml' })
+    }
     const refused = this.before?.(method, path)
     if (refused) return send(refused)
 

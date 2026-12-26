@@ -12,9 +12,11 @@ Open port 18000 (it listens on 0.0.0.0) and log in with `demo` / `demo-password`
 | 0.0.0.0:18000 | Web app, forwards `/api` |
 | 127.0.0.1:18001 | Mock WebDAV server with the notes in `server/fixtures/vault`. In memory, resets on restart |
 | 127.0.0.1:18003 | Made-up school calendar: `anna@school.example` / `school-password` |
+| 127.0.0.1:18005 | Made-up LanguageTool, GitHub, GitLab and Forgejo: token `mock-token` |
+| 127.0.0.1:18006 | Made-up mailbox: `anna@mail.example` / `mail-password`, without encryption |
 | 127.0.0.1:18002 | API, with a mock AI on a random local port |
 
-The development API is locked to the mock server and cannot be connected to a real vault. Anyone in your network can log in there and change
+The development API is locked to these mock servers and cannot be connected to a real vault, mailbox or account. Anyone in your network can log in there and change
 the test notes, but gets no other files of this folder than those the browser needs.
 To open it through a reverse proxy, set `DEV_ALLOWED_HOSTS=notes.example.com`.
 

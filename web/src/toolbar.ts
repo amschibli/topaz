@@ -1,17 +1,18 @@
 import { indentLess, indentMore, redo, undo } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
-import { bold, heading, italic, link, list, task } from './commands.ts'
+import { bold, heading, highlight, italic, link, list, task } from './commands.ts'
 import { t } from './i18n.ts'
 import { openSlash } from './slash.ts'
 import { insertTable } from './tableEdit.ts'
 
 /** The buttons above the keyboard of a phone. */
-export const toolbar: { label: string; title: string; run: (v: EditorView) => boolean }[] = [
+export const toolbar: { label: string; title: string; /** How the label looks. */ look?: string; run: (v: EditorView) => boolean }[] = [
   { label: '/', title: t`Insert…`, run: openSlash },
   { label: '[[ ]]', title: t`Link to note`, run: link },
   { label: 'H', title: t`Heading`, run: heading },
   { label: 'B', title: t`Bold`, run: bold },
   { label: 'I', title: t`Italic`, run: italic },
+  { label: 'ab', title: t`Highlight`, look: 'md-highlight', run: highlight },
   { label: '•', title: t`List`, run: list },
   { label: '☐', title: t`Task`, run: task },
   { label: '▦', title: t`Table`, run: insertTable },

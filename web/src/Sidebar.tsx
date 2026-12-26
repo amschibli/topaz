@@ -1,5 +1,5 @@
 import { t } from './i18n.ts'
-import { Image, Bookmark, BookmarkX, CalendarPlus, CopyCheck, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, Settings, SlidersHorizontal, Tag, Trash2, Waypoints } from 'lucide-react'
+import { Image, Bookmark, BookmarkX, CalendarPlus, CopyCheck, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, Settings, SlidersHorizontal, StickyNote, Tag, Trash2, Waypoints } from 'lucide-react'
 import { useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { ContextMenu, menuAt, type MenuAt } from './ContextMenu.tsx'
 import { allFolders, type FileActions } from './files.ts'
@@ -38,6 +38,7 @@ interface Props {
   onNewFolder: () => void
   onToday: () => void
   onGraph: () => void
+  onScratch: () => void
   onSettings: () => void
   onSync: () => void
   pins: string[]
@@ -152,6 +153,7 @@ export function Sidebar(p: Props) {
           <button className="icon" onClick={p.onNewFolder} aria-label={t`New folder`} title={t`New folder`}><FolderPlus /></button>
           <button className="icon" onClick={p.onToday} aria-label={t`Today's note`} title={t`Today's note`}><CalendarPlus /></button>
           <button className="icon" onClick={() => (marked ? setChosen(null) : marks.onStart())} aria-label={t`Select several`} title={t`Select several, to move, tag or delete them`} aria-pressed={!!marked}><CopyCheck /></button>
+          <button className="icon phone-only" onClick={p.onScratch} aria-label={t`Scratchpad`}><StickyNote /></button>
           <button className="icon phone-only" onClick={p.onGraph} aria-label={t`Graph`}><Waypoints /></button>
           <button className="icon phone-only" onClick={p.onSettings} aria-label={t`Settings`}><Settings /></button>
         </div>

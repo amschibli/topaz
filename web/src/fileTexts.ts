@@ -219,6 +219,17 @@ export class FileTexts {
     this.#tell()
     await this.#db.use('readwrite', s => { for (const rev of old) s.delete(rev); s.put(fresh) }).catch(() => {})
   }
+  /** The file has a new version, but still says the same, because only marks were added. The server knows that already. */
+  async sameText(path: string, before: string, now: { etag: string; size: number; text: { rev: number; at: number } | null }) {
+    const old = [...this.#texts.values()].find(x => x.path === path && x.etag === before)
+    if (!old || !now.text) return
+    const fresh = { ...old, ...now.text, etag: now.etag, size: now.size }
+    this.#texts.delete(old.rev)
+    this.#texts.set(fresh.rev, fresh)
+    this.version++
+    this.#tell()
+    await this.#db.use('readwrite', s => { s.delete(old.rev); s.put(fresh) }).catch(() => {})
+  }
   async #load(path: string, signal: AbortSignal): Promise<Blob> {
     const res = await fetch(this.#vault.fileUrl(path), { signal }).catch(e => { if (signal.aborted) throw e; throw new ApiError(0, t`No connection to the server`) })
     if (!res.ok) throw new Error(t`This file could not be loaded.`)

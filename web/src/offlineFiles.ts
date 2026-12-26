@@ -81,6 +81,19 @@ export class OfflineFiles {
   }
 }
 
+/** A file that is kept here has a new version, which was made on this device and need not be loaded again. */
+export async function savedHere(before: string, now: string, bytes: Uint8Array<ArrayBuffer>) {
+  try {
+    if (!('caches' in globalThis) || !await caches.has(CACHE)) return
+    const cache = await caches.open(CACHE)
+    const old = await cache.match(location.origin + before)
+    if (!old) return
+    const headers = new Headers(old.headers)
+    for (const h of ['content-length', 'content-encoding', 'etag', 'last-modified', 'accept-ranges']) headers.delete(h)
+    await cache.put(location.origin + now, new Response(bytes, { headers }))
+  } catch { /* it is loaded with the next sync instead */ }
+}
+
 /** Follows the vault: what is new in the chosen folders is fetched after each sync. */
 export function useOfflineFiles(vault: Vault, dbName: string): OfflineFiles {
   const files = useMemo(() => new OfflineFiles(dbName), [dbName])

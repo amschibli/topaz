@@ -38,8 +38,8 @@ class SettingsStore {
   }
   /** Back to the defaults. Pinned notes, saved searches, holidays and exams stay, because they are content rather than settings. */
   reset() {
-    const { pins, searches, plans, holidays, examStart, cardsStillRight } = this.#current
-    const kept = { pins, searches, plans, holidays, examStart, cardsStillRight }
+    const { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords } = this.#current
+    const kept = { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords }
     this.#update({ values: kept, pending: Object.keys(DEFAULTS).filter(k => !DEVICE_KEYS.has(k) && !(k in kept)) })
     void this.sync()
   }

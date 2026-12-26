@@ -66,6 +66,9 @@ export class WebDav {
   /** Which folder this is, and who looks at it. */
   get id() { return `${this.#cfg.baseUrl}\n${this.#cfg.username}` }
 
+  /** The path on the server, as it stands in answers. */
+  pathOf(path: string) { return new URL(this.#cfg.baseUrl + encodePath(path)).pathname }
+
   async request(method: string, path: string, init: { headers?: Record<string, string>; body?: string | Buffer; timeout?: number } = {}) {
     const { baseUrl, username, password } = this.#cfg
     let res: Response

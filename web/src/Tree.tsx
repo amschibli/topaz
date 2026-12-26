@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent }
 import { ContextMenu, menuAt, type MenuAt, type MenuItem } from './ContextMenu.tsx'
 import { isInside, type FileActions } from './files.ts'
 import { t } from './i18n.ts'
-import { folderOf, isDocument, isPdf, isSlides, nameOf } from './links.ts'
+import { folderOf, isDocument, isEditable, isPdf, isSlides, nameOf } from './links.ts'
 import { howOf, isPhone, type How } from './screen.ts'
 import { useSettings } from './settings/store.ts'
 import type { Vault } from './vault.ts'
@@ -41,6 +41,7 @@ export function fileMenu(path: string, files: FileActions, onOpen: Props['onOpen
   const note = !isDocument(path)
   return [
     ...(isPhone() ? [] : [{ name: t`Open in a new tab`, run: () => onOpen(path, {}, 'tab') }, { name: t`Open beside`, run: () => onOpen(path, {}, 'beside') }]),
+    ...(files.inNextcloud && !/\.md$/i.test(path) ? [{ name: isEditable(path) ? t`Edit in Nextcloud` : t`Open in Nextcloud`, run: () => files.inNextcloud!(path) }] : []),
     { name: t`Rename`, run: () => files.askRename(path) },
     { name: t`Move to folder…`, run: () => files.askMove([path]) },
     ...(note ? [{ name: files.isPinned(path) ? t`Unpin` : t`Pin`, run: () => files.togglePin(path) }] : []),

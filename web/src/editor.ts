@@ -13,8 +13,10 @@ import { codeTools } from './codeTools.ts'
 import { bold, italic } from './commands.ts'
 import { folding } from './fold.ts'
 import { lineSeparatorOf } from './lines.ts'
+import { selectionBar } from './selectionBar.ts'
 import { livePreview, untouched } from './livePreview.ts'
 import { tableTools } from './tableEdit.ts'
+import { grammar } from './grammar/underline.ts'
 import { DEFAULTS, type Settings } from './settings/schema.ts'
 import { completeSlash } from './slash.ts'
 import { completeLink, linkHost, linkLook, linkTools, type LinkHost } from './wikilinks.ts'
@@ -28,11 +30,15 @@ const highlight = HighlightStyle.define([
 ])
 
 const options = new Compartment()
+const checksGrammar = (s: Settings) => s.grammar && s.grammarUrl.trim() !== ''
 const optionsFor = (s: Settings) => [
-  EditorView.contentAttributes.of({ spellcheck: String(s.spellcheck) }),
+  // Two underlines below the same word would only confuse.
+  EditorView.contentAttributes.of({ spellcheck: String(s.spellcheck && !checksGrammar(s)) }),
+  checksGrammar(s) ? grammar : [],
   s.markup === 'live' ? [livePreview, richBlocks, linkLook, compactProperties.of(s.propertiesInText === 'compact')] : [],
   s.lineNumbers ? lineNumbers() : [],
   s.activeLine ? highlightActiveLine() : [],
+  s.selectionBar ? selectionBar : [],
   s.closeBrackets ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
 ]
 export const applyOptions = (view: EditorView, s: Settings) => view.dispatch({ effects: options.reconfigure(optionsFor(s)) })

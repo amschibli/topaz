@@ -62,8 +62,8 @@ export class CalDav {
     return { isCalendar: has(r?.prop.resourcetype, 'calendar'), home: link(r?.prop['calendar-home-set']), principal: link(r?.prop['current-user-principal']) }
   }
 
-  /** All calendars, or just `only`. */
-  async calendars(only = ''): Promise<Calendar[]> {
+  /** All calendars, or just `only`. With 'VTODO' those are lists of tasks. */
+  async calendars(only = '', holds: 'VEVENT' | 'VTODO' = 'VEVENT'): Promise<Calendar[]> {
     const found = await this.#ask('PROPFIND', only && only + '/', `<?xml version="1.0"?>
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">
 <d:prop><d:resourcetype/><d:displayname/><d:current-user-privilege-set/><c:supported-calendar-component-set/><a:calendar-color/><a:calendar-order/></d:prop></d:propfind>`, only ? '0' : '1')
@@ -71,7 +71,7 @@ export class CalDav {
       const kind = prop.resourcetype
       const parts = prop['supported-calendar-component-set']
       if (!has(kind, 'calendar') && !has(kind, 'subscribed')) return []
-      if (parts && !list<any>(parts.comp).some(x => x?.['@name'] === 'VEVENT')) return []
+      if (parts && !list<any>(parts.comp).some(x => x?.['@name'] === holds)) return []
       const rights = prop['current-user-privilege-set']
       const id = nameIn(href)
       const color = textOf(prop['calendar-color'])
@@ -93,6 +93,29 @@ export class CalDav {
       const ics = textOf(prop['calendar-data']).trim()
       return ics ? [{ calendar, id: nameIn(href), etag: cleanEtag(textOf(prop.getetag)), ics }] : []
     })
+  }
+  /** Changes with anything in the calendar. Null if the server has no such thing. */
+  async tag(calendar: string): Promise<string | null> {
+    const [r] = await this.#ask('PROPFIND', calendar + '/', '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:cs="http://calendarserver.org/ns/"><d:prop><cs:getctag/><d:sync-token/></d:prop></d:propfind>', '0')
+    return textOf(r?.prop.getctag) || textOf(r?.prop['sync-token']) || null
+  }
+  /** The files of all open tasks, or of those with these names, also if they are done. */
+  async todos(calendar: string, ids?: string[]): Promise<{ id: string; etag: string; ics: string }[]> {
+    const prop = '<d:prop><d:getetag/><c:calendar-data/></d:prop>'
+    const ns = 'xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"'
+    const path = (id: string) => this.#dav.pathOf(`${calendar}/${id}`).replaceAll('&', '&amp;')
+    const found = await this.#ask('REPORT', calendar + '/', ids
+      ? `<?xml version="1.0"?>\n<c:calendar-multiget ${ns}>${prop}${ids.map(id => `<d:href>${path(id)}</d:href>`).join('')}</c:calendar-multiget>`
+      : `<?xml version="1.0"?>\n<c:calendar-query ${ns}>${prop}<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VTODO"><c:prop-filter name="COMPLETED"><c:is-not-defined/></c:prop-filter></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`)
+    return found.flatMap(({ href, prop }) => {
+      const ics = textOf(prop['calendar-data']).trim()
+      return /^BEGIN:VTODO/im.test(ics) ? [{ id: nameIn(href), etag: cleanEtag(textOf(prop.getetag)), ics }] : []
+    })
+  }
+  async makeTaskList(id: string, name: string) {
+    await this.#dav.request('MKCALENDAR', id + '/', { headers: { 'Content-Type': 'application/xml; charset=utf-8' }, body: `<?xml version="1.0"?>
+<c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:set><d:prop><d:displayname>${name.replace(/[&<>]/g, '')}</d:displayname><a:calendar-color>#0f766e</a:calendar-color>
+<c:supported-calendar-component-set><c:comp name="VTODO"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>` })
   }
   /** The version of an event now, or null if it is gone. */
   async version(calendar: string, id: string): Promise<string | null> {

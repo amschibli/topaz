@@ -19,11 +19,20 @@ const KEEP = 3
 /** Beyond this, pages are measured when they are shown. */
 const MEASURE = 600
 
-async function load(url: string, entry: Entry, onPassword: AskPassword): Promise<Opened> {
+/** The file that was saved last, so that it need not come back from the server when it is opened again. */
+let written: { url: string; bytes: Uint8Array<ArrayBuffer> } | null = null
+export function remember(url: string, bytes: Uint8Array<ArrayBuffer>) { written = bytes.length < 60_000_000 ? { url, bytes } : null }
+
+async function bytesOf(url: string): Promise<Uint8Array<ArrayBuffer>> {
+  // pdf.js takes the bytes away, so it gets a copy.
+  if (written?.url === url) return written.bytes.slice()
   let res: Response
   try { res = await fetch(url) } catch { throw new Error(t`This file is not on this device yet, and there is no connection.`) }
   if (!res.ok) throw new Error(res.status === 404 ? t`This file is not there anymore.` : t`This file could not be loaded.`)
-  const data = new Uint8Array(await res.arrayBuffer())
+  return new Uint8Array(await res.arrayBuffer())
+}
+async function load(url: string, entry: Entry, onPassword: AskPassword): Promise<Opened> {
+  const data = await bytesOf(url)
   // The security policy of the server allows no WebAssembly. Scans are read by slower code instead.
   const task = entry.task = getDocument({ data, verbosity: VerbosityLevel.ERRORS, useWasm: false, useSystemFonts: false, wasmUrl: EXTRAS + 'wasm/', cMapUrl: EXTRAS + 'cmaps/', standardFontDataUrl: EXTRAS + 'standard_fonts/', iccUrl: EXTRAS + 'iccs/' })
   task.onPassword = (answer: (password: string) => void, reason: number) => onPassword(answer, reason === PasswordResponses.INCORRECT_PASSWORD)

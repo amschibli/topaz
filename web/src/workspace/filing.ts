@@ -4,12 +4,14 @@ import { formatDate } from '../../../shared/dates.ts'
 import { afterRename, allFolders, into, isInside, reversed, type FileActions } from '../files.ts'
 import { notesText, t } from '../i18n.ts'
 import { addTag } from '../learn/notes.ts'
-import { hashOf, isDocument, nameOf } from '../links.ts'
+import { hashOf, isDocument, nameOf, nextcloudLink } from '../links.ts'
 import { linkMention, type Mention } from '../mentions.ts'
 import { metaOf } from '../meta.ts'
 import { OfflineFiles } from '../offlineFiles.ts'
+import { pending } from '../pdf/pending.ts'
 import { renameRecent } from '../recent.ts'
 import { cleanTag, renameTag } from '../renameTag.ts'
+import { scratchPath } from '../scratch.ts'
 import { isPhone } from '../screen.ts'
 import { settings } from '../settings/store.ts'
 import { close, existing } from '../tabs.ts'
@@ -24,11 +26,12 @@ export interface FilingParts {
   setQuery: (query: string) => void
   exists: (path: string) => boolean
   togglePin: (path: string) => void
+  inNextcloud: boolean
 }
 
 /** Moving, renaming, tagging and deleting notes, files and folders. Nearly all of it can be undone. */
 export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, openPath, tabs, setTabs, setHashPath, setNotice, setAsk, open, closeNote, askNew, changeNote }: Desk,
-  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin }: FilingParts) {
+  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud }: FilingParts) {
   const newFolder = (inside = '') => setAsk({
     title: t`New folder`, label: t`Folder name`, value: inside && inside + '/', submit: t`Create`, run: v => { vault.createFolder(v); setReveal(v + '/') },
   })
@@ -38,7 +41,10 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     const now = (path: string) => moves.get(path) ?? path
     setTabs(() => ({ ...before, tabs: before.tabs.map(now), active: before.active && now(before.active), other: before.other && now(before.other) }))
     for (const [from, to] of moves) renameRecent(dbName, from, to)
-    const { pins } = settings.get()
+    pending.renamed(moves)
+    const { pins, scratchNote } = settings.get()
+    const scratch = moves.get(scratchPath(scratchNote))
+    if (scratch) settings.set('scratchNote', scratch.replace(/\.md$/i, ''))
     if (pins.some(p => moves.has(p))) settings.set('pins', pins.map(now))
     const path = pathFromHash()
     if (path && moves.has(path)) { history.replaceState(null, '', hashOf(now(path))); setHashPath(now(path)) }
@@ -149,6 +155,7 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
   }
   const otherFolders = (without?: string) => allFolders(vault).filter(f => without === undefined || (f !== without && !isInside(f, without))).sort((a, b) => a.localeCompare(b))
   const fileActions: FileActions = {
+    inNextcloud: inNextcloud ? path => window.open(nextcloudLink(path), '_blank', 'noopener') : null,
     move: moveTo,
     moveFolder: (folder, to) => attempt(() => moveFolder(folder, [to, folder.split('/').at(-1)!].filter(Boolean).join('/'))),
     askMove: (paths, done) => setChoosing({ title: paths.length === 1 ? t`Move “${nameOf(paths[0]!)}”` : t`Move ${paths.length}`, folders: otherFolders(), run: folder => { moveTo(paths, folder); done?.() } }),

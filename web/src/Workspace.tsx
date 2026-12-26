@@ -1,12 +1,16 @@
 import { t } from './i18n.ts'
 import type { EditorView } from '@codemirror/view'
-import { ArrowLeft, BookOpen, Columns2, Download, Ellipsis, FoldHorizontal, Minimize2, PanelLeft, PanelRight, PenLine, Sparkles, UnfoldHorizontal } from 'lucide-react'
+import { ArrowLeft, BookOpen, Columns2, Download, Ellipsis, FoldHorizontal, Minimize2, PanelLeft, PanelRight, PenLine, Sparkles, SquarePen, StickyNote, UnfoldHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { forgetChats } from './ai/chats.ts'
 import { forgetFileTexts, isPicture } from './fileTexts.ts'
 import { forgetMeaning } from './meaning.ts'
 import { useFileTexts } from './useFileTexts.ts'
+import { useMails } from './mail/useMails.ts'
+import { pending, usePendingMarks } from './pdf/pending.ts'
+import { forgetIssues, taskOf, type Issue } from './tasks/issues.ts'
+import { useTodos } from './tasks/useTodos.ts'
 import { setPictureText } from './viewer.ts'
 import { useMeaning } from './useMeaning.ts'
 import { api } from './api.ts'
@@ -14,6 +18,7 @@ import { forgetShared } from './capture.ts'
 import { DraftStore } from './QuickNote.tsx'
 import { forgetReviews, syncReviews } from './cards/log.ts'
 import { deckTree, questionsOf } from './cards/deck.ts'
+import { parseNote } from './cards/parse.ts'
 import { canSpeak } from './voice.ts'
 import { LoginNotice } from './LoginNotice.tsx'
 import { checkOf, dueChecks, markChecked } from './checks.ts'
@@ -30,7 +35,7 @@ import { formatDate } from '../../shared/dates.ts'
 import { Home } from './Home.tsx'
 import { editing, loadEditor } from './editing.ts'
 import { later, loadRest, PageLoads } from './later.tsx'
-import { folderOf, hashOf as hashFor, isAttachment, isDocument, isPdf, nameOf } from './links.ts'
+import { folderOf, hashOf as hashFor, isAttachment, isDocument, isEditable, isPdf, nameOf, nextcloudLink } from './links.ts'
 import { countWords, outlineOf } from './outline.ts'
 import { Palette } from './Palette.tsx'
 import { Pick, PickFolder } from './Pick.tsx'
@@ -54,6 +59,8 @@ import { find as search } from './search.ts'
 import { comboOf, keyOf, type Command } from './settings/keys.ts'
 import { isDark, settings, useSettings } from './settings/store.ts'
 import { toggleWidth, useWide } from './width.ts'
+import { scratchPath } from './scratch.ts'
+import { Scratchpad } from './Scratchpad.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { TabBar } from './TabBar.tsx'
 import { beside, close, existing, keepTabs, moved, readTabs, unsplit, visit, type Tabs } from './tabs.ts'
@@ -179,6 +186,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   useEffect(() => { if (!prefs.aiKeepChats) forgetChats(dbName).catch(() => { /* storage is blocked, so there are none */ }) }, [dbName, prefs.aiKeepChats])
   const meaning = useMeaning(vault, dbName, prefs)
   const texts = useFileTexts(vault, dbName, prefs)
+  const unsentMarks = usePendingMarks(vault, dbName, texts)
   /** The picture or page whose text is shown. */
   const [showText, setShowText] = useState<{ path: string; page?: number } | null>(null)
   useEffect(() => {
@@ -196,6 +204,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const [summary, setSummary] = useState<SummaryStart | null>(null)
   const [objectives, setObjectives] = useState<SummaryStart | null>(null)
   const [snippets, setSnippets] = useState(false)
+  const [scratch, setScratch] = useState(false)
   /** A new event, time for a task or the question when there is time. */
   const [planning, setPlanning] = useState<Planning | null>(null)
   const [reviewing, setReviewing] = useState(false)
@@ -391,14 +400,15 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const day = today(cardSettings.settings?.startOfDay)
   const localDay = formatDate(new Date(), 'YYYY-MM-DD')
   const togglePin = (path: string) => settings.set('pins', prefs.pins.includes(path) ? prefs.pins.filter(p => p !== path) : [...prefs.pins, path])
+  const inNextcloud = address.includes('/remote.php/')
   const desk: Desk = {
     vault, dbName, prefs, vaultSettings, settingsMissing, cardSettings, localDay, day, openPath, halves, phone, tabs, setTabs, setHashPath, setViewMode, view, views,
     setNotice, setAsk, setPicking, open, closeNote, askNew, editNote, changeNote,
   }
-  const { openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus } = adding(desk, setWriteOut, setMinutes)
+  const { addTasks, addFiles, scratched, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus } = adding(desk, setWriteOut, setMinutes)
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
-  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin })
+  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud })
   const followNow = useRef(follow)
   followNow.current = follow
   const actions = useRef({ attach, insert, tickStep })
@@ -429,12 +439,12 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       else if (isAttachment(target)) {
         const file = vault.findFile(target, source)
         if (file && isDocument(file)) open(file, { place: readPlace(heading) ?? undefined }, how)
-        else if (file) window.open(vault.fileUrl(file), '_blank', 'noopener')
+        else if (file) window.open(inNextcloud && isEditable(file) ? nextcloudLink(file) : vault.fileUrl(file), '_blank', 'noopener')
         else setNotice({ text: t`There is no file “${target}” in this vault.` })
       }
       else askNew(target)
     },
-  }), [vault, open, askNew, searchTag])
+  }), [vault, open, askNew, searchTag, inNextcloud])
   useEffect(() => {
     if (!shown) return
     document.title = nameOf(shown) + ' – Topaz'
@@ -471,6 +481,47 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     const old = vault.notes.get(note)?.text.replaceAll('\r\n', '\n') ?? ''
     if (!old.includes('\n' + code.trimEnd() + '\n')) return setNotice({ text: t`This table was changed in the meantime.` })
     changeNote(note, text => { const eol = text.includes('\r\n') ? '\r\n' : '\n'; const nl = (s: string) => s.replaceAll('\n', eol); return text.replace(nl('\n' + code.trimEnd() + '\n'), () => nl('\n' + next + '\n')) })
+  }
+
+  // ---- The scratchpad ----
+  const findScratch = () => { const path = scratchPath(prefs.scratchNote); return vault.notes.has(path) ? path : [...vault.notes.keys()].find(p => p.toLowerCase() === path.toLowerCase()) ?? path }
+  const scratchNote = findScratch()
+  // Two editors of the same note would get in each other's way.
+  const scratchOpen = scratch && !halves.includes(scratchNote) && vault.notes.has(scratchNote)
+  useEffect(() => { if (scratch && !scratchOpen) setScratch(false) }, [scratch, scratchOpen])
+  const toggleScratch = async () => {
+    if (scratchOpen) return setScratch(false)
+    if (halves.includes(scratchNote)) { activate(scratchNote); requestAnimationFrame(() => view.current?.focus()); return }
+    // Another device may have made it already.
+    if (!vault.notes.has(scratchNote)) await Promise.race([vault.sync(), new Promise(r => setTimeout(r, 1500))])
+    try { const path = findScratch(); if (!vault.notes.has(path)) vault.create(path) } catch (e) { return setNotice({ text: errorText(e) }) }
+    setScratch(true)
+  }
+  /** Highlighted words of a note with flashcards become gaps to fill in, which is a surprise the first time. */
+  useEffect(() => {
+    const tell = (e: Event) => setNotice({ text: t`The grammar check does not work: ${(e as CustomEvent<string>).detail}` })
+    window.addEventListener('topaz-grammar-problem', tell)
+    return () => window.removeEventListener('topaz-grammar-problem', tell)
+  }, [])
+  const addIssue = (i: Issue) => { void addTasks([taskOf(i)]).then(path => setNotice({ text: t`The task is in “${nameOf(path)}”.`, action: { label: t`Open`, run: () => open(path) } }), e => setNotice({ text: errorText(e) })) }
+  const nextMistake = () => {
+    const v = view.current
+    if (!v) return
+    if (!prefs.grammar || !prefs.grammarUrl.trim()) setNotice({ text: t`The grammar check is off. You can set it up in the settings under Connections.` })
+    else if (!editing()!.nextProblem(v)) setNotice({ text: t`No mistakes were found.` })
+  }
+  const highlight = () => {
+    const v = view.current
+    if (!v || !openPath) return
+    const { getText, highlight } = editing()!
+    const gaps = () => (cardSettings.settings && !cardSettings.problem ? parseNote(openPath, getText(v.state), cardSettings.settings).filter(q => q.type === 'cloze').length : 0)
+    const before = gaps()
+    highlight(v)
+    v.focus()
+    if (gaps() > before && !localStorage.getItem('topaz-gap-hint')) {
+      localStorage.setItem('topaz-gap-hint', '1')
+      setNotice({ text: t`This note has the tag for flashcards, so what you highlight also becomes a flashcard with a gap.` })
+    }
   }
 
   // ---- Sync and window events ----
@@ -526,7 +577,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     await vault.sync(false)
     await syncReviews(dbName)
     await outbox.flush()
-    const n = vault.waiting + outbox.waiting
+    const n = vault.waiting + outbox.waiting + pending.count
     if (n && !confirm(n === 1 ? t`1 change is only on this device. Logging out deletes it. Log out anyway?` : t`${n} changes are only on this device. Logging out deletes them. Log out anyway?`)) return
     if (await recorder.unsaved(dbName) && !confirm(t`A recording is not saved yet and only on this device. Logging out deletes it. Log out anyway?`)) return
     try {
@@ -539,6 +590,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       await forgetMeaning(dbName)
       texts.close()
       await forgetFileTexts(dbName)
+      await pending.erase()
+      forgetIssues()
       await forgetShared()
       forgetSettings(dbName)
       outbox.close()
@@ -551,6 +604,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const due = allCards?.due ?? 0
 
   const tasks = openTasks(vault.notes.values(), localDay, vaultSettings?.templates.folder, { ignore: prefs.ignoreTaskFolders, boards: prefs.boardTasks, undated: prefs.undatedTasks, me: prefs.myNames })
+  useMails(vault, { folder: prefs.mailFolder, addTasks, addFiles, setNotice, open })
+  useTodos({ vault, tasks, day: localDay, doneDate: prefs.doneDate, changeNote, addTasks, setNotice })
   const checks = useMemo(() => dueChecks(vault.notes.values(), prefs, vault.times, localDay, vaultSettings?.templates.folder), [vault, vault.textVersion, vault.listVersion, prefs.checkTags, prefs.checkMonths, localDay, vaultSettings])
   const expiries = useMemo(() => allExpiries(vault.notes.values(), Number(prefs.expiryDays), vaultSettings?.templates.folder), [vault, vault.textVersion, vault.listVersion, prefs.expiryDays, vaultSettings])
   const expiring = useMemo(() => expiries.filter(e => e.warn <= localDay), [expiries, localDay])
@@ -576,7 +631,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const s = vault.state
   /** Changes to the calendar go their own way. */
   const unsent = useOutbox().filter(c => !c.sent && !isStuck(c)).length
-  const waiting = vault.waiting + unsent
+  const waiting = vault.waiting + unsent + unsentMarks
   // The notes have reached the server, so the events will as well. The browser often does not know, for example when only the VPN was off.
   useEffect(() => { if (s.kind === 'synced') void outbox.flush() }, [s.kind])
   const status = s.kind === 'offline' ? (waiting ? t`Offline, ${waiting} to sync` : t`Offline`)
@@ -613,7 +668,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   }
   const exportZip = async () => {
     await vault.sync()
-    if (vault.waiting) setNotice({ text: t`Some changes are only on this device, so they are missing in the ZIP file.` })
+    if (vault.waiting + pending.count) setNotice({ text: t`Some changes are only on this device, so they are missing in the ZIP file.` })
     const a = document.createElement('a')
     a.href = '/api/export'
     a.download = ''
@@ -647,6 +702,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     } },
     { id: 'snippets', name: t`Commands and code`, key: 'Alt+S', run: () => setSnippets(true) },
     { id: 'new-note', name: t`New note`, key: 'Alt+N', run: newNote },
+    { id: 'scratchpad', name: t`Scratchpad`, key: 'Alt+Q', run: () => void toggleScratch() },
     { id: 'today', name: t`Open today’s note`, key: 'Alt+D', run: () => void openToday() },
     { id: 'home', name: t`Home`, key: 'Alt+H', run: go('#home') },
     { id: 'calendar', name: t`Calendar`, key: 'Alt+C', run: go('#calendar') },
@@ -682,6 +738,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'pin', name: openPath && prefs.pins.includes(openPath) ? t`Unpin this note` : t`Pin this note`, run: () => togglePin(openPath!), when: onNote },
     { id: 'rename', name: t`Rename or move this note`, key: 'F2', run: () => askRename(shown!), when: !!shown },
     { id: 'find', name: t`Find and replace in this note`, key: 'Ctrl+F', run: find, when: writing },
+    { id: 'highlight', name: t`Highlight`, key: 'Ctrl+Shift+H', run: highlight, when: writing },
+    { id: 'problem', name: t`Next mistake in the text`, key: 'Alt+K', run: nextMistake, when: writing },
     { id: 'table', name: t`Insert table`, run: inEditor('insertTable'), when: writing },
     { id: 'footnote', name: t`Insert footnote`, run: inEditor('insertFootnote'), when: writing },
     { id: 'template', name: t`Insert template`, run: chooseTemplate, when: onNote },
@@ -757,12 +815,12 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   return (
     <div className={`workspace ${shown || cards || graph || page ? 'has-note' : ''} ${inNote ? 'in-note' : ''} ${graph ? 'graph-page' : ''} ${details && openPath ? 'has-details' : ''} ${sidebarShown ? '' : 'no-sidebar'} ${assistant ? 'has-assistant' : ''} ${focusMode ? 'focus-mode' : ''}`}>
       <Rail view={current} assistant={assistant} tasks={tasks.overdue.length + tasks.today.length} cards={due}
-        onView={v => { location.hash = v === 'notes' ? '' : '#' + v }} onAssistant={() => setAssistant(a => !a)} onSettings={() => setSettingsAt('')} />
+        onView={v => { location.hash = v === 'notes' ? '' : '#' + v }} onAssistant={() => setAssistant(a => !a)} scratch={scratchOpen} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} />
       <Sidebar vault={vault} meaning={meaning} texts={texts} onPicture={path => setShowText({ path })} openPath={shown} reveal={reveal} searchBox={searchBox} status={status} failed={s.kind === 'error'}
         onOpen={open} onCreate={askNew} onNewNote={newNote} onNewFolder={() => newFolder()} files={fileActions} pins={pins} searches={prefs.searches}
         onSaveSearch={saveSearch} onForgetSearch={query => settings.set('searches', prefs.searches.filter(x => x.query !== query))}
         query={query} onQuery={setQuery} onRenameTag={askRenameTag} onToday={() => void openToday()}
-        onGraph={go('#graph')} onSettings={() => setSettingsAt('')} onSync={() => void vault.sync()} />
+        onGraph={go('#graph')} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} onSync={() => void vault.sync()} />
       <main>
         {(tabs.current.tabs.length > 1 || halves.length > 1) && !phone && <TabBar open={tabs.current} shown={shown} onOpen={open} onClose={closeTab} onMove={(path, to) => setTabs(o => moved(o, path, to))} onNew={() => setPalette('tab')} />}
         <header className="note-bar">
@@ -772,6 +830,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           {cards && <div className="note-title">{cards.deck === null ? t`Flashcards` : cards.exam ? t`Exam` : cards.listen ? t`Listen` : cards.deck.replaceAll('/', ' / ') || t`All flashcards`}</div>}
           {graph && <div className="note-title">{graph.around ? t`Around “${nameOf(graph.around)}”` : t`Graph`}</div>}
           {page && <div className="note-title">{{ calendar: t`Calendar`, tasks: t`Tasks`, home: t`Home`, learn: t`Learn`, cleanup: t`Clean up` }[page]}</div>}
+          {!shown && <button className="phone-only icon" aria-label={t`Scratchpad`} onClick={() => void toggleScratch()}><StickyNote /></button>}
           {openPath && note && (
             <>
               <div className="note-title">
@@ -797,6 +856,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   {writing && <button onClick={find}>{t`Find and replace`}</button>}
                   {writing && <button onClick={inEditor('toggleAllFolds')}>{t`Collapse or open all parts`}</button>}
                   <button onClick={chooseTemplate}>{t`Insert template`}</button>
+                  <button className="phone-only" onClick={() => void toggleScratch()}>{t`Scratchpad`}</button>
                   {isRunbook(note) && <button onClick={() => beginRun(openPath)}>{t`Start a run of this note`}</button>}
                   <button onClick={showGraph}>{t`Show in graph`}</button>
                   <button onClick={() => setDrafting({ path: openPath })}>{t`Create flashcards with AI`}</button>
@@ -814,6 +874,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           {shown && !openPath && (
             <>
               <div className="note-title">{folderOf(shown) && <span className="muted">{folderOf(shown).replaceAll('/', ' / ')} / </span>}{nameOf(shown)}</div>
+              {inNextcloud && isEditable(shown) && <a className="icon button" href={nextcloudLink(shown)} target="_blank" rel="noopener" aria-label={t`Edit in Nextcloud`} title={t`Edit in Nextcloud`}><SquarePen /></a>}
               <a className="icon button" href={vault.fileUrl(shown)} download={nameOf(shown)} aria-label={t`Save this file on the device`} title={t`Save this file on the device`}><Download /></a>
               <button className="icon desktop-only" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
             </>
@@ -898,7 +959,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         {openPath && !board && !reading && (
           <div className="toolbar" role="toolbar" aria-label={t`Formatting`} onPointerDown={e => e.preventDefault()}>
             {editing()?.toolbar.map(t => (
-              <button key={t.title} aria-label={t.title} onClick={() => { const v = view.current; if (v) { t.run(v); v.focus() } }}>{t.label}</button>
+              <button key={t.title} aria-label={t.title} onClick={() => { const v = view.current; if (!v) return; if (t.look) return highlight(); t.run(v); v.focus() }}>{t.look ? <span className={t.look}>{t.label}</span> : t.label}</button>
             ))}
           </div>
         )}
@@ -915,7 +976,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         {page === 'learn' && <Learn vault={vault} dbName={dbName} config={cardSettings} settings={vaultSettings} day={day} onOpen={path => open(path)} onNote={line => noteDown(line)} onLookBack={paths => askAi(lookBack(paths))} onSummary={(topic, deck) => setSummary({ topic, ...(deck !== null && { choice: { kind: 'deck', name: deck } }) })} onGoal={() => setSettingsAt('cards')}
           lessons={{ notes: lessonsToday, onAsk: paths => askAi(repeatLessons(paths)), onCards: path => setDrafting({ path }), onOpen: path => open(path) }} onReview={() => setReviewing(true)} onLesson={o => void openLesson(o)} onNotice={setNotice}
           onObjectives={(topic, deck) => setObjectives({ topic, ...(deck !== null && { choice: { kind: 'deck', name: deck } }) })} />}
-        {page === 'tasks' && <Tasks groups={tasks} day={localDay} onTick={tick} onOpen={openTask} onPriority={(task, p) => swapLine(task.path, task.line, task.raw, withPriority(task.raw, p))} onNewBoard={newBoard} onNames={() => setSettingsAt('calendar')} onPlan={task => setPlanning({ kind: 'task', task })} />}
+        {page === 'tasks' && <Tasks groups={tasks} day={localDay} onTick={tick} onOpen={openTask} onPriority={(task, p) => swapLine(task.path, task.line, task.raw, withPriority(task.raw, p))} onNewBoard={newBoard} onNames={() => setSettingsAt('calendar')} onAddIssue={addIssue} onOpenNote={path => open(path)} onPlan={task => setPlanning({ kind: 'task', task })} />}
         {page === 'calendar' && (
             <Calendar expiries={expiries} vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} onDaily={d => void openToday(d)} onTick={tick} onOpenTask={openTask} onLesson={o => void openLesson(o)} onPlan={setPlanning} onNotice={setNotice} />
         )}
@@ -925,6 +986,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           onOpen={path => open(path)} onTick={tick} onOpenTask={openTask} onToday={() => void openToday()} />}
         </Crash>
       </main>
+      {scratchOpen && <Crash><Scratchpad vault={vault} dbName={dbName} path={scratchNote} linksOf={linksOf} onTask={scratched.task} onNote={scratched.note} onMove={scratched.move(scratchNote)} onLarge={() => { setScratch(false); setViewMode({ path: scratchNote, reading: false }); open(scratchNote, { focus: true }) }} onClose={() => setScratch(false)} /></Crash>}
       <Crash>{assistant && <Assistant vault={vault} meaning={meaning} texts={texts} dbName={dbName} onSave={saveAnswer} openName={openPath && nameOf(openPath)} openPath={openPath} start={asked} onStarted={() => setAsked(null)} onClose={() => setAssistant(false)} onAiSettings={() => setSettingsAt('ai')}
         context={() => {
           const v = view.current

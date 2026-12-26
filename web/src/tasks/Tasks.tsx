@@ -2,6 +2,8 @@ import { CalendarClock, Flag, Hourglass } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { locale, t } from '../i18n.ts'
 import { nameOf } from '../links.ts'
+import { IssueList } from './IssueList.tsx'
+import { useIssues, type Issue } from './issues.ts'
 import { settings, useSettings } from '../settings/store.ts'
 import { byPerson, withoutPerson } from './people.ts'
 import { plain } from './plain.ts'
@@ -46,7 +48,9 @@ const nameOfGroup = (by: Grouping, key: string) => by === 'date' ? TIMES[key]! :
 let opened: ReadonlySet<string> = new Set()
 
 /** Open tasks of all notes, sorted into groups. */
-export function Tasks({ groups, day, onTick, onOpen, onPriority, onPlan, onNewBoard, onNames }: {
+export function Tasks({ groups, day, onTick, onOpen, onPriority, onPlan, onNewBoard, onNames, onAddIssue, onOpenNote }: {
+  onAddIssue: (i: Issue) => void
+  onOpenNote: (path: string) => void
   /** Opens the setting for the own name. */
   onNames: () => void
   onPlan: (t: Task) => void
@@ -61,6 +65,8 @@ export function Tasks({ groups, day, onTick, onOpen, onPriority, onPlan, onNewBo
     else next.delete(id)
     setShown(opened = next)
   }
+  const { issues, reload } = useIssues(true)
+  const all = useMemo(() => Object.values(groups).flat() as Task[], [groups])
   const list = useMemo(() => arrange(groups, day, by, order), [groups, day, by, order])
   // Names in notes of meetings. Before the user has said which one is their own, all of these tasks stay in the list.
   const names = useMemo(() => (myNames.trim() ? [] : [...new Set([...groups.overdue, ...groups.today, ...groups.later, ...groups.none].flatMap(x => (x.who?.name ? x.who.name.split(', ') : [])))].sort((a, b) => a.localeCompare(b)).slice(0, 8)), [groups, myNames])
@@ -104,6 +110,7 @@ export function Tasks({ groups, day, onTick, onOpen, onPriority, onPlan, onNewBo
             })}
           </section>
         )}
+        <IssueList issues={issues} tasks={all} day={day} dateText={dateText} shown={shown} onToggle={toggle} onReload={reload} onAdd={onAddIssue} onOpen={onOpenNote} />
         <div className="deck-actions"><button onClick={onNewBoard}>{t`New Kanban board`}</button></div>
       </div>
     </div>

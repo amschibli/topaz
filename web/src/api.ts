@@ -2,9 +2,15 @@ import type { AuthenticationResponseJSON, PublicKeyCredentialCreationOptionsJSON
 import { t, translateMessage } from './i18n.ts'
 import type { AnkiExport, AnkiNote, MediaPaths } from './cards/convert.ts'
 
+import type { Piece as GrammarPiece, Problem as GrammarProblem } from './grammar/text.ts'
+import type { Mail } from './mail/mail.ts'
+import type { IssueAccount, Issues } from './tasks/issues.ts'
+import type { Link, TodoState, Write } from './tasks/todos.ts'
 import type { VaultSettings } from './vaultSettings.ts'
 import type { Reminder } from './reminders/plan.ts'
 
+export interface MailAccount { id: number; name: string; host: string; username: string; folder: string; as: 'note' | 'task' }
+export interface TaskLists { on: { list: string; name: string } | null; lists: { id: string; name: string }[] | null }
 export interface Entry { path: string; type: 'file' | 'folder'; etag: string | null; size: number; modified?: number }
 export interface RemoteFile { content: string; etag: string }
 export type SaveResult = RemoteFile & (
@@ -191,6 +197,31 @@ export const api = {
   cardSettings: () => call<{ settings: unknown }>('GET', '/card-settings'),
   vaultSettings: () => call<VaultSettings>('GET', '/vault-settings'),
   attach: (path: string, file: Blob) => call<{ path: string }>('POST', `/attachment?path=${q(path)}`, file),
+  checkGrammar: (what: { pieces: GrammarPiece[]; language: string; variants: string[]; picky: boolean; mother: string }) => call<{ language: string; problems: GrammarProblem[] }>('POST', '/grammar', what),
+  taskLists: () => call<TaskLists>('GET', '/todos/lists'),
+  countTodos: (list: string) => call<{ open: number }>('GET', `/todos/count?list=${encodeURIComponent(list)}`),
+  useTaskList: (list: string | null) => call('POST', '/todos/on', { list }),
+  leaveTaskList: () => call('DELETE', '/todos'),
+  todos: (tz: string) => call<{ on: false } | ({ on: true } & TodoState)>('GET', `/todos?tz=${encodeURIComponent(tz)}`),
+  saveTodos: (o: { version: number; links: Link[]; writes: Write[]; tz: string }) => call<{ version: number; failed: string[]; problem?: string }>('POST', '/todos', o),
+  mailAccounts: () => call<MailAccount[]>('GET', '/mail-accounts'),
+  mailFolders: (a: { host: string; port: string; username: string; password: string }) => call<{ folders: string[] }>('POST', '/mail-accounts/folders', a),
+  addMailAccount: (a: { host: string; port: string; username: string; password: string; name: string; folder: string; as: string; all: boolean }) => call<{ count: number }>('POST', '/mail-accounts', a),
+  removeMailAccount: (id: number) => call('DELETE', `/mail-accounts?id=${id}`),
+  mails: (fresh: boolean) => call<{ accounts: number; mails: Mail[]; failed: { name: string; error: string }[] }>('GET', '/mails' + (fresh ? '?fresh=1' : '')),
+  mailDone: (account: number, uid: number) => call('POST', '/mails/done', { account, uid }),
+  async mailFile(account: number, uid: number, n: number): Promise<Blob> {
+    const res = await fetch(`/api/mails/file?account=${account}&uid=${uid}&n=${n}`).catch(() => { throw new ApiError(0, t`No connection to the server`) })
+    if (!res.ok) throw new ApiError(res.status, t`Something went wrong`)
+    return res.blob()
+  },
+  issues: (fresh: boolean) => call<Issues>('GET', '/issues' + (fresh ? '?fresh=1' : '')),
+  issueAccounts: () => call<IssueAccount[]>('GET', '/issue-accounts'),
+  addIssueAccount: (a: { service: string; name: string; url: string; token: string }) => call<{ count: number }>('POST', '/issue-accounts', a),
+  removeIssueAccount: (id: number) => call('DELETE', `/issue-accounts?id=${id}`),
+  testGrammar: () => call<{ languages: number }>('GET', '/grammar'),
+  /** Only if the server still has the version with this ETag. `text` is the number of the text that was read from it. */
+  replaceFile: (path: string, etag: string, file: Blob) => call<{ etag: string; size: number; text: { rev: number; at: number } | null }>('PUT', `/attachment?path=${q(path)}&etag=${q(etag)}`, file),
   removeFile: (path: string, etag: string) => call('DELETE', `/attachment?path=${q(path)}&etag=${q(etag)}`),
   importDeck,
   exportDeck: async (deck: AnkiExport) => {
