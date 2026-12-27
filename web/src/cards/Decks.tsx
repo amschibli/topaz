@@ -12,6 +12,8 @@ import { useReviewCounts } from './log.ts'
 import { OutdatedCards } from './OutdatedCards.tsx'
 import { useOutdated } from './useOutdated.ts'
 import { Statistics } from './Statistics.tsx'
+import { ExportTable, ImportTable } from './TableDialogs.tsx'
+import { tableNotes, type TableOptions } from './table.ts'
 import { WeakTopics } from './WeakTopics.tsx'
 import { canSpeak } from '../voice.ts'
 import type { CardConfig } from './useCardSettings.ts'
@@ -33,6 +35,7 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
   const [improving, setImproving] = useState<Item | null>(null)
   const [improved, setImproved] = useState<{ text: string; undo?: () => void } | null>(null)
   const [busy, setBusy] = useState('')
+  const [table, setTable] = useState<'import' | 'export' | null>(null)
   const [toggled, setToggled] = useState(() => readToggled(dbName))
   const toggle = (path: string) => {
     const next = new Set(toggled)
@@ -72,6 +75,20 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
       missingMedia && t`Images or audio files that could not be stored: ${missingMedia}. Their names are kept in the text.`,
     ].filter(Boolean).join(' ')
   })
+  /** Returns what is wrong, or nothing. */
+  const importTable = (rows: string[][], o: TableOptions): string | null => {
+    const { notes, incomplete } = tableNotes(rows, o)
+    const paths = new Set([...vault.notes.keys()].map(p => p.toLowerCase()))
+    const plan = planImport(notes, { questions: questionsOf(vault, settings), textOf: p => vault.notes.get(p)?.text }, p => paths.has(p.toLowerCase()), settings)
+    if (!plan.files.length && !plan.known) return t`No row has a question and an answer. Check the columns.`
+    for (const n of plan.files) vault.create(n.path, n.text)
+    setMessage({ text: [
+      plan.files.length ? t`Imported ${cardsText(plan.cards)} into ${notesText(plan.files.length)} in the folder Flashcards.` : t`There was nothing new to import.`,
+      plan.known && t`Already there: ${cardsText(plan.known)}.`,
+      incomplete + plan.skipped > 0 && t`Rows left out, because the question or the answer is missing or cannot be converted: ${incomplete + plan.skipped}.`,
+    ].filter(Boolean).join(' ') })
+    return null
+  }
   const exportDeck = () => run(EXPORTING, async () => {
     const { blob, name } = await api.exportDeck(exportNotes(questions, settings!, (t, source) => vault.findFile(t, source)))
     const a = document.createElement('a')
@@ -112,7 +129,11 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
             onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importDeck(f) }} />
           <button disabled={!!busy || !!problem} onClick={() => file.current!.click()}>{busy && busy !== EXPORTING ? busy : t`Import Anki deck`}</button>
           <button disabled={!!busy || !root.total} onClick={exportDeck}>{busy === EXPORTING ? busy : t`Export all to Anki`}</button>
+          <button disabled={!!busy || !!problem} onClick={() => setTable('import')}>{t`Import a table…`}</button>
+          <button disabled={!!busy || !root.total} onClick={() => setTable('export')}>{t`Export as a table…`}</button>
         </div>
+        {table === 'import' && <ImportTable onImport={importTable} onClose={() => setTable(null)} />}
+        {table === 'export' && <ExportTable root={root} questions={questions} onDone={(n, skipped) => setMessage({ text: [t`Exported ${cardsText(n)}.`, skipped > 0 && t`Left out, because a side has only a picture: ${cardsText(skipped)}.`].filter(Boolean).join(' ') })} onClose={() => setTable(null)} />}
         {!problem && <OutdatedCards list={outdated} onOpen={onOpen} />}
         {!problem && <WeakTopics questions={questions} settings={settings} dbName={dbName} />}
         {(difficult.length > 0 || improved) && !problem && (

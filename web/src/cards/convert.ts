@@ -111,7 +111,7 @@ export function htmlToMarkdown(html: string, media: MediaPaths = {}): string {
   const text = (t: string) => decode(t)
     .replace(/\\|\*|`|\$|~(?=~)|=(?==)|\[(?=\[)/g, c => (c === '=' ? '&#61;' : '\\' + c))
     .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, '\\_')
-    .replace(/\](?=\()/g, '\\]').replace(/#(?=[\p{L}\p{N}_/#-])/gu, '\\#').replace(/</g, '&lt;')
+    .replace(/\](?=\()/g, '\\]').replace(/(?<!&(?=#61;))#(?=[\p{L}\p{N}_/#-])/gu, '\\#').replace(/</g, '&lt;')
   let out = ''
   const links: string[] = []
   for (const part of s.split(/(<\/?[a-zA-Z][^>]*>)/)) {
