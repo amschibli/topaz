@@ -34,6 +34,14 @@ Once a week Dependabot suggests newer packages, and once a month newer actions a
 each suggestion, and nothing changes until you merge it. A new major version of Node is not suggested: change it in the `Dockerfile`, in
 `checks.yml` and with `@types/node`, all together.
 
+A new version is a tag. GitHub then runs all checks once more, starts the image on both kinds of processor, and publishes it as
+`ghcr.io/amschibli/topaz` with this number and as `latest` (`.github/workflows/publish.yml`):
+
+    git tag v1.0.0
+    git push origin v1.0.0
+
+The image also contains Debian and Node. So publish a new version now and then, even if nothing has changed here, to pass on their security updates.
+
 Texts of the app are written in English in the code, as `` t`Deleted “${name}”.` ``, and in German in `web/src/de.ts`. The tests fail if a
 text is not marked, has no German version or is no longer used. Messages of the server stay English and are translated in the browser.
 

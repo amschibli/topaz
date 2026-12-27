@@ -1,0 +1,24 @@
+# Topaz from the finished image, without a copy of the project. In a folder with this file: docker compose up -d --wait
+# Docker finds the data by the names of the project and the volume. Under other names, Topaz would start empty.
+name: topaz
+services:
+  topaz:
+    # "latest" is the newest version. With a number such as 1.0.0 it stays at that one.
+    image: ghcr.io/amschibli/topaz:latest
+    restart: unless-stopped
+    # Topaz does not run as root and needs no special rights.
+    cap_drop: [ALL]
+    ports:
+      # Only this computer. Without "127.0.0.1:" others in your network can reach it, too. That needs HTTPS, see docs/install.md.
+      - "127.0.0.1:18000:18000"
+    environment:
+      # Address of the reverse proxy as Topaz sees it, so that the login limit counts real clients.
+      TOPAZ_TRUST_PROXY: ""
+      # Days for which nightly backups are kept, 0 for none. Each one is a full copy of your notes.
+      TOPAZ_BACKUP_KEEP: 7
+    volumes:
+      - data:/data
+    logging:
+      options: { max-size: 10m, max-file: "3" }
+volumes:
+  data:

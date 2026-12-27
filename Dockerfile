@@ -1,4 +1,5 @@
-FROM node:24-slim AS build
+# Nothing in here depends on the kind of processor. So both kinds of image are made on the one that builds, which is much faster.
+FROM --platform=$BUILDPLATFORM node:24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/
@@ -9,13 +10,19 @@ COPY shared shared
 COPY web web
 RUN npm run build
 
-FROM node:24-slim
+# Only the packages that the server needs.
+FROM --platform=$BUILDPLATFORM node:24-slim AS packages
 WORKDIR /app
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=18000 TOPAZ_DATA=/data
 COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY web/package.json web/
-RUN npm ci --omit=dev -w server && npm cache clean --force && mkdir /data && chown node:node /data
+RUN npm ci --omit=dev -w server && mkdir /data
+
+FROM node:24-slim
+WORKDIR /app
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=18000 TOPAZ_DATA=/data
+COPY --from=packages --chown=node:node /data /data
+COPY --from=packages /app ./
 COPY shared shared
 COPY server/src server/src
 COPY --from=build /app/web/dist web/dist

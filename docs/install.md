@@ -5,17 +5,35 @@ than that computer, you also need a name with HTTPS, see [HTTPS and the reverse 
 
 | Way | Good if |
 | --- | --- |
-| [Docker Compose](#docker-compose) | you have Docker, on a PC or a server |
+| [The finished image](#the-finished-image) | you have Docker, on a PC or a server. The easiest way |
+| [Docker Compose](#docker-compose) | you want to build Topaz yourself, for example with your own changes |
 | [Over SSH with the deploy script](#over-ssh-with-the-deploy-script) | Topaz runs on another machine, and a failed update should go back by itself |
 | [Without Docker](#without-docker) | you only want Node, for example with systemd |
 | [Only the image](#only-the-image) | you have your own way to run containers |
 
-Building takes about 2 GB of memory, running far less.
+Building takes about 2 GB of memory, running far less. The finished image needs no building.
 
 At the first start Topaz prints a **setup code** into its log. Open the app, enter the code and create your account. Nobody without
 access to the log can do that before you. Then connect the folder with your notes.
 
 On the PC and on the phone, open the address in Chrome or Edge and choose Install to get Topaz as an app.
+
+## The finished image
+
+GitHub builds an image of each version, for ordinary PCs and servers and for ARM, such as a Raspberry Pi with a 64-bit system.
+
+    mkdir topaz
+    cd topaz
+    curl -fLO https://raw.githubusercontent.com/amschibli/topaz/main/examples/compose.yaml
+    docker compose up -d --wait
+    docker compose logs topaz         # shows the setup code
+
+Open `http://localhost:18000` on the same computer. Address, port and proxy are in `compose.yaml`; after a change, run `docker compose up -d --wait` again.
+
+- **To update:** `docker compose pull`, then `docker compose up -d --wait`.
+- **To go back:** replace `latest` in `compose.yaml` with the number of an earlier version, such as `1.0.0`, then `docker compose up -d --wait`.
+- **The data** is in the Docker volume `topaz_data`. `docker compose down` keeps it, `docker compose down -v` deletes it.
+- **Coming from a clone of the project?** On the same computer the data stays, because the volume has the same name. Make a backup first, and stop the old one with `docker compose down`.
 
 ## Docker Compose
 
@@ -74,8 +92,7 @@ Accounts and settings are in `/var/lib/topaz`. Your own [settings](#settings) be
 
 ## Only the image
 
-    docker build -t topaz .
-    docker run -d --name topaz --restart unless-stopped --cap-drop ALL -p 127.0.0.1:18000:18000 -v topaz-data:/data topaz
+    docker run -d --name topaz --restart unless-stopped --cap-drop ALL -p 127.0.0.1:18000:18000 -v topaz-data:/data ghcr.io/amschibli/topaz
     docker logs topaz | grep 'Setup code'
 
 What another platform has to know: the app listens on port 18000, everything it must keep is in `/data`, it runs as user 1000 and

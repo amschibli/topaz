@@ -1,0 +1,63 @@
+# Publishes the Docker image when a version such as v1.2.3 is pushed as a tag, and only if all checks pass.
+name: Publish
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  try:
+    name: Try the image (${{ matrix.on }})
+    # The second one has an ARM processor, as a Raspberry Pi and many small servers do.
+    strategy:
+      matrix:
+        on: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t ghcr.io/amschibli/topaz:latest .
+      - name: Start it as in the guide
+        run: |
+          docker compose -f examples/compose.yaml up -d --wait --pull never || { docker compose -f examples/compose.yaml logs; exit 1; }
+          docker compose -f examples/compose.yaml logs | grep 'Setup code'
+          curl -sf http://127.0.0.1:18000/ | grep '<title>Topaz</title>'
+
+  publish:
+    name: Publish the image
+    needs: [checks, try]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to the registry of GitHub
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+      - name: Build for both kinds of processor, and publish
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          version=${GITHUB_REF_NAME#v}
+          about=(
+            "org.opencontainers.image.title=Topaz"
+            "org.opencontainers.image.description=Markdown notes, flashcards and calendar in a folder you own"
+            "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+            "org.opencontainers.image.licenses=AGPL-3.0-only"
+            "org.opencontainers.image.version=$version"
+            "org.opencontainers.image.revision=$GITHUB_SHA"
+          )
+          args=()
+          # GitHub shows the description of an image for several processors only from the annotation.
+          for a in "${about[@]}"; do args+=(--label "$a" --annotation "index:$a"); done
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 "${args[@]}" -t "$image:$version" -t "$image:latest" --push .
+          docker buildx imagetools inspect "$image:$version"

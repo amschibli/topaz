@@ -30,12 +30,15 @@ Open `http://localhost:18000` and log in with `demo` / `demo-password`. Nothing 
 
 ## Install it
 
-With Docker, on a PC or a server:
+With Docker, on a PC or a server. This fetches a small settings file and the finished image:
 
-    git clone https://github.com/amschibli/topaz topaz
+    mkdir topaz
     cd topaz
-    docker compose up -d --build --wait
-    docker compose logs | grep 'Setup code'
+    curl -fLO https://raw.githubusercontent.com/amschibli/topaz/main/examples/compose.yaml
+    docker compose up -d --wait
+    docker compose logs topaz
+
+The last command shows the setup code.
 
 Open `http://localhost:18000` on the same computer and enter the setup code. Then choose where your notes are:
 
