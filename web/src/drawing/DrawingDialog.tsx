@@ -1,5 +1,5 @@
 import { Eraser, Hand, Highlighter, PenLine, Redo2, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { memo, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { t } from '../i18n.ts'
 import { curve, HIGHLIGHTS, INKS, pathOf, simple } from '../pdf/markup.ts'
 import { erased, GAP, heightOf, inOrder, PAPER_INK, paperPath, PAPERS, shapeOf, type Drawing, type Paper, type Stroke } from './drawing.ts'
@@ -55,10 +55,14 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRem
   const [error, setError] = useState('')
   const [touch] = useState(() => navigator.maxTouchPoints > 0)
 
-  useEffect(() => { ref.current!.showModal() }, [])
-  useEffect(() => {
-    const seen = new ResizeObserver(([e]) => setSize({ w: e!.contentRect.width, h: e!.contentRect.height }))
-    seen.observe(stage.current!)
+  // Measured before it is seen. Otherwise the paper jumps, and a quick first stroke lands in the wrong place.
+  useLayoutEffect(() => {
+    ref.current!.showModal()
+    const el = stage.current!
+    const measure = () => setSize(old => (old.w === el.clientWidth && old.h === el.clientHeight ? old : { w: el.clientWidth, h: el.clientHeight }))
+    measure()
+    const seen = new ResizeObserver(measure)
+    seen.observe(el)
     return () => seen.disconnect()
   }, [])
   const change = (c: Partial<Tools>) => setTools(old => {
