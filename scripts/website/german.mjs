@@ -151,6 +151,7 @@ export const TEXTS = [
   // ---- Footer ----
   ['Free software, AGPL-3.0', 'Freie Software, AGPL-3.0'], ['Source code on GitHub</a>', 'Quellcode auf GitHub</a>'],
   ['Not connected with Obsidian, Anki or Nextcloud. This page loads nothing from other websites.', 'Topaz gehört nicht zu Obsidian, Anki oder Nextcloud. Diese Seite lädt keine Inhalte von anderen Websites.'],
+  ['<a href="contact/">Contact and privacy</a>', '<a href="kontakt/">Kontakt und Datenschutz</a>'],
   ['Back to the top</a>', 'Nach oben</a>'],
   // ---- What the script writes ----
   ["['Where does photosynthesis take place?', 'In the chloroplasts'], ['The [...] holds the DNA of a cell.', 'The nucleus holds the DNA of a cell.']", "['Wo findet die Fotosynthese statt?', 'In den Chloroplasten'], ['Der [...] enthält die DNA einer Zelle.', 'Der Zellkern enthält die DNA einer Zelle.']"],

@@ -19,3 +19,15 @@ it('nothing on it is still English', () => {
   const same = /^(?:a|\(hover: hover\).*|Topaz|GitHub|Topaz ·|·|Chloroplast|10 min|10\s+min|\d.*|6 CO₂.*|[\s\u0001·.]+)$/
   expect([...shown, ...written].map(s => s.trim()).filter(s => s && !same.test(s.replaceAll('\u0001', '').trim()) && s.replaceAll('\u0001', '').trim())).toEqual([])
 })
+it('the pages about contact and privacy say the same, and their links on the website lead somewhere', () => {
+  const pages = { 'index.html': read('index.html'), 'de/index.html': read('de/index.html'), 'contact/index.html': read('contact/index.html'), 'de/kontakt/index.html': read('de/kontakt/index.html') }
+  for (const [name, html] of Object.entries(pages)) {
+    for (const [, to] of html.matchAll(/(?:href|src)="([^":#]+)"|url\(([^)]+\.woff2)\)/g)) {
+      if (to) expect(() => read(new URL(to.endsWith('/') ? to + 'index.html' : to, 'https://x/' + name).pathname.slice(1)), `${to} in ${name}`).not.toThrow()
+    }
+    expect(html).not.toContain('ß')
+  }
+  const [en, de] = [pages['contact/index.html'], pages['de/kontakt/index.html']]
+  const shape = (s: string) => [...s.slice(s.indexOf('<main')).matchAll(/<(h2|p)>/g)].map(m => m[1])
+  expect(shape(en)).toEqual(shape(de))
+})
