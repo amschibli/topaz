@@ -1594,7 +1594,7 @@
           <h1>Your notes, with the flashcards already in them</h1>
           <p>Topaz is a free app for notes, spaced repetition and your calendar. You run it yourself, and everything
             stays in plain files in a folder you own.</p>
-          <div class="row"><a class="btn main" href="#install">Install Topaz</a><a class="btn" href="#learn">See what it
+          <div class="row"><a class="btn main" href="#install">Get Topaz</a><a class="btn" href="#learn">See what it
               does</a><a class="btn" href="https://github.com/amschibli/topaz">View the code on GitHub</a></div>
         </div>
         <div class="gem">
@@ -1654,7 +1654,7 @@
       <div class="in">
         <div class="mid">
           <h2>Notes, cards and calendar in one window</h2>
-          <p>It runs in the browser on your PC, and installs like an app on your phone.</p>
+          <p>It is a program for your computer. On a server of your own, it also runs in the browser and on your phone.</p>
         </div>
         <div class="app" role="img"
           aria-label="Drawing of the Topaz window: folders on the left, a note about photosynthesis in the middle, its outline and linked notes on the right">
@@ -1957,10 +1957,26 @@ topaz task -d 2027-01-10 Renew certificate</pre>
     <section class="band last" id="install">
       <div class="in two" style="align-items:start">
         <div>
-          <h2>Running in a few commands</h2>
+          <h2>On your computer, or on a server for all your devices</h2>
           <ol style="margin-top:26px">
             <li>
-              <h3>Try it with made-up notes</h3>
+              <h3>Download the app for one computer</h3>
+              <p>For Windows, macOS and Linux. Choose a folder and start writing: no account, no server.
+                <a href="https://github.com/amschibli/topaz/blob/main/docs/desktop.md">Windows and macOS show a warning at
+                  the first start. Here is what to do.</a></p>
+              <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest">Download
+                  Topaz</a></div>
+            </li>
+            <li>
+              <h3>Or run it on a server with Docker</h3>
+              <p>Then your phone can use it, too. The last command shows a setup code. Open localhost:18000, enter it, and
+                upload your notes or start empty.</p>
+              <div class="cmd">
+                <pre class="term" id="docker"></pre><button class="copy">Copy</button>
+              </div>
+            </li>
+            <li>
+              <h3>Or only look around, with made-up notes</h3>
               <p>Needs Git and Node 24. Run this, open localhost:18000 and log in with demo and
                 demo-password.</p>
               <div class="cmd">
@@ -1970,21 +1986,14 @@ npm install
 npm run demo</pre><button class="copy">Copy</button>
               </div>
             </li>
-            <li>
-              <h3>Or install it with Docker</h3>
-              <p>The last command shows a setup code. Open localhost:18000, enter it, and upload your notes or start empty.</p>
-              <div class="cmd">
-                <pre class="term" id="docker"></pre><button class="copy">Copy</button>
-              </div>
-            </li>
           </ol>
         </div>
         <div class="know">
           <h3>Good to know first</h3>
           <ul>
-            <li>You need a computer or server that stays on. Your notes can live there, too, or on Nextcloud or another
-              WebDAV server.</li>
-            <li>To use it on your phone, Topaz needs a name with HTTPS. The guide has examples for nginx, Caddy and
+            <li>The app for one computer works alone. For several devices, you need a computer or server that stays on. Your
+              notes can live there, too, or on Nextcloud or another WebDAV server.</li>
+            <li>To use it on your phone, Topaz needs a server and a name with HTTPS. The guide has examples for nginx, Caddy and
               Traefik.</li>
             <li>An AI is not included. Claude, Gemini and OpenAI need an API key, which costs money. A model of your own
               doesn’t.</li>
