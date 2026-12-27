@@ -41,6 +41,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$rootProject.ext.androidxCoordinatorLayoutVersion"
     implementation project(':capacitor-android')
     androidTestImplementation "androidx.test.ext:junit:$rootProject.ext.androidxJunitVersion"
+    // Runs the tests on the device (testInstrumentationRunner).
+    androidTestImplementation 'androidx.test:runner:1.7.0'
 }
 
 apply from: 'capacitor.build.gradle'
