@@ -8,3 +8,4 @@ dist/
 /local/
 /deploy/deploy.conf
 /compose.override.yaml
+*.apkg

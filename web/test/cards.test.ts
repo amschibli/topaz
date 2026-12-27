@@ -168,6 +168,14 @@ describe('Anki', () => {
     expect(q[0]!.decks).toEqual(['flashcards/Top/Sub-deck-x'])
     expect(planImport(deck, new Set(q.map(x => x.key)), () => false, S)).toMatchObject({ files: [], known: 5, skipped: 2 })
   })
+  it('keeps subdecks apart if folders are decks', () => {
+    const s = { ...S, convertFoldersToDecks: true }
+    const deck = [anki({ deck: 'Web' }), anki({ deck: 'Web::HTML & CSS', front: 'b' }), anki({ deck: 'Web::React', front: 'c' })]
+    const plan = planImport(deck, new Set(), () => false, s)
+    expect(plan.files.map(f => f.path)).toEqual(['Flashcards/Web/Web.md', 'Flashcards/Web/HTML & CSS/HTML & CSS.md', 'Flashcards/Web/React/React.md'])
+    const web = deckTree(plan.files.flatMap(f => parseNote(f.path, f.text, s)), '2026-12-27').children[0]!.children[0]!
+    expect([web.name, web.total, web.children.map(d => [d.name, d.total])]).toEqual(['Web', 3, [['HTML & CSS', 1], ['React', 1]]])
+  })
   it('keeps images and audio in both directions', () => {
     const media = { 'my%20sun.png': 'Flashcards/media/my sun.png', 'a.mp3': 'Flashcards/media/a.mp3' }
     const plan = planImport([anki({ front: '<img src="my%20sun.png">', back: 'x [sound:a.mp3] <img src="gone.png">' })], new Set(), () => false, S, media)

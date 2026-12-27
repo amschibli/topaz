@@ -260,21 +260,24 @@ function readCollection(sql: DatabaseSync): ImportedNote[] {
       })
       continue
     }
-    // The question shows the first field mentioned in the template. The other fields are the answer.
-    const asked = (front: string | undefined) => {
-      for (const m of (front ?? '').matchAll(/\{\{(?![#^/!])(?:[^{}:]*:)*([^{}:]+)\}\}/g)) {
-        const i = type.fields.indexOf(m[1]!.trim())
-        if (i >= 0) return i
-      }
-      return 0
+    // The question shows the fields mentioned in the template, such as a topic and the question itself. The other fields are the answer.
+    const asked = (front: string | undefined): number[] => {
+      const found = [...(front ?? '').matchAll(/\{\{(?![#^/!])((?:[^{}:]*:)*)([^{}:]+)\}\}/g)]
+        .map(m => ({ i: type.fields.indexOf(m[2]!.trim()), hidden: /(?:^|:)\s*(?:type|hint)\s*:/.test(m[1]!) })).filter(x => x.i >= 0)
+      // A field to type the answer into, or a hint, does not show its text.
+      const shown = found.filter(x => !x.hidden)
+      return [...new Set((shown.length ? shown : found.slice(0, 1)).map(x => x.i))]
     }
     const template = (ord: number) => type.templates.find(t => t.ord === ord)?.front
-    const first = asked(template(own[0]!.ord))
-    const rest = fields.map((f, i) => ({ f, i })).filter(x => x.i !== first && x.f.trim())
-    const second = own.length === 2 ? asked(template(own[1]!.ord)) : first
-    const reversed = own.length === 2 && second !== first && rest.length === 1 && rest[0]!.i === second
+    const filled = fields.map((f, i) => ({ f, i })).filter(x => x.f.trim())
+    let first = asked(template(own[0]!.ord)).filter(i => fields[i]?.trim())
+    // Without anything left for the answer, only the first field is the question.
+    if (!first.length || filled.every(x => first.includes(x.i))) first = [first[0] ?? 0]
+    const rest = filled.filter(x => !first.includes(x.i))
+    const second = own.length === 2 ? asked(template(own[1]!.ord)) : []
+    const reversed = first.length === 1 && second.length === 1 && rest.length === 1 && rest[0]!.i === second[0]
     out.push({
-      deck, kind: reversed ? 'reversed' : 'basic', front: fields[first] ?? '', back: rest.map(x => x.f).join('<br>'),
+      deck, kind: reversed ? 'reversed' : 'basic', front: first.map(i => fields[i] ?? '').join('<br>'), back: rest.map(x => x.f).join('<br>'),
       schedules: (reversed ? own : own.slice(0, 1)).map(schedule),
     })
   }

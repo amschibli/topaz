@@ -39,13 +39,16 @@ function modernApkg(): Uint8Array {
     CREATE TABLE decks (id integer PRIMARY KEY, name text NOT NULL);
     INSERT INTO col VALUES (1, ${Date.parse('2026-01-01T04:00:00Z') / 1000}, 18, '', '');
     INSERT INTO decks VALUES (5, 'Top' || char(31) || 'Sub'), (6, 'Filtered');
-    INSERT INTO notes VALUES (1, 10, 'word' || char(31) || 'meaning'), (2, 20, 'The {{c1::sun::star}} and {{c2::moon}}' || char(31) || 'extra<img src=my%20sun.png>');
-    INSERT INTO cards VALUES (1, 1, 5, 0, 0, 2, 9, 0, 4, 2350), (2, 1, 6, 5, 1, 2, 0, 19, 8, 0), (3, 2, 5, 0, 0, 0, 1, 0, 0, 0), (4, 2, 5, 0, 1, 2, 3, 0, 2, 2500);`)
+    INSERT INTO notes VALUES (1, 10, 'word' || char(31) || 'meaning'), (2, 20, 'The {{c1::sun::star}} and {{c2::moon}}' || char(31) || 'extra<img src=my%20sun.png>'),
+      (3, 30, 'Topic' || char(31) || 'Question' || char(31) || 'Answer'), (4, 40, 'word' || char(31) || 'typed');
+    INSERT INTO cards VALUES (1, 1, 5, 0, 0, 2, 9, 0, 4, 2350), (2, 1, 6, 5, 1, 2, 0, 19, 8, 0), (3, 2, 5, 0, 0, 0, 1, 0, 0, 0), (4, 2, 5, 0, 1, 2, 3, 0, 2, 2500), (5, 3, 5, 0, 0, 0, 1, 0, 0, 0), (6, 4, 5, 0, 0, 0, 1, 0, 0, 0);`)
   const add = (sql: string, ...v: any[]) => db.prepare(sql).run(...v)
   add('INSERT INTO notetypes VALUES (10, ?, ?)', 'Reversed', Buffer.alloc(0))
   add('INSERT INTO notetypes VALUES (20, ?, ?)', 'Cloze', Buffer.from([8, 1]))
-  for (const [t, o, n] of [[10, 0, 'Front'], [10, 1, 'Back'], [20, 0, 'Text'], [20, 1, 'Extra']]) add('INSERT INTO fields VALUES (?, ?, ?, ?)', t, o, n, Buffer.alloc(0))
-  for (const [t, o, q] of [[10, 0, '{{#Front}}{{Front}}{{/Front}}'], [10, 1, '{{type:Back}}'], [20, 0, '{{cloze:Text}}']]) {
+  add('INSERT INTO notetypes VALUES (30, ?, ?)', 'With topic', Buffer.alloc(0))
+  add('INSERT INTO notetypes VALUES (40, ?, ?)', 'Typed', Buffer.alloc(0))
+  for (const [t, o, n] of [[30, 0, 'Topic'], [30, 1, 'Question'], [30, 2, 'Answer'], [40, 0, 'Front'], [40, 1, 'Back'], [10, 0, 'Front'], [10, 1, 'Back'], [20, 0, 'Text'], [20, 1, 'Extra']]) add('INSERT INTO fields VALUES (?, ?, ?, ?)', t, o, n, Buffer.alloc(0))
+  for (const [t, o, q] of [[10, 0, '{{#Front}}{{Front}}{{/Front}}'], [10, 1, '{{type:Back}}'], [20, 0, '{{cloze:Text}}'], [30, 0, '<i>{{Topic}}</i>{{Question}}'], [40, 0, '{{Front}} {{type:Back}}']]) {
     add('INSERT INTO templates VALUES (?, ?, ?, ?)', t, o, `T${o}`, Buffer.concat([pb(1, q as string), pb(2, 'x')]))
   }
   // Anki's own sort order is unknown to other programs. Reading must work all the same.
@@ -73,6 +76,8 @@ it('reads the current format with reversed and cloze notes', () => {
     notes: [
       { deck: 'Top::Sub', kind: 'reversed', front: 'word', back: 'meaning', schedules: [{ due: '2026-01-10', interval: 4, ease: 235 }, { due: '2026-01-20', interval: 8, ease: 250 }] },
       { deck: 'Top::Sub', kind: 'cloze', front: 'The {{c1::sun::star}} and {{c2::moon}}', back: 'extra<img src=my%20sun.png>', schedules: [null, { due: '2026-01-04', interval: 2, ease: 250 }] },
+      { deck: 'Top::Sub', kind: 'basic', front: 'Topic<br>Question', back: 'Answer', schedules: [null] },
+      { deck: 'Top::Sub', kind: 'basic', front: 'word', back: 'typed', schedules: [null] },
     ],
   })
 })

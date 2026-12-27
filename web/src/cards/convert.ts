@@ -193,10 +193,12 @@ export function planImport(notes: AnkiNote[], existing: Set<string>, taken: (pat
     const parts = deck.split('::').map(p => p.trim()).filter(Boolean)
     const tag = [s.flashcardTags[0]!.replace(/^#/, ''), ...parts.map(p => p.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'deck')].join('/')
     const folder = ['Flashcards', ...parts.map(p => p.replace(/[\\/:*?"<>|#^[\]\p{Cc}]+/gu, '-').replace(/^\.+/, '').replace(/[. ]+$/, '').slice(0, 80) || 'Deck')].join('/')
+    // If the plugin takes the folders as decks, notes in the same folder would all be one deck.
+    const file = s.convertFoldersToDecks ? `${folder}/${folder.split('/').at(-1)}` : folder
     // Very long notes are slow to edit on a phone.
     for (let i = 0; i < cards.length; i += 500) {
-      let path = folder + '.md'
-      for (let n = 2; taken(path) || used.has(path.toLowerCase()); n++) path = `${folder} ${n}.md`
+      let path = file + '.md'
+      for (let n = 2; taken(path) || used.has(path.toLowerCase()); n++) path = `${file} ${n}.md`
       used.add(path.toLowerCase())
       plan.files.push({ path, text: `---\ntags:\n  - ${tag}\n---\n# ${nameOf(path)}\n\n${cards.slice(i, i + 500).join('\n\n')}\n` })
     }
