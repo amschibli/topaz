@@ -6,7 +6,3 @@ declare module 'web-push' {
     options: { TTL: number; urgency: 'normal' | 'high'; topic: string; vapidDetails: { subject: string; publicKey: string; privateKey: string } },
   ): { method: string; headers: Record<string, string | number>; body: Buffer | null; endpoint: string }
 }
-declare module 'http_ece' {
-  const ece: { decrypt(data: Buffer, params: { version: string; privateKey: import('node:crypto').ECDH; authSecret: string }): Buffer }
-  export default ece
-}

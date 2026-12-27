@@ -1,7 +1,7 @@
 // Browser check. Start `npm run dev` or `npm run demo` first.
 // Usage: npm run smoke [-- http://127.0.0.1:18000 [screenshot-folder]]
 // Offline use is only checked against the built app (demo), which has a service worker.
-import ece from 'http_ece'
+import * as ece from 'http_ece'
 import { Decrypter } from 'age-encryption'
 import assert from 'node:assert/strict'
 import { createECDH, randomBytes } from 'node:crypto'

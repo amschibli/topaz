@@ -1,4 +1,4 @@
-import ece from 'http_ece'
+import * as ece from 'http_ece'
 import { createECDH, randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
