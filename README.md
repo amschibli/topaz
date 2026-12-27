@@ -32,7 +32,7 @@ Open `http://localhost:18000` and log in with `demo` / `demo-password`. Nothing 
 
 With Docker, on a PC or a server:
 
-    git clone ADDRESS-OF-THIS-REPOSITORY topaz
+    git clone https://github.com/amschibli/topaz topaz
     cd topaz
     docker compose up -d --build --wait
     docker compose logs | grep 'Setup code'

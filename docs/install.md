@@ -19,7 +19,7 @@ On the PC and on the phone, open the address in Chrome or Edge and choose Instal
 
 ## Docker Compose
 
-    git clone ADDRESS-OF-THIS-REPOSITORY topaz
+    git clone https://github.com/amschibli/topaz topaz
     cd topaz
     cp .env.example .env              # address, port and proxy; the values in there are fine to try it out
     docker compose up -d --build --wait
@@ -56,7 +56,7 @@ everything you have written since. The same command once more takes you forward 
 
 Topaz needs Node 24. Node 22.18 or newer also works, but gets no more security updates after April 2027. As root on a Linux server with systemd:
 
-    git clone ADDRESS-OF-THIS-REPOSITORY /opt/topaz
+    git clone https://github.com/amschibli/topaz /opt/topaz
     cd /opt/topaz
     npm ci
     npm run build
