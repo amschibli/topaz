@@ -9,15 +9,15 @@
   <meta name="claude:search"
     content="German marketing website for Topaz, a self-hosted app for Markdown notes, flashcards and calendar. Visitors try a flashcard on the face of a large golden gem, uncover labels on a drawing of a plant cell, write by hand on a sheet of paper, look into example files, and copy the install commands. White and graphite with one blue. Landing page, product site, homepage.">
   <meta name="description"
-    content="Topaz ist eine kostenlose App für Markdown-Notizen, Karteikarten und deinen Kalender, die du selbst betreibst. Alles bleibt in einfachen Dateien in deinem eigenen Ordner.">
-  <meta property="og:title" content="Topaz: Notizen, Karteikarten und Kalender in deinem eigenen Ordner">
-  <meta property="og:description" content="Eine kostenlose App, die du selbst betreibst. Deine Notizen bleiben einfache Dateien.">
+    content="Topaz ist eine kostenlose App für Markdown-Notizen, Karteikarten und Kalender. Sie läuft auf deinem eigenen Computer oder Server und speichert alles als normale Dateien.">
+  <meta property="og:title" content="Topaz: Notizen, Karteikarten und Kalender in einer App">
+  <meta property="og:description" content="Kostenlos, quelloffen und auf deinem eigenen Gerät. Deine Notizen bleiben ganz normale Dateien.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://topaz-notes.app/de/">
   <meta property="og:image" content="https://topaz-notes.app/preview-de.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Der goldene Edelstein von Topaz neben den Worten: Deine Notizen, und die Karteikarten sind schon drin">
+  <meta property="og:image:alt" content="Der goldene Edelstein von Topaz, daneben steht: Notizen, aus denen Karteikarten werden">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://topaz-notes.app/de/">
   <link rel="alternate" hreflang="en" href="https://topaz-notes.app/">
@@ -864,6 +864,17 @@
       position: relative
     }
 
+    nav .lang {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px
+    }
+
+    nav .lang .ic {
+      width: 18px;
+      height: 18px
+    }
+
     .menu summary {
       list-style: none;
       min-width: 44px;
@@ -969,6 +980,10 @@
 
     .app span {
       display: block
+    }
+
+    .app p .lnk {
+      display: inline
     }
 
     .rail {
@@ -1386,6 +1401,12 @@
       }
     }
 
+    @media(max-width:385px) {
+      nav>a.keep:not(.lang) {
+        display: none
+      }
+    }
+
     @media(max-width:520px) {
       .app {
         grid-template-columns: minmax(0, 1fr);
@@ -1398,8 +1419,14 @@
 
       .app .rail {
         order: 2;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(5, auto);
+        justify-content: space-between;
         gap: 2px
+      }
+
+      .rail span {
+        padding-inline: 4px;
+        font-size: .78rem
       }
 
       .rail span:nth-child(n+6) {
@@ -1629,6 +1656,11 @@
       <path d="M13 21h8" />
       <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
     </symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+      <path d="M2 12h20" />
+    </symbol>
     <symbol id="i-lasso" viewBox="0 0 24 24">
       <path d="M3.704 14.467a10 8 0 1 1 3.115 2.375" />
       <path d="M7 22a5 5 0 0 1-2-3.994" />
@@ -1651,7 +1683,9 @@
       <nav aria-label="Hauptmenü">
         <a class="logo" href="#top"><img src="../logo.svg" alt="">Topaz</a>
         <a href="#learn">Lernen</a><a href="#day">Dein Tag</a><a href="#pen">Stift</a><a href="#files">Dateien</a><a href="#own">Privatsphäre</a><a
-          href="https://github.com/amschibli/topaz">GitHub</a><a href="../" hreflang="en" lang="en">English</a><a class="keep" href="#install">Installieren</a>
+          href="https://github.com/amschibli/topaz">GitHub</a><a class="keep lang" href="../" hreflang="en" lang="en"><svg class="ic" aria-hidden="true">
+            <use href="#i-globe" />
+          </svg>English</a><a class="keep" href="#install">Installieren</a>
         <details class="menu">
           <summary aria-label="Menü"><svg class="ic" aria-hidden="true">
               <use href="#i-menu" />
@@ -1666,9 +1700,9 @@
     <div class="in">
       <div class="two">
         <div>
-          <h1>Deine Notizen, und die Karteikarten sind schon drin</h1>
-          <p>Topaz ist eine kostenlose App für Notizen, Karteikarten und deinen Kalender. Du betreibst sie selbst, und alles bleibt in einfachen Dateien in deinem eigenen Ordner.</p>
-          <div class="row"><a class="btn main" href="#install">Topaz holen</a><a class="btn" href="#learn">Was es kann</a><a class="btn" href="https://github.com/amschibli/topaz">Code auf GitHub ansehen</a></div>
+          <h1>Notizen, aus denen Karteikarten werden</h1>
+          <p>Topaz vereint Notizen, Karteikarten und Kalender in einer kostenlosen App. Sie läuft bei dir, und alles liegt als normale Dateien in deinem eigenen Ordner.</p>
+          <div class="row"><a class="btn main" href="#install">Topaz installieren</a><a class="btn" href="#learn">Funktionen ansehen</a><a class="btn" href="https://github.com/amschibli/topaz">Code auf GitHub ansehen</a></div>
         </div>
         <div class="gem">
           <svg viewBox="8 0 48 64" aria-hidden="true">
@@ -1714,7 +1748,7 @@
           </svg>
           <div class="face">
             <div class="tabs"><button id="tNote" aria-pressed="false">Notiz</button><button id="tCard"
-                aria-pressed="true">Karte</button></div>
+                aria-pressed="true">Karteikarte</button></div>
             <div id="face" style="display:contents"></div>
           </div>
         </div>
@@ -1726,18 +1760,18 @@
     <section class="band" id="app">
       <div class="in">
         <div class="mid">
-          <h2>Notizen, Karten und Kalender in einem Fenster</h2>
-          <p>Topaz ist ein Programm für deinen Computer. Auf einem eigenen Server läuft es auch im Browser und auf dem Handy.</p>
+          <h2>Notizen, Karteikarten und Kalender in einem Fenster</h2>
+          <p>Installiere Topaz als Programm auf deinem Computer. Mit einem eigenen Server nutzt du es auch im Browser und auf dem Handy.</p>
         </div>
         <div class="app" role="img"
-          aria-label="Zeichnung des Fensters von Topaz: links Ordner, in der Mitte eine Notiz über Fotosynthese, rechts ihre Gliederung und verlinkte Notizen">
+          aria-label="Das Topaz-Fenster als Zeichnung: links die Ordner, in der Mitte eine Notiz zur Fotosynthese, rechts Gliederung und verlinkte Notizen">
           <div class="rail"><span><svg class="ic" aria-hidden="true">
                 <use href="#i-house" />
               </svg>Start</span><span class="on"><svg class="ic" aria-hidden="true">
                 <use href="#i-notebook-text" />
               </svg>Notizen</span><span><svg class="ic" aria-hidden="true">
                 <use href="#i-layers" />
-              </svg>Karten</span><span><svg class="ic" aria-hidden="true">
+              </svg>Karteikarten</span><span><svg class="ic" aria-hidden="true">
                 <use href="#i-calendar" />
               </svg>Kalender</span><span><svg class="ic" aria-hidden="true">
                 <use href="#i-list-checks" />
@@ -1758,20 +1792,20 @@
                 <use href="#i-chevron-right" />
               </svg>Chemie</span></div>
           <div class="page"><b class="ttl">Fotosynthese</b><span class="tag">#flashcards/biologie</span>
-            <p>Pflanzen machen aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Siehe <span class="lnk">Pflanzenzellen</span>.</p>
+            <p>Pflanzen bilden aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Siehe <span class="lnk">Pflanzenzellen</span>.</p>
             <p class="fx">6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂</p>
             <b class="sub">Lichtreaktionen</b>
             <p>Wo finden sie statt?<i>::</i>In der Thylakoidmembran</p>
             <p>Sie spalten <mark>Wasser</mark> und setzen Sauerstoff frei.</p>
             <b class="sub">Calvin-Zyklus</b>
-            <p>Was stellt er her?<i>::</i>Vorstufen von Zucker (G3P)</p>
+            <p>Was entsteht dabei?<i>::</i>Eine Vorstufe von Zucker (G3P)</p>
             <p class="todo"><span><svg class="ic" aria-hidden="true">
                   <use href="#i-check" />
                 </svg></span>Diagramm zeichnen</p>
           </div>
           <div class="info"><b>Gliederung</b><span>Lichtreaktionen</span><span>Calvin-Zyklus</span><b>Verlinkt von</b><span class="lnk">Pflanzenzellen</span><span class="lnk">Laborbericht</span><b>Eigenschaften</b><span>fach: Biologie</span><span>exam: 2027-01-22</span></div>
         </div>
-        <p class="small mid">Der App nachgezeichnet, mit Beispielnotizen.</p>
+        <p class="small mid">Vereinfachte Darstellung mit Beispielnotizen.</p>
       </div>
     </section>
 
@@ -1812,66 +1846,66 @@
             <pre class="src" id="src" aria-live="polite"></pre>
           </div>
           <div>
-            <h2>Deck eine Beschriftung zu, und sie wird zur Frage</h2>
-            <p>Zeichne Kästchen über ein Bild in deinen Notizen, zum Beispiel ein Diagramm oder ein Foto der Wandtafel. Jedes Kästchen ist eine eigene Karteikarte. Probier es aus: Klick auf ein Kästchen.</p>
-            <p>Für alles andere genügt eine Zeile mit <code>::</code> zwischen Frage und Antwort. Die Karte bleibt in der Notiz, in der du es gelernt hast.</p>
+            <h2>Aus Bildern werden Karteikarten</h2>
+            <p>Deck auf einem Schema oder einem Foto der Wandtafel ab, was du lernen willst. Jede abgedeckte Stelle wird zu einer eigenen Karteikarte. Klick auf ein Kästchen und probier es aus.</p>
+            <p>Für normale Karteikarten schreibst du Frage und Antwort in eine Zeile, getrennt durch <code>::</code>. So bleibt alles in der Notiz, zu der es gehört.</p>
           </div>
         </div>
         <div class="shows">
           <div>
-            <h3>Jedes «Gut» verschafft dir mehr Zeit</h3>
+            <h3>Was sitzt, kommt immer seltener dran</h3>
             <div class="steps"><span style="flex-grow:2"><b>Neu</b></span><span style="flex-grow:3"><b>10
                   min</b></span><span style="flex-grow:3"><b>2 Tage</b></span><span style="flex-grow:4"><b>11 Tage</b></span><span style="flex-grow:5"><b>6 Wochen</b></span><span style="flex-grow:6"><b>5 Monate</b></span></div>
-            <p class="small">So kommt eine neue Karte mit FSRS zurück, wenn du jedes Mal «Gut» antwortest.</p>
+            <p class="small">Abstände einer neuen Karteikarte mit FSRS, wenn du immer «Gut» wählst.</p>
           </div>
           <div>
             <h3>Biologieprüfung am 22. Januar</h3>
             <div class="plan" role="img"
-              aria-label="Zwölf Lerntage, vier davon geschafft, dann zwei freie Tage vor der Prüfung"><span
+              aria-label="Zwölf Lerntage, vier davon geschafft, danach zwei Tage ohne neue Karteikarten vor der Prüfung"><span
                 class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span
                 class="now"></span><span class=""></span><span class=""></span><span class=""></span><span
                 class=""></span><span class=""></span><span class=""></span><span class=""></span><span
                 class="rest"></span><span class="rest"></span></div>
-            <p class="small"><strong>Heute: 12 neue Karten.</strong> Noch 96, und an den letzten zwei Tagen kommen keine neuen dazu. Ein Beispiel.</p>
+            <p class="small"><strong>Heute: 12 neue Karteikarten.</strong> 96 fehlen noch. In den letzten zwei Tagen wird nur noch wiederholt. (Beispiel)</p>
           </div>
         </div>
         <div class="facts">
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-repeat" />
             </svg>
-            <h3>Zur richtigen Zeit gefragt</h3>
-            <p>Karten, die du kannst, kommen später zurück, schwierige früher. Wähle den neueren Plan FSRS oder den aus dem Plugin von Obsidian.</p>
+            <h3>Im richtigen Moment wiederholen</h3>
+            <p>Schwieriges kommt bald wieder, Bekanntes erst viel später. Du hast die Wahl zwischen dem modernen Verfahren FSRS und dem des Obsidian-Plugins.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-package" />
             </svg>
-            <h3>Anki-Stapel, hin und zurück</h3>
-            <p>Importiere einen Stapel mit Terminen und Bildern. Importiere ihn nochmals, um Änderungen zu holen, und exportiere, wann du willst.</p>
+            <h3>Anki-Stapel übernehmen</h3>
+            <p>Bilder und Fälligkeiten kommen mit. Hat sich ein Stapel geändert, importierst du ihn einfach noch einmal. Exportieren kannst du jederzeit.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-graduation-cap" />
             </svg>
-            <h3>Bereit für die Prüfung</h3>
-            <p>Gib das Datum ein. Topaz sagt dir, wie viele neue Karten du pro Tag lernen musst, damit du zwei Tage vorher alle kannst.
+            <h3>Rechtzeitig bereit für die Prüfung</h3>
+            <p>Du trägst das Datum ein, und Topaz rechnet aus, wie viele neue Karteikarten pro Tag nötig sind. Zwei Tage vorher bist du durch.
             </p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-layers" />
             </svg>
-            <h3>Kapitel für Kapitel</h3>
-            <p>Die Überschriften einer Notiz werden zu Unterstapeln. So kannst du nur React lernen und HTML auf morgen verschieben.</p>
+            <h3>Kapitel für Kapitel lernen</h3>
+            <p>Aus den Überschriften einer Notiz werden Unterstapel. So lernst du heute nur React, und HTML kommt morgen dran.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-headphones" />
             </svg>
-            <h3>Zum Anhören</h3>
-            <p>Hör dir einen Stapel an: zuerst die Frage, dann die Antwort, wenn du bereit bist.</p>
+            <h3>Karteikarten anhören</h3>
+            <p>Topaz liest dir die Frage vor und wartet mit der Antwort, bis du bereit bist.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-users" />
             </svg>
-            <h3>Für die ganze Klasse</h3>
-            <p>Teile eine Notiz oder ein ganzes Kapitel mit einem Link. Die anderen lesen nur und brauchen kein Konto.</p>
+            <h3>Mit der Klasse teilen</h3>
+            <p>Verschick einen Link zu einer Notiz oder einem ganzen Kapitel. Zum Lesen braucht niemand ein Konto, und ändern kannst nur du etwas.</p>
           </div>
         </div>
       </div>
@@ -1880,22 +1914,22 @@
     <section class="band" id="day">
       <div class="in two">
         <div>
-          <h2>Lektionen, freie Zeit und Aufgaben auf einer Seite</h2>
-          <p>Topaz zeigt deine Kalender neben dem, was fällig ist, und die Lücken dazwischen.</p>
-          <span class="next">Als Nächstes: Physik in 25 min, Zimmer 204</span>
+          <h2>Dein ganzer Tag auf einen Blick</h2>
+          <p>Stundenplan, Termine und fällige Aufgaben stehen auf einer Seite. Du siehst sofort, wo noch Zeit frei ist.</p>
+          <span class="next">Als Nächstes: Physik in 25 Min., Zimmer 204</span>
           <ul class="list">
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-school" />
-              </svg><b>Auch der Kalender der Schule</b>Nextcloud und andere CalDAV-Konten, oder ein veröffentlichter Link aus Outlook, Microsoft 365 oder Google.</li>
+              </svg><b>Mit dem Kalender deiner Schule</b>Verbinde Nextcloud oder ein anderes CalDAV-Konto, oder füg den Kalender-Link aus Outlook, Microsoft 365 oder Google ein.</li>
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-notebook-pen" />
-              </svg><b>Eine Notiz für jede Lektion</b>Ein Klick genügt, mit Fach, Datum, Zimmer und einem Link zur Lektion davor.</li>
+              </svg><b>Eine Notiz pro Lektion</b>Ein Klick, und sie ist angelegt: mit Fach, Datum, Zimmer und einem Link zur letzten Lektion.</li>
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-clock" />
-              </svg><b>Aufgaben finden ihre Zeit</b>Zieh eine auf eine freie Stunde. Sie bleibt in der Notiz, in der du sie geschrieben hast.</li>
+              </svg><b>Aufgaben einplanen</b>Zieh eine Aufgabe in eine freie Stunde, und sie steht im Kalender. In deiner Notiz bleibt sie trotzdem.</li>
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-keyboard" />
-              </svg><b>«Matheprüfung Freitag 10:00 Zimmer 204»</b>Eine Zeile genügt für einen neuen Termin, auf Deutsch oder Englisch.
+              </svg><b>«Matheprüfung Freitag 10:00 Zimmer 204»</b>Mehr musst du für einen neuen Termin nicht eintippen. Das geht auf Deutsch und auf Englisch.
             </li>
           </ul>
         </div>
@@ -1904,7 +1938,7 @@
             <div class="hours" id="hours" aria-hidden="true"></div>
             <div class="slots" id="slots"></div>
           </div>
-          <p class="small">Ein Beispieltag.</p>
+          <p class="small">So könnte ein Tag aussehen.</p>
         </div>
       </div>
     </section>
@@ -1912,21 +1946,21 @@
     <section class="band pale" id="pen">
       <div class="in two">
         <div>
-          <h2>Schreib von Hand, direkt in deinen Notizen</h2>
-          <p>Manches ist schneller gezeichnet als getippt. Öffne in einer Notiz ein Blatt Papier, schreib darauf, und es bleibt dort. Probier es auf diesem hier aus.</p>
+          <h2>Handschrift, mitten in deinen Notizen</h2>
+          <p>Eine Skizze sagt oft mehr als drei Sätze. Füg in deiner Notiz ein leeres Blatt ein und zeichne los. Hier kannst du es gleich ausprobieren.</p>
           <ul class="list">
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-pen-line" />
-              </svg><b>Stift, Finger oder Maus</b>Drück den Stift fester, und die Linie wird breiter. Mit Leuchtstift, Radierer und geraden Pfeilen und Kästchen.</li>
+              </svg><b>Mit Stift, Finger oder Maus</b>Je stärker du mit dem Stift drückst, desto dicker wird der Strich. Dazu gibt es Leuchtstift, Radierer, Pfeile und Rechtecke.</li>
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-lasso" />
-              </svg><b>Verschiebe, was du geschrieben hast</b>Zieh eine Linie darum herum. Dann kannst du es verschieben, vergrössern oder umfärben.</li>
+              </svg><b>Nachträglich verschieben</b>Kreis etwas ein, und du kannst es verschieben, in der Grösse ändern oder umfärben.</li>
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-hand" />
-              </svg><b>Platz für deine Hand</b>Sobald du einen Stift benutzt, schreibt nur noch der Stift. Finger blättern.</li>
+              </svg><b>Hand auflegen erlaubt</b>Sobald du einen Stift benutzt, zeichnet nur noch er. Mit dem Finger scrollst du.</li>
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-image" />
-              </svg><b>Immer noch deine eigene Datei</b>Jede Seite ist ein normales SVG-Bild in deinem Ordner. Auch andere Programme zeigen es an.</li>
+              </svg><b>Als normales Bild gespeichert</b>Jede Zeichnung liegt als SVG-Datei in deinem Ordner und lässt sich auch mit anderen Programmen öffnen.</li>
           </ul>
         </div>
         <div class="paper">
@@ -1934,7 +1968,7 @@
               data-tool="marker" aria-pressed="false">Leuchtstift</button><button data-tool="erase"
               aria-pressed="false">Radierer</button><button id="clean">Leeren</button></div>
           <svg id="sheet" viewBox="0 0 560 400" role="img"
-            aria-label="Ein kariertes Blatt mit einer Skizze: Licht der Sonne fällt auf ein Blatt, das Zucker herstellt">
+            aria-label="Skizze auf kariertem Papier: Sonnenlicht fällt auf ein Pflanzenblatt, und daraus entsteht Zucker">
             <pattern id="squares" width="20" height="20" patternUnits="userSpaceOnUse">
               <path d="M19.5 0V19.5H0" fill="none" stroke="#cfdae6" />
             </pattern>
@@ -1951,15 +1985,15 @@
               <g transform="translate(408 284) rotate(-3)"><path d="M0 2C6 2 12 1 18 0 13 12 7 23 1 35 8 34 14 34 20 34" /><path d="M29 15C28 24 28 36 36 36 42 36 44 28 44 15" /><path d="M44 15C44 24 44 30 46 36" /><path d="M66 19C59 12 51 19 52 27 53 37 62 38 67 32" /><path d="M75 -1C74 12 75 24 75 36" /><path d="M88 15C84 20 80 24 76 27 81 29 85 33 89 36" /><path d="M95 26C102 26 108 24 107 19 105 13 95 14 94 25 93 37 104 38 109 31" /><path d="M117 15C116 24 117 30 117 36" /><path d="M117 25C119 17 124 14 130 17" /></g>
             </g>
           </svg>
-          <p class="small" id="penSaid" aria-live="polite">Schreib darauf. Nichts verlässt deinen Browser.</p>
+          <p class="small" id="penSaid" aria-live="polite">Zeichne einfach drauflos. Alles bleibt in deinem Browser.</p>
         </div>
       </div>
     </section>
 
     <section class="band" id="files">
       <div class="in">
-        <h2>Jede Notiz ist eine Datei, die du auch ohne Topaz öffnen kannst</h2>
-        <p>Topaz schreibt dasselbe Format wie Obsidian. Du kannst beide im selben Ordner benutzen oder Obsidian gar nie installieren.
+        <h2>Deine Notizen sind ganz normale Dateien</h2>
+        <p>Du kannst sie jederzeit auch ohne Topaz öffnen. Das Format ist dasselbe wie bei Obsidian, deshalb funktionieren beide Programme im selben Ordner. Nötig ist Obsidian aber nicht.
         </p>
         <div class="files">
           <div class="tree" id="tree" role="group" aria-label="Beispieldateien"></div>
@@ -1971,16 +2005,16 @@
     <section class="band pale">
       <div class="in two">
         <div>
-          <h2>Eine KI, die fragt, bevor sie schreibt</h2>
-          <p>Verbinde Claude, Gemini, OpenAI oder ein Modell auf deinem eigenen Server. Die KI kann deine Notizen durchsuchen, dich abfragen, Karten entwerfen und Änderungen vorschlagen. Du siehst zuerst jede Zeile, und nichts wird geschrieben, bis du zustimmst.</p>
-          <p>Lass sie aus, und kein Text geht an eine KI. Wenn du sie benutzt, schwärzt Topaz vor dem Senden, was wie ein Passwort aussieht. Alles erkennt es nicht.</p>
+          <h2>Die KI schlägt vor, du entscheidest</h2>
+          <p>Wenn du magst, verbindest du Claude, Gemini, OpenAI oder ein Modell auf deinem eigenen Server. Die KI durchsucht deine Notizen, fragt dich ab, entwirft Karteikarten und schlägt Änderungen vor. Du siehst jede Änderung vorher, und ohne dein Okay wird nichts gespeichert.</p>
+          <p>Solange du keine KI einrichtest, wird auch nichts an eine geschickt. Mit KI schwärzt Topaz vor dem Senden, was nach einem Passwort aussieht. Ganz lückenlos klappt das allerdings nicht.</p>
         </div>
         <div class="chat">
-          <p class="said">Fehlt etwas in meiner Notiz über Fotosynthese?</p>
-          <p style="margin:0 0 14px">Deine Notiz erwähnt den Calvin-Zyklus, sagt aber nicht, wo er stattfindet. Ich schlage diese Änderung vor:</p>
+          <p class="said">Fehlt in meiner Notiz zur Fotosynthese noch etwas?</p>
+          <p style="margin:0 0 14px">Du erwähnst den Calvin-Zyklus, aber nicht, wo er stattfindet. Mein Vorschlag:</p>
           <div class="diff">
-            <div class="del">− Der Calvin-Zyklus stellt Zucker her.</div>
-            <div class="add">+ Der Calvin-Zyklus stellt Zucker her. Er läuft im Stroma ab, mit Energie aus den Lichtreaktionen.</div>
+            <div class="del">− Im Calvin-Zyklus entsteht Zucker.</div>
+            <div class="add">+ Im Calvin-Zyklus entsteht Zucker. Er läuft im Stroma ab und nutzt die Energie aus den Lichtreaktionen.</div>
           </div>
           <div class="row" id="ask"></div>
         </div>
@@ -1989,8 +2023,8 @@
 
     <section class="band own" id="own">
       <div class="in">
-        <h2>Dein Server, dein Ordner, deine Notizen</h2>
-        <p>Es gibt keine Firma Topaz dazwischen und nichts, wo du dich registrieren musst. Die App spricht mit deinem Server, und dein Server mit deinem Ordner.</p>
+        <h2>Deine Notizen gehören dir</h2>
+        <p>Hinter Topaz steht keine Firma, und registrieren musst du dich nirgends. Deine Geräte verbinden sich direkt mit deinem eigenen Server, und der speichert alles in deinem Ordner.</p>
         <div class="way">
           <div><svg class="ic" aria-hidden="true">
               <use href="#i-monitor-smartphone" />
@@ -2004,32 +2038,32 @@
           </svg>
           <div><svg class="ic" aria-hidden="true">
               <use href="#i-folder" />
-            </svg><b>Dein Ordner</b>auch dort, oder in Nextcloud</div>
+            </svg><b>Dein Ordner</b>am selben Ort oder in Nextcloud</div>
         </div>
         <div class="facts">
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-wifi-off" />
             </svg>
-            <h3>Geht auch ohne Verbindung</h3>
-            <p>Jedes Gerät hat eine Kopie aller Notizen. Schreib im Zug, und Topaz gleicht später ab.</p>
+            <h3>Funktioniert auch offline</h3>
+            <p>Alle Notizen sind auf jedem Gerät gespeichert. Was du im Zug schreibst, wird später abgeglichen.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-git-merge" />
             </svg>
-            <h3>Nie still überschrieben</h3>
-            <p>Wenn zwei Geräte dieselbe Zeile ändern, bleiben beide Fassungen erhalten. Ältere Fassungen einer Notiz lassen sich zurückholen.</p>
+            <h3>Nichts wird einfach überschrieben</h3>
+            <p>Änderst du dieselbe Zeile auf zwei Geräten, bleiben beide Versionen erhalten. Auch frühere Versionen einer Notiz kannst du zurückholen.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-archive-restore" />
             </svg>
-            <h3>Jede Nacht gesichert</h3>
-            <p>Jede Kopie wird geöffnet und geprüft. Eine verschlüsselte kann an einen zweiten Ort gehen.</p>
+            <h3>Jede Nacht ein Backup</h3>
+            <p>Topaz prüft bei jedem Backup, ob es sich öffnen lässt. Auf Wunsch kommt eine verschlüsselte Kopie an einen zweiten Ort.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-shield" />
             </svg>
-            <h3>Nichts von Fremden geladen</h3>
-            <p>Bilder aus dem Internet werden in Notizen nicht geladen. So erfährt niemand, wann du sie liest.</p>
+            <h3>Keine Spuren beim Lesen</h3>
+            <p>Topaz lädt in Notizen keine Bilder aus dem Internet. So erfährt niemand, wann du eine Notiz öffnest.</p>
           </div>
         </div>
       </div>
@@ -2039,15 +2073,15 @@
       <div class="in">
         <div class="two">
           <div>
-            <h2>Auch im Serverraum zu Hause</h2>
-            <p>Runbooks mit Startknopf und Protokoll, Befehle mit Lücken zum Ausfüllen und eine Warnung, bevor ein Zertifikat abläuft.</p>
-            <p>Skripte können Zeilen in die heutige Notiz schreiben, und KI-Werkzeuge wie Claude Code können über MCP die Ordner durchsuchen, die du erlaubst.</p>
+            <h2>Auch für alle mit eigenem Server</h2>
+            <p>Runbooks startest du per Knopfdruck, und Topaz führt Protokoll. Befehle können Felder zum Ausfüllen haben, und bevor ein Zertifikat abläuft, wirst du gewarnt.</p>
+            <p>Deine Skripte können in die Tagesnotiz schreiben. KI-Tools wie Claude Code durchsuchen über MCP die Ordner, die du freigibst.</p>
           </div>
-          <pre class="term"><i># eine Zeile in der heutigen Notiz</i>
+          <pre class="term"><i># eine Zeile in die Tagesnotiz schreiben</i>
 topaz add Disk ersetzt, Rebuild läuft
-<i># die Ausgabe eines Befehls</i>
+<i># die Ausgabe eines Befehls festhalten</i>
 df -h | topaz add -c Speicherplatz
-<i># eine Aufgabe mit Datum</i>
+<i># eine Aufgabe mit Datum anlegen</i>
 topaz task -d 2027-01-10 Zertifikat erneuern</pre>
         </div>
         <ul class="all" id="all" aria-label="Weitere Funktionen"></ul>
@@ -2057,24 +2091,24 @@ topaz task -d 2027-01-10 Zertifikat erneuern</pre>
     <section class="band last" id="install">
       <div class="in two" style="align-items:start">
         <div>
-          <h2>Auf deinem Computer, oder auf einem Server für alle Geräte</h2>
+          <h2>Auf einem Computer oder auf allen Geräten</h2>
           <ol style="margin-top:26px">
             <li>
-              <h3>Lade die App für einen Computer herunter</h3>
-              <p>Für Windows, macOS und Linux. Wähle einen Ordner und schreib los: ohne Konto, ohne Server.
-                <a href="https://github.com/amschibli/topaz/blob/main/docs/desktop.md">Windows und macOS warnen beim ersten Start. Hier steht, was zu tun ist (Englisch).</a></p>
+              <h3>Für einen einzelnen Computer</h3>
+              <p>Für Windows, macOS und Linux. Ordner auswählen und losschreiben, ganz ohne Konto und ohne Server.
+                <a href="https://github.com/amschibli/topaz/blob/main/docs/desktop.md">Beim ersten Start zeigen Windows und macOS eine Warnung. Was du dann tun musst, steht hier (auf Englisch).</a></p>
               <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest">Topaz herunterladen</a></div>
             </li>
             <li>
-              <h3>Oder betreib es mit Docker auf einem Server</h3>
-              <p>Der letzte Befehl zeigt einen Einrichtungscode. Öffne localhost:18000, gib ihn ein, und lade deine Notizen hoch oder fang leer an. <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">Danach kommt es aufs Handy, auch ohne eigene Domain (Englisch).</a></p>
+              <h3>Für alle Geräte: mit Docker auf einem Server</h3>
+              <p>Der letzte Befehl zeigt dir einen Einrichtungscode. Gib ihn unter localhost:18000 ein. Danach lädst du deine Notizen hoch oder fängst ganz neu an. <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">So kommt Topaz aufs Handy, auch ohne eigene Domain (auf Englisch).</a></p>
               <div class="cmd">
                 <pre class="term" id="docker"></pre><button class="copy">Kopieren</button>
               </div>
             </li>
             <li>
-              <h3>Oder schau dich nur um, mit erfundenen Notizen</h3>
-              <p>Braucht Git und Node 24. Führ das hier aus, öffne localhost:18000 und melde dich mit demo und demo-password an.</p>
+              <h3>Erst mal ausprobieren, mit Beispielnotizen</h3>
+              <p>Dafür brauchst du Git und Node 24. Führ die Befehle aus, öffne localhost:18000 und melde dich mit dem Namen demo und dem Passwort demo-password an.</p>
               <div class="cmd">
                 <pre class="term">git clone https://github.com/amschibli/topaz topaz-demo
 cd topaz-demo
@@ -2087,12 +2121,12 @@ npm run demo</pre><button class="copy">Kopieren</button>
         <div class="know">
           <h3>Gut zu wissen</h3>
           <ul>
-            <li>Die App für einen Computer läuft allein. Für mehrere Geräte brauchst du einen Computer oder Server, der eingeschaltet bleibt. Deine Notizen können auch dort liegen, oder in Nextcloud oder auf einem anderen WebDAV-Server.</li>
-            <li>Für das Handy braucht Topaz einen Server und eine Adresse mit HTTPS. Die Anleitung zeigt, wie du sie mit Tailscale bekommst, oder mit nginx, Caddy und Traefik.</li>
-            <li>Eine KI ist nicht dabei. Claude, Gemini und OpenAI brauchen einen API-Schlüssel, und der kostet Geld. Ein eigenes Modell nicht.</li>
-            <li>Dateien von Word, PowerPoint und Canvas kannst du in Topaz lesen, aber nicht bearbeiten.</li>
-            <li>Die App spricht Deutsch und Englisch, die Anleitungen sind auf Englisch.</li>
-            <li>Sie ist kostenlos und quelloffen, unter der AGPL 3.0. <a href="https://github.com/amschibli/topaz">Lies den Code auf GitHub</a>.</li>
+            <li>Auf einem einzelnen Computer brauchst du nur die App. Für mehrere Geräte muss ein Computer oder Server dauernd laufen. Deine Notizen liegen dann dort, in Nextcloud oder auf einem anderen WebDAV-Server.</li>
+            <li>Fürs Handy brauchst du einen Server und eine HTTPS-Adresse. Wie du dazu kommst, zeigt die Anleitung für Tailscale, nginx, Caddy und Traefik.</li>
+            <li>Eine KI ist nicht inbegriffen. Für Claude, Gemini und OpenAI brauchst du einen kostenpflichtigen API-Schlüssel, für ein eigenes Modell nicht.</li>
+            <li>Word-, PowerPoint- und Canvas-Dateien kannst du in Topaz ansehen, aber nicht bearbeiten.</li>
+            <li>Die App gibt es auf Deutsch und Englisch, die Anleitungen nur auf Englisch.</li>
+            <li>Topaz ist kostenlos und Open Source (AGPL 3.0). <a href="https://github.com/amschibli/topaz">Den Code findest du auf GitHub</a>.</li>
           </ul>
         </div>
       </div>
@@ -2101,7 +2135,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
   <footer>
     <div class="in">
       <p><strong>Topaz</strong> · Freie Software, AGPL-3.0 · <a href="https://github.com/amschibli/topaz">Quellcode auf GitHub</a></p>
-      <p>Nicht verbunden mit Obsidian, Anki oder Nextcloud. Diese Seite lädt nichts von anderen Websites.</p>
+      <p>Topaz gehört nicht zu Obsidian, Anki oder Nextcloud. Diese Seite lädt keine Inhalte von anderen Websites.</p>
       <p><a href="#top">Nach oben</a></p>
     </div>
   </footer>
@@ -2118,11 +2152,11 @@ npm run demo</pre><button class="copy">Kopieren</button>
       let at = 0, open = false
       const face = mode => {
         $('tNote').setAttribute('aria-pressed', mode === 'note'); $('tCard').setAttribute('aria-pressed', mode === 'card')
-        if (mode === 'note') return void ($('face').innerHTML = NOTE + '<div class="count">Ein Text, 2 Karten</div>')
+        if (mode === 'note') return void ($('face').innerHTML = NOTE + '<div class="count">Ein Text, 2 Karteikarten</div>')
         const [q, a] = CARDS[at]
         $('face').innerHTML = `<div class="study" aria-live="polite"><p>${q}</p>${open ? `<p class="a">${a}</p>` : ''}</div>` + (open
           ? `<div class="rate">${[['Nochmal', '1 min'], ['Schwer', '6 min'], ['Gut', '10 min'], ['Einfach', '8 Tage']].map(([n, w]) => `<button>${n}<small>${w}</small></button>`).join('')}</div>`
-          : '<button class="show">Antwort zeigen</button>') + `<div class="count">Karte ${at + 1} von ${CARDS.length}</div>`
+          : '<button class="show">Antwort anzeigen</button>') + `<div class="count">Karteikarte ${at + 1} von ${CARDS.length}</div>`
       }
       $('tNote').onclick = () => face('note')
       $('tCard').onclick = () => face('card')
@@ -2166,7 +2200,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
         boxes.forEach((b, i) => {
           b.className = 'box' + (shown.has(i) ? ' open' : i === next ? ' ask' : '')
           b.textContent = i === next ? '?' : ''
-          b.setAttribute('aria-label', shown.has(i) ? `${BOXES[i][0]}. Wieder zudecken` : `Verdeckte Beschriftung ${i + 1}. Zeigen`)
+          b.setAttribute('aria-label', shown.has(i) ? `${BOXES[i][0]}. Wieder abdecken` : `Abgedeckte Beschriftung ${i + 1}. Anzeigen`)
         })
         const [name, x, y, w, h] = BOXES[last]
         $('src').textContent = 'In deiner Notiz:\n![[pflanzenzelle.png]]\n' + (shown.has(last) ? `- ==${name}== %%box ${pct(x, 600)} ${pct(y, 440)} ${pct(w, 600)} ${pct(h, 440)}%%` : '- eine Zeile pro Kästchen')
@@ -2177,7 +2211,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
       const FROM = 8, TO = 16
       const hour = s => {const [h, m] = s.split(':').map(Number); return h + m / 60}
       const top = h => (h - FROM) / (TO - FROM) * 100
-      const DAY = [['08:15', '09:45', 'Biologie', 'Labor 2', '#3044e4'], ['10:15', '11:45', 'Physik', 'Zimmer 204', '#0f766e'], ['11:45', '13:00', 'Frei bis 13:00', '', ''], ['13:00', '14:00', '24 Biologiekarten lernen', 'Aus deinen Aufgaben geplant', '#7a3fc4'], ['14:30', '15:15', 'Zahnarzt', '', '#bd2950']]
+      const DAY = [['08:15', '09:45', 'Biologie', 'Labor 2', '#3044e4'], ['10:15', '11:45', 'Physik', 'Zimmer 204', '#0f766e'], ['11:45', '13:00', 'Frei bis 13:00', '', ''], ['13:00', '14:00', '24 Karteikarten in Biologie', 'Eingeplante Aufgabe', '#7a3fc4'], ['14:30', '15:15', 'Zahnarzt', '', '#bd2950']]
       $('hours').innerHTML = Array.from({length: TO - FROM + 1}, (_, i) => `<span style="top:${top(FROM + i)}%">${FROM + i}:00</span>`).join('')
       $('slots').innerHTML = Array.from({length: TO - FROM + 1}, (_, i) => `<hr style="top:${top(FROM + i)}%">`).join('') + DAY.map(([a, b, name, where, c]) =>
         `<div class="ev ${c ? '' : 'free'}" style="top:${top(hour(a))}%;height:${top(hour(b)) - top(hour(a))}%;--c:${c}"><strong>${name}</strong>${c ? `${a} – ${b}${where && ', ' + where}` : ''}</div>`).join('')
@@ -2189,7 +2223,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
         tool = b.dataset.tool
         for (const p of pens) p.setAttribute('aria-pressed', p === b)
       }
-      $('clean').onclick = () => {$('ink').innerHTML = ''; $('below').innerHTML = ''; $('penSaid').textContent = 'Ein leeres Blatt. Es gehört dir.'}
+      $('clean').onclick = () => {$('ink').innerHTML = ''; $('below').innerHTML = ''; $('penSaid').textContent = 'Alles weg. Zeit für etwas Neues.'}
       const spot = e => {const r = sheet.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 560, (e.clientY - r.top) / r.height * 400].map(n => Math.round(n * 10) / 10)}
       // Curves through the middle of each two points look like ink, not like corners.
       const curve = p => p.length < 2 ? `M${p[0]}l.1 0` : `M${p[0]}` + p.slice(1).map(([x, y], i) => `Q${p[i]} ${(p[i][0] + x) / 2} ${(p[i][1] + y) / 2}`).join('') + `L${p.at(-1)}`
@@ -2218,18 +2252,18 @@ npm run demo</pre><button class="copy">Kopieren</button>
       })
       for (const end of ['pointerup', 'pointercancel']) sheet.addEventListener(end, e => {
         if (stroke?.id !== e.pointerId) return
-        if (stroke.path) $('penSaid').textContent = 'In Topaz kommt diese Seite mit «Speichern und schliessen» in deine Notiz.'
+        if (stroke.path) $('penSaid').textContent = 'In Topaz landet deine Zeichnung mit «Speichern und schliessen» in der Notiz.'
         stroke = null
       })
 
       // The files.
       const node = (x, y, w, t, c) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="8" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x + w / 2}" y="${y + 34}" text-anchor="middle" font-size="19" fill="var(--ink)">${t}</text>`
       const FILES = [
-        ['Fotosynthese.md', 'Eine Notiz', `<h3>Fotosynthese</h3><p>Pflanzen machen aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Das geschieht in den <mark>Chloroplasten</mark>, siehe <span class="lnk">Pflanzenzellen</span>.</p><blockquote><b>Für die Prüfung</b><br>Die zwei Phasen kennen: Lichtreaktionen und Calvin-Zyklus.</blockquote><p class="small">Links, Tags, Tabellen, Formeln, Diagramme und Code mit Farben. Ein Graph zeigt, wie deine Notizen zusammenhängen.</p>`],
-        ['Biologie.canvas', 'Ein Canvas von Obsidian', `<h3>Biologie</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: Licht führt zu den Lichtreaktionen, dann zum Calvin-Zyklus, dann zu Zucker"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Licht', 'var(--dim)')}${node(190, 20, 180, 'Lichtreaktionen', 'var(--accent)')}${node(330, 143, 180, 'Calvin-Zyklus', 'var(--accent)')}${node(60, 143, 140, 'Zucker', 'var(--dim)')}</svg><p class="small">Karten, Notizen, Bilder, Gruppen und Pfeile. Zum Anschauen, nicht zum Bearbeiten.</p>`],
-        ['Prüfungen.base', 'Eine Tabelle aus Notizen', `<h3>Prüfungen</h3><table><thead><tr><th>Notiz</th><th>Datum</th><th>Zimmer</th></tr></thead><tbody><tr><td class="lnk">Mathe</td><td>15. Jan.</td><td>204</td></tr><tr><td class="lnk">Biologie</td><td>22. Jan.</td><td>Labor 2</td></tr><tr><td class="lnk">Physik</td><td>5. Feb.</td><td>204</td></tr></tbody></table><p class="small">Sie liest die Eigenschaften deiner Notizen und folgt jeder Änderung. Ein Klick auf eine Spalte sortiert.</p>`],
-        ['Vorlesung 4.pdf', 'Ein PDF mit deinen Markierungen', `<h3>Vorlesung 4, Seite 12</h3><p>Die Lichtreaktionen finden in der Thylakoidmembran statt. <mark>Wasser wird gespalten, und Sauerstoff wird frei.</mark> Die Energie wird in ATP und NADPH gespeichert.</p><blockquote>«Wasser wird gespalten, und Sauerstoff wird frei.»<br><span class="lnk">Vorlesung 4, Seite 12</span></blockquote><p class="small">Markiere, zeichne und schreib in PDFs. Ein Zitat kommt mit einem Link zu seiner Seite in deine Notiz, und die Markierungen werden im PDF selbst gespeichert.</p>`],
-        ['Laborbericht.md', 'Aufgaben in einer Notiz', `<h3>Laborbericht</h3><ul><li><label><input type="checkbox" id="k1" checked> Ergebnisse aufschreiben</label></li><li><label><input type="checkbox" id="k2"> Diagramm zeichnen 📅 2027-01-11</label></li><li><label><input type="checkbox" id="k3"> Ana: Fotos schicken</label></li></ul><p class="small">Alle offenen Aufgaben stehen auch auf einer Seite, nach Datum sortiert. Die der anderen sind nach Namen geordnet.</p>`],
+        ['Fotosynthese.md', 'Eine Notiz', `<h3>Fotosynthese</h3><p>Pflanzen bilden aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Das geschieht in den <mark>Chloroplasten</mark>, siehe <span class="lnk">Pflanzenzellen</span>.</p><blockquote><b>Für die Prüfung</b><br>Beide Phasen erklären können: Lichtreaktionen und Calvin-Zyklus.</blockquote><p class="small">Mit Links, Tags, Tabellen, Formeln, Diagrammen und farbigem Code. Der Graph zeigt, wie deine Notizen zusammenhängen.</p>`],
+        ['Biologie.canvas', 'Ein Obsidian-Canvas', `<h3>Biologie</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: vom Licht über die Lichtreaktionen und den Calvin-Zyklus zum Zucker"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Licht', 'var(--dim)')}${node(190, 20, 180, 'Lichtreaktionen', 'var(--accent)')}${node(330, 143, 180, 'Calvin-Zyklus', 'var(--accent)')}${node(60, 143, 140, 'Zucker', 'var(--dim)')}</svg><p class="small">Zeigt Textfelder, Notizen, Bilder, Gruppen und Pfeile. Bearbeiten kannst du Canvas-Dateien in Topaz nicht.</p>`],
+        ['Prüfungen.base', 'Eine Tabelle aus Notizen', `<h3>Prüfungen</h3><table><thead><tr><th>Notiz</th><th>Datum</th><th>Zimmer</th></tr></thead><tbody><tr><td class="lnk">Mathe</td><td>15. Jan.</td><td>204</td></tr><tr><td class="lnk">Biologie</td><td>22. Jan.</td><td>Labor 2</td></tr><tr><td class="lnk">Physik</td><td>5. Feb.</td><td>204</td></tr></tbody></table><p class="small">Die Tabelle entsteht aus den Eigenschaften deiner Notizen und ist immer aktuell. Zum Sortieren klickst du auf eine Spalte.</p>`],
+        ['Vorlesung 4.pdf', 'Ein PDF mit deinen Markierungen', `<h3>Vorlesung 4, Seite 12</h3><p>Die Lichtreaktionen finden in der Thylakoidmembran statt. <mark>Wasser wird gespalten, und Sauerstoff wird frei.</mark> Die Energie wird in ATP und NADPH gespeichert.</p><blockquote>«Wasser wird gespalten, und Sauerstoff wird frei.»<br><span class="lnk">Vorlesung 4, Seite 12</span></blockquote><p class="small">In PDFs kannst du markieren, zeichnen und schreiben. Zitate übernimmst du samt Link zur Seite in deine Notiz. Die Markierungen werden direkt im PDF gespeichert.</p>`],
+        ['Laborbericht.md', 'Aufgaben in einer Notiz', `<h3>Laborbericht</h3><ul><li><label><input type="checkbox" id="k1" checked> Ergebnisse aufschreiben</label></li><li><label><input type="checkbox" id="k2"> Diagramm zeichnen 📅 2027-01-11</label></li><li><label><input type="checkbox" id="k3"> Ana: Fotos schicken</label></li></ul><p class="small">Alle offenen Aufgaben findest du auch gesammelt auf einer Seite, nach Datum sortiert. Was andere erledigen müssen, steht dort unter ihrem Namen.</p>`],
       ]
       const show = i => {
         $('view').innerHTML = FILES[i][2]
@@ -2242,17 +2276,17 @@ npm run demo</pre><button class="copy">Kopieren</button>
 
       // The suggestion of the AI.
       const ask = done => {
-        $('ask').innerHTML = done ? `<span role="status">${done}</span><button class="btn">Nochmals</button>` : '<button class="btn main">Übernehmen</button><button class="btn">Verwerfen</button>'
+        $('ask').innerHTML = done ? `<span role="status">${done}</span><button class="btn">Von vorn</button>` : '<button class="btn main">Übernehmen</button><button class="btn">Verwerfen</button>'
         const [a, b] = $('ask').querySelectorAll('button')
-        a.onclick = () => ask(done ? '' : 'In die Notiz geschrieben.')
-        if (b) b.onclick = () => ask('Nichts wurde geändert.')
+        a.onclick = () => ask(done ? '' : 'In der Notiz gespeichert.')
+        if (b) b.onclick = () => ask('Deine Notiz bleibt, wie sie ist.')
       }
       ask('')
 
-      $('all').innerHTML = ['Eine Suche, die Tippfehler verzeiht', 'Suche nach Bedeutung, mit einem Modell auf deinem Server', 'Boards im Format von Kanban', 'Sprachnotizen, von einer KI abgetippt', 'Zwei Notizen nebeneinander, und Tabs', 'Vorlagen und eine Tagesnotiz', 'Webseiten ohne Werbung speichern', 'Word- und PowerPoint-Dateien lesen und zitieren', 'Erinnerungen auf dem Handy, mit Ruhezeiten', 'Ein Fokus-Timer und ein Tagesziel', 'Plugins, die nur dürfen, was du erlaubst', 'Wochenrückblick', 'Notizen für Sitzungen, die offene Aufgaben mitnehmen', 'Rechtschreibung und Grammatik mit deinem eigenen LanguageTool', 'Issues aus GitHub, GitLab und Forgejo', 'Mails, die zu Notizen oder Aufgaben werden', 'Deine eigenen Skripte als Befehle', 'Anmelden mit Fingerabdruck, Gesicht oder PIN', 'Ein Tastenkürzel für fast alles'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
+      $('all').innerHTML = ['Suche, die Tippfehler verzeiht', 'Suche nach Bedeutung statt Wortlaut, mit einem Modell auf deinem Server', 'Kanban-Boards', 'Sprachnotizen, von einer KI in Text umgewandelt', 'Tabs und zwei Notizen nebeneinander', 'Vorlagen und Tagesnotizen', 'Webseiten ohne Werbung speichern', 'Aus Word- und PowerPoint-Dateien zitieren', 'Erinnerungen auf dem Handy, mit Ruhezeiten', 'Fokus-Timer und Tagesziel', 'Plugins, die nur das dürfen, was du erlaubst', 'Wochenrückblick', 'Sitzungsnotizen, die offene Aufgaben vom letzten Mal übernehmen', 'Rechtschreib- und Grammatikprüfung mit eigenem LanguageTool', 'Issues aus GitHub, GitLab und Forgejo', 'Aus Mails werden Notizen oder Aufgaben', 'Eigene Skripte als Befehle', 'Anmelden mit Fingerabdruck, Gesicht oder PIN', 'Tastenkürzel für fast alles'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
       $('docker').textContent = `mkdir topaz\ncd topaz\ncurl -fLO ${REPO.replace('github.com', 'raw.githubusercontent.com')}/main/examples/compose.yaml\ndocker compose up -d --wait\ndocker compose logs topaz`
       for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
-        try {await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Kopiert'} catch {b.textContent = 'Markiere den Text, um ihn zu kopieren'}
+        try {await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Kopiert'} catch {b.textContent = 'Bitte von Hand markieren und kopieren'}
         setTimeout(() => {b.textContent = 'Kopieren'}, 2000)
       }
     }
