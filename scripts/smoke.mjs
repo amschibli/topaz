@@ -87,6 +87,8 @@ function fakeVoice() {
     start() { this.timer = setTimeout(() => { const t = window.heard.shift(); if (t) this.onresult({ results: [[{ transcript: t }]] }); this.timer = setTimeout(() => this.onend(), 150) }, 300) }
     abort() { clearTimeout(this.timer); this.onend() }
   }
+  // The real one only takes real voices.
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
   Object.defineProperty(window, 'speechSynthesis', { value: {
     getVoices: () => [{ lang: 'en-US', name: 'Made-up' }, { lang: 'de-CH', name: 'Erfunden' }], addEventListener() {}, removeEventListener() {}, cancel() {}, speak(u) { window.said.push(u.text); setTimeout(() => { u.onstart?.(); setTimeout(() => u.onend?.(), 200) }, 20) },
   } })
@@ -2776,8 +2778,8 @@ The disk is small.
     await eventually(() => page.evaluate(() => window.said.at(-1)), 'Answer Osmosis', 'the answer after a click')
     await page.getByRole('button', { name: 'End', exact: true }).click()
     await page.getByLabel(/^Deck/).selectOption({ label: `flashcards / weak${id}` })
-    await page.getByLabel('Answer and next card').selectOption({ label: 'By themselves, after time to think' })
-    await page.getByLabel('Time to think').selectOption({ label: '2 seconds' })
+    await page.getByLabel(/^Answer and next card/).selectOption({ label: 'By themselves, after time to think' })
+    await page.getByLabel(/^Time to think/).selectOption({ label: '2 seconds' })
     await shot('pc-listen-start')
     await page.evaluate(() => { window.said.length = 0 })
     await page.getByRole('button', { name: 'Start', exact: true }).click()
