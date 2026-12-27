@@ -205,6 +205,34 @@ function globMatches(path: string, pattern: string): boolean {
   return new RegExp(`^${re}$`).test(path)
 }
 
+/** A heading as the name of a deck. A "/" would start another subdeck, and so would "::" in Anki. */
+const chapterName = (heading: string) => heading.replace(/\s+#+\s*$/, '').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/\*\*|==|`/g, '').replaceAll('/', '\u2215').replace(/:{2,}/g, ':').trim()
+
+/**
+ * The headings of a note are subdecks of its deck, if cards are below two of them or more. Only the first level at which they
+ * differ counts, so the title of the note is none. A bare #flashcards names no topic, and would mix the chapters of all notes.
+ */
+function addChapters(questions: Question[], s: CardSettings) {
+  const byDeck = new Map<string, Question[]>()
+  for (const q of questions) {
+    const key = q.decks.join('\n')
+    const list = byDeck.get(key)
+    if (list) list.push(q)
+    else byDeck.set(key, [q])
+  }
+  const bare = new Set(s.flashcardTags.map(deckOf))
+  for (const list of byDeck.values()) {
+    if (list[0]!.decks.some(d => bare.has(d))) continue
+    const longest = Math.max(...list.map(q => q.headings.length))
+    let level = 0
+    while (level < longest && list.every(q => q.headings[level] === list[0]!.headings[level])) level++
+    const names = list.map(q => chapterName(q.headings[level] ?? ''))
+    if (new Set(names.filter(Boolean)).size < 2) continue
+    list.forEach((q, i) => { if (names[i]) q.decks = q.decks.map(d => `${d}/${names[i]}`) })
+  }
+}
+
 /** All questions of one note. Empty if the note has no flashcard tag. */
 export function parseNote(path: string, text: string, s: CardSettings): Question[] {
   // Cheap check first: most notes have no flashcards.
@@ -234,6 +262,8 @@ export function parseNote(path: string, text: string, s: CardSettings): Question
   const sectionTags = cardTags.filter(t => !inQuestion.has(t.line))
   const seen = new Map<string, number>()
   const out: Question[] = []
+  /** Those without a tag of their own. */
+  const inChapters: Question[] = []
   for (const r of raws) {
     const key = withoutSchedule(r.text)
     let body = key.replace(/ \^[a-zA-Z0-9-]+$/, '')
@@ -243,6 +273,7 @@ export function parseNote(path: string, text: string, s: CardSettings): Question
       body = body.trimStart().slice(own[1]!.length).trimStart()
       if (own[1]!.replace(/[#/]/g, '')) decks = [deckOf(own[1]!)]
     }
+    const tagged = decks.length > 0
     if (s.convertFoldersToDecks) decks = [folderDeck(path, folder, noteTags)]
     else if (!decks.length) {
       const line = sectionTags.filter(t => t.line < r.first).at(-1)?.line
@@ -258,7 +289,9 @@ export function parseNote(path: string, text: string, s: CardSettings): Question
       from: starts[r.first]!, to: starts[r.last]! + lines[r.last]!.length + (r.last === 0 && text.startsWith('\uFEFF') ? 1 : 0),
       cards: expand(r.type, body, s).map((c, i) => ({ ...c, ...readSegment(found[i]), ...(foreign && { locked: 'unknown' as const }) })),
     })
+    if (!tagged) inChapters.push(out.at(-1)!)
   }
+  if (!s.convertFoldersToDecks) addChapters(inChapters, s)
   return out
 }
 

@@ -88,6 +88,17 @@ describe('reviewing', () => {
   })
   const all = Object.values(Object.fromEntries(vault.notes)).flatMap(n => parseNote(n.path, n.text, S))
   const day = '2026-12-25'
+  it('shows the headings of a note as subdecks', () => {
+    const decks = (text: string, s = S) => parseNote('School/Web.md', text, s).map(q => q.decks[0])
+    const note = '# Cards\n\n#flashcards/web\n\n## HTML & CSS\na::b\n\n### Forms\nc::d\n\n## TCP/IP `x`\ne::f\n#flashcards/other g::h\n'
+    expect(decks(note)).toEqual(['flashcards/web/HTML & CSS', 'flashcards/web/HTML & CSS', 'flashcards/web/TCP\u2215IP x', 'flashcards/other'])
+    // Cards above the first chapter stay in the deck itself.
+    expect(decks('#flashcards/web\n\n# T\n\na::b\n\n## One\nc::d\n\n## Two\ne::f')).toEqual(['flashcards/web', 'flashcards/web/One', 'flashcards/web/Two'])
+    // One chapter is none, and neither are those of notes without a topic, or if folders are decks.
+    expect(decks('#flashcards/web\n\n# T\n\n## One\na::b\nc::d')).toEqual(['flashcards/web', 'flashcards/web'])
+    expect(decks('#flashcards\n\n## One\na::b\n\n## Two\nc::d')).toEqual(['flashcards', 'flashcards'])
+    expect(decks(note, { ...S, convertFoldersToDecks: true })).toEqual(['School', 'School', 'School', 'School'])
+  })
   it('counts decks with their subdecks, and each card once in total', () => {
     const root = deckTree(all, day)
     expect(root).toMatchObject({ due: 2, fresh: 1, total: 4 })
