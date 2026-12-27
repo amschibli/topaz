@@ -54,6 +54,10 @@ export class Speaker {
   #done: () => void = () => {}
   // Chrome forgets sentences nobody holds on to, and then never says they are over.
   #kept = new Set<SpeechSynthesisUtterance>()
+  #tried = false
+  #heard = false
+  /** Something was to be said, but the browser never began. It may have no voice. */
+  get silent() { return this.#tried && !this.#heard }
   readonly finished = new Promise<void>(r => { this.#done = r })
   constructor(lang: string, onStart: () => void) { this.#lang = lang; this.#onStart = onStart }
 
@@ -73,11 +77,14 @@ export class Speaker {
     if (!/[\p{L}\p{N}]/u.test(part) || !canSpeak()) return
     const u = new SpeechSynthesisUtterance(part)
     u.lang = this.#lang
+    const voice = voiceFor(this.#lang)
+    if (voice) u.voice = voice
+    this.#tried = true
     let waiting = true
     const over = () => { if (!waiting) return; waiting = false; clearTimeout(limit); this.#kept.delete(u); this.#open--; this.#check() }
     // Some devices have no voice and never answer. Then the conversation goes on with the text.
     const limit = setTimeout(over, 10_000 + this.#open * 15_000 + part.length * 150)
-    u.onstart = () => this.#onStart()
+    u.onstart = () => { this.#heard = true; this.#onStart() }
     u.onend = over
     u.onerror = over
     this.#kept.add(u)
@@ -85,6 +92,14 @@ export class Speaker {
     speechSynthesis.speak(u)
   }
   #check() { if (this.#over && this.#open <= 0) this.#done() }
+}
+/** A voice for the language, also of another country: "de-CH" can be read by one for "de-DE". Without it some browsers say nothing. */
+export function voiceFor(lang: string): SpeechSynthesisVoice | undefined {
+  const code = (s: string) => s.replace('_', '-').toLowerCase()
+  const of = speechSynthesis.getVoices?.() ?? []
+  const same = of.filter(v => code(v.lang) === code(lang))
+  const near = same.length ? same : of.filter(v => code(v.lang).split('-')[0] === code(lang).split('-')[0])
+  return near.find(v => v.default) ?? near[0]
 }
 /** Phones only allow speaking that begins with a tap. */
 export function allowSpeaking() {

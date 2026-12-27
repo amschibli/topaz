@@ -8,13 +8,15 @@ export type Which = 'due' | 'learned' | 'all'
 export interface ListenOptions {
   which: Which
   count: string
-  /** Seconds to think before the answer. */
+  /** Whether the answer and the next card wait for a click, or come by themselves. */
+  step: 'click' | 'time'
+  /** Seconds to think before the answer, if it comes by itself. */
   pause: string
   /** The languages of question and answer for each deck, or "" for that of the browser. */
   languages: Record<string, [question: string, answer: string]>
 }
 const KEY = 'topaz-listen:'
-const START: ListenOptions = { which: 'due', count: '20', pause: '4', languages: {} }
+const START: ListenOptions = { which: 'due', count: '20', step: 'click', pause: '4', languages: {} }
 export function listenOptions(dbName: string): ListenOptions {
   try { return { ...START, ...JSON.parse(localStorage.getItem(KEY + dbName) ?? '{}') as Partial<ListenOptions> } } catch { return START }
 }

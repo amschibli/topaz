@@ -61,8 +61,11 @@ describe('listening', () => {
     expect(listenQueue(list, 'flashcards/other', '2026-12-26', 'all', 20)).toEqual([])
   })
   it('remembers how someone listens', () => {
-    expect(listenOptions('v')).toMatchObject({ which: 'due', count: '20', pause: '4' })
-    keepListenOptions('v', { which: 'all', count: '50', pause: '8', languages: { french: ['fr-FR', 'de-CH'] } })
+    expect(listenOptions('v')).toMatchObject({ which: 'due', count: '20', step: 'click', pause: '4' })
+    // Options from before there was a choice wait for a click, too.
+    localStorage.setItem('topaz-listen:v', '{"which":"all","pause":"4"}')
+    expect(listenOptions('v')).toMatchObject({ which: 'all', step: 'click' })
+    keepListenOptions('v', { which: 'all', count: '50', step: 'time', pause: '8', languages: { french: ['fr-FR', 'de-CH'] } })
     expect(listenOptions('v')).toMatchObject({ which: 'all', languages: { french: ['fr-FR', 'de-CH'] } })
     localStorage.setItem('topaz-listen:v', '{broken')
     expect(listenOptions('v').which).toBe('due')

@@ -502,9 +502,11 @@ the `SR` comments hold no history. The counts are stored in `topaz.db`, not in t
 yet. **Practice** starts a round of up to 20 cards, the weak ones first. This rests on the schedules in the notes, so answers given in Obsidian count too. A topic needs
 at least four cards that were studied.
 
-**Listen** reads the cards aloud: the question, a pause to think, then the answer. Choose the deck, how many, how long the pause is, and the
-language of question and answer, which each deck remembers. Space pauses, the arrow keys go back and on. It does not change when a card
-comes back. The voice is that of your browser or phone. Leave the screen on, because most phones stop reading when it is off; Topaz keeps it on
+**Listen** reads the cards aloud: the question, and the answer when you click or press Space. Choose the deck, how many, and the
+language of question and answer, which each deck remembers. **Answer and next card** can also come by themselves, after the time to think that you choose; then Space pauses.
+The arrow keys go back and on. It does not change when a card
+comes back. The voice is that of your browser or phone. If there is none, Topaz says so and waits. On Linux, that needs `speech-dispatcher` with a voice such as
+`espeak-ng`, and Brave, Chrome and Chromium have to be started with `--enable-speech-dispatcher`. Leave the screen on, because most phones stop reading when it is off; Topaz keeps it on
 where the browser allows that.
 
 **Difficult cards** below the decks are those you often answered with Again or Hard. The button with the stars next to one asks the AI for a clearer
