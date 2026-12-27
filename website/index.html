@@ -1326,7 +1326,7 @@
       }
     }
 
-    @media(max-width:520px) {
+    @media(max-width:640px) {
       nav>a:not(.logo):not(.keep) {
         display: none
       }
@@ -1334,7 +1334,9 @@
       .menu {
         display: block
       }
+    }
 
+    @media(max-width:520px) {
       .app {
         grid-template-columns: minmax(0, 1fr);
         min-height: 0
@@ -1574,13 +1576,13 @@
       <nav aria-label="Main">
         <a class="logo" href="#top"><img src="logo.svg" alt="">Topaz</a>
         <a href="#learn">Learn</a><a href="#day">Your day</a><a href="#files">Files</a><a href="#own">Privacy</a><a
-          class="keep" href="#install">Install</a>
+          href="https://github.com/amschibli/topaz">GitHub</a><a class="keep" href="#install">Install</a>
         <details class="menu">
           <summary aria-label="Menu"><svg class="ic" aria-hidden="true">
               <use href="#i-menu" />
             </svg></summary>
           <div><a href="#app">The app</a><a href="#learn">Learn</a><a href="#day">Your day</a><a
-              href="#files">Files</a><a href="#own">Privacy</a></div>
+              href="#files">Files</a><a href="#own">Privacy</a><a href="https://github.com/amschibli/topaz">GitHub</a></div>
         </details>
       </nav>
     </div>
@@ -1593,7 +1595,7 @@
           <p>Topaz is a free app for notes, spaced repetition and your calendar. You run it yourself, and everything
             stays in plain files in a folder you own.</p>
           <div class="row"><a class="btn main" href="#install">Install Topaz</a><a class="btn" href="#learn">See what it
-              does</a></div>
+              does</a><a class="btn" href="https://github.com/amschibli/topaz">View the code on GitHub</a></div>
         </div>
         <div class="gem">
           <svg viewBox="8 0 48 64" aria-hidden="true">
@@ -1986,7 +1988,7 @@ npm run demo</pre><button class="copy">Copy</button>
               doesn’t.</li>
             <li>Word, PowerPoint and canvas files can be read, but not edited, in Topaz.</li>
             <li>The app speaks English and German.</li>
-            <li>It is free and open source, under the AGPL 3.0.</li>
+            <li>It is free and open source, under the AGPL 3.0. <a href="https://github.com/amschibli/topaz">Read the code on GitHub</a>.</li>
           </ul>
         </div>
       </div>
@@ -1994,7 +1996,7 @@ npm run demo</pre><button class="copy">Copy</button>
   </main>
   <footer>
     <div class="in">
-      <p><strong>Topaz</strong> · Free software, AGPL-3.0</p>
+      <p><strong>Topaz</strong> · Free software, AGPL-3.0 · <a href="https://github.com/amschibli/topaz">Source code on GitHub</a></p>
       <p>Not connected with Obsidian, Anki or Nextcloud. This page loads nothing from other websites.</p>
       <p><a href="#top">Back to the top</a></p>
     </div>
