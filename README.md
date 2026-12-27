@@ -67,6 +67,8 @@ set up an [encrypted copy in another place](#encrypted-copy-in-another-place). W
 
 **Settings → Sync → Connect another vault** changes the place later. The notes do not move by themselves: download them as a ZIP before, unpack it, and upload the folder after.
 
+**For your phone,** follow [docs/phone.md](docs/phone.md), also without a domain of your own.
+
 For other devices, Topaz needs a name with HTTPS. **[docs/install.md](docs/install.md)** has examples for nginx, Caddy, Traefik and Nginx Proxy Manager, and other
 ways to install it: on a server over SSH, without Docker, or only the image. It also describes updates and all settings of the server.
 
@@ -289,14 +291,17 @@ the page is, is in Settings → Appearance.
 ### Handwriting and drawings
 
 Type `/drawing` in a note, or press Alt+Shift+D, for a sheet of paper that fills the screen: blank, with lines or with squares. Write with a pen, a finger or the mouse. There are a
-**pen** (P), a **highlighter** (H) and an **eraser** (E) for whole strokes, and the paper grows as you write. **Save and close** puts the page into the note. A click on it in the
+**pen** (P), a **highlighter** (H), an **eraser** (E) for whole strokes and **shapes** (F): lines, arrows, rectangles and ellipses, with Shift for even ones. The paper grows as you write. **Save and close** puts the page into the note. A click on it in the
 note goes on with it. The trash can there takes it out of the note; its file stays until you delete it under **Clean up**.
 
+- **Select and move** (S): draw a line around some writing, or tap one stroke. Then drag it to another place, resize it at the round corner, or change its color,
+  duplicate (Ctrl+D) or delete it (Del). The arrow keys move it a little, Ctrl+A takes everything.
+- **Pressure:** a pen that is pressed harder draws wider. A button next to the widths turns this off. It shows up once a pen was used.
 - As soon as a pen is used, fingers and the hand only scroll. The button with the hand changes that. While fingers draw, two of them scroll.
 - **Each drawing is an SVG file** next to your other pictures, so Obsidian and other programs show it, too. If one of them changes it, Topaz only shows it from then on.
 - Without a connection, new drawings wait on the device like other files. A changed one becomes a new file, and the note shows that one.
 - If the app is closed in the middle of a drawing, Topaz offers to go on with it the next time.
-- The search does not find handwriting, strokes cannot be moved, and the pressure of the pen makes no difference.
+- The search does not find handwriting.
 
 ## Runbooks
 
@@ -614,6 +619,8 @@ Each entry starts with the name of the token, so you see where it came from. Wha
 
 - **Add** lines to the daily note or to one certain note. It cannot change or delete what is there.
 - **Read** notes, only if you allow it, all or those of one folder.
+- What looks like a password, key or token is replaced by `[secret hidden]` when notes are read. If your scripts need it, turn off **Hide passwords
+  and keys from the AI** in Settings → AI; then the AI sees them too.
 - Nothing else: no settings, no AI, no other files. It ends after the time you choose, or at once when you remove it.
 
 Use one token for each server and give it only what it needs. On the server it is in `~/.config/topaz`, readable only by that user.
@@ -808,7 +815,7 @@ the changes in the right order with the next sync. A note that was changed on an
 Pictures, PDFs and other files are loaded when you open them. To have those of some folders on the device in advance, choose the folders in
 Settings → Sync, or with a right click or long press on a folder. This is set per device, so the phone can have less than the PC.
 
-Logging out removes the copy from the device.
+Logging out removes the copy from the device. If something gets in the way, such as another open tab, Topaz says so and goes on at the next start.
 
 **Voice notes:** the microphone in quick notes, or "Voice note" in the slash menu. The recording goes on while you open other pages, and
 is kept on the device every few seconds, so it is offered again after a crash. It needs HTTPS and the permission for the microphone.
@@ -819,6 +826,8 @@ stay free. Nothing goes into the calendar until you choose it there. The times a
 
 **Sharing a note:** "Share by link" in the menu of a note. Whoever has the link can read the current version with its pictures until the day you choose,
 without an account, and nothing else. Properties, comments and what looks like a password never leave the server.
+Photos (JPEG, PNG, WebP, HEIC, AVIF) and videos of phones (MP4, MOV) are sent without the place, the time and the device they were taken with; your own
+files stay as they are. Not covered are the data of action cameras and drones inside of a video, and what other files such as a PDF say about their author.
 The same is in the menu of a folder in the sidebar (right mouse button, or a long press): the link then shows a list of all notes in it and below, also of those
 that you add later, and links between them work. Files that no note shows, such as a PDF next to them, are not part of it. The list
 of links, and the way to end them, is in Settings → Account. The link only works where Topaz can be reached.

@@ -1016,7 +1016,7 @@ export async function buildApp(opts: AppOptions) {
   const access = new Access(store, trees, e => app.log.error(e))
   app.addHook('onClose', async () => access.close())
   await app.register(async v1 => accessRoutes(v1, access), { prefix: '/api/v1' })
-  await app.register(async mcp => mcpRoutes(mcp, access, store), { prefix: '/api/mcp' })
+  await app.register(async mcp => mcpRoutes(mcp, access), { prefix: '/api/mcp' })
   if (opts.webDir) await app.register(fastifyStatic, { root: opts.webDir, preCompressed: true })
   return { app, store, reminders, backups, setupCode }
 }

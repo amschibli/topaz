@@ -89,6 +89,15 @@ describe('what a token opens', () => {
     expect(await curl(all, 'GET', '/note?name=Backup')).toEqual([409, 'There are several notes with this name:\nPrivate/Backup\nRunbooks/Backup\n'])
     expect(await curl(all, 'GET', '/note?name=Private/Backup')).toEqual([200, 'other'])
   })
+  it('no passwords, unless they are not to be hidden', async () => {
+    mock.put('Router.md', 'Address 10.0.0.1\npassword: Zk4-made-up-9Qx\n')
+    const token = await make({ read: true })
+    const [status, text] = await curl(token, 'GET', '/note?name=Router')
+    expect([status, text]).toEqual([200, expect.stringContaining('Address 10.0.0.1')])
+    expect(text).not.toContain('Zk4-made-up-9Qx')
+    expect((await call('PATCH', '/api/preferences', { aiHideSecrets: false })).status).toBe(200)
+    expect((await curl(token, 'GET', '/note?name=Router'))[1]).toContain('Zk4-made-up-9Qx')
+  })
   it('until it ends, is removed, or all keys are', async () => {
     const [a, b, c] = [await make(), await make({ days: 0 }), await make({ days: 0 })]
     expect(await curl(a, 'GET', '/')).toEqual([200, 'Access token “web01”, valid until 2027-01-24\nMay add to the daily note\n'])

@@ -70,6 +70,20 @@ describe('a shared note', () => {
     expect((await visit(secret)).body).toMatchObject({ text: 'changed', files: [] })
     expect((await list())[0]).toMatchObject({ path: 'Work/Network.md', opened: 2, secret })
   })
+  it('does not say where a photo or video was taken', async () => {
+    const box = (type: string, body: string) => { const b = Buffer.from('....' + type + body, 'latin1'); b.writeUInt32BE(b.length); return b.toString('latin1') }
+    const binary = (s: string) => Buffer.from(s, 'latin1')
+    mock.put('Files/plan.png', binary('\xff\xd8\xff\xe1\0\x0fExif\0\0GPS 47N\xff\xd9'))
+    mock.put('Files/trip.mp4', binary(box('ftyp', 'mp42') + box('mdat', 'the film') + box('moov', box('udta', 'GPS 47N'))))
+    mock.put('Work/Network.md', '![[plan.png]] ![[trip.mp4]]')
+    const { secret } = await share('Work/Network.md')
+    expect((await visit(secret, 'plan.png')).body).toEqual(binary('\xff\xd8\xff\xd9'))
+    const film = (await visit(secret, 'trip.mp4')).body as Buffer
+    expect([film.includes('the film'), film.includes('GPS')]).toEqual([true, false])
+    // Better no picture than one that tells too much.
+    mock.put('Files/plan.png', binary('\xff\xd8 broken GPS 47N'))
+    expect((await visit(secret, 'plan.png')).status).toBe(422)
+  })
   it('shows nothing else', async () => {
     const { secret } = await share('Work/Network.md')
     for (const target of ['Diary', 'Diary.md', 'hidden.png', 'Files/hidden.png', 'Files/plan.png', '../Diary.md', '../../secret', '']) expect((await visit(secret, target)).status, target).toBe(404)

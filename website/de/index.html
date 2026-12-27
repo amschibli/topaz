@@ -1,0 +1,2262 @@
+<!DOCTYPE html>
+<!-- Made by scripts/website/german.mjs from the English page. Changes here get lost. -->
+<html lang="de-CH">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Topaz: Notizen-App</title>
+  <meta name="claude:search"
+    content="German marketing website for Topaz, a self-hosted app for Markdown notes, flashcards and calendar. Visitors try a flashcard on the face of a large golden gem, uncover labels on a drawing of a plant cell, write by hand on a sheet of paper, look into example files, and copy the install commands. White and graphite with one blue. Landing page, product site, homepage.">
+  <meta name="description"
+    content="Topaz ist eine kostenlose App für Markdown-Notizen, Karteikarten und deinen Kalender, die du selbst betreibst. Alles bleibt in einfachen Dateien in deinem eigenen Ordner.">
+  <meta property="og:title" content="Topaz: Notizen, Karteikarten und Kalender in deinem eigenen Ordner">
+  <meta property="og:description" content="Eine kostenlose App, die du selbst betreibst. Deine Notizen bleiben einfache Dateien.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://topaz-notes.app/de/">
+  <meta property="og:image" content="https://topaz-notes.app/preview-de.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Der goldene Edelstein von Topaz neben den Worten: Deine Notizen, und die Karteikarten sind schon drin">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://topaz-notes.app/de/">
+  <link rel="alternate" hreflang="en" href="https://topaz-notes.app/">
+  <link rel="alternate" hreflang="de" href="https://topaz-notes.app/de/">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0d11" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="../logo.svg">
+  <style>
+    @font-face {
+      font-family: "Atkinson Next";
+      src: url(../fonts/next.woff2) format("woff2");
+      font-weight: 200 800;
+      font-display: swap
+    }
+
+    @font-face {
+      font-family: "Atkinson Mono";
+      src: url(../fonts/mono.woff2) format("woff2");
+      font-weight: 200 800;
+      font-display: swap
+    }
+
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#fff, #0c0d11);
+      --ink: light-dark(#0e1015, #f1f2f6);
+      --dim: light-dark(#565b69, #a3a9b8);
+      --pale: light-dark(#f4f5f8, #13151b);
+      --line: light-dark(#e1e4ea, #292d38);
+      --card: light-dark(#fff, #191c24);
+      --accent: light-dark(#3044e4, #98a7ff);
+      --on: light-dark(#fff, #0b1033);
+      --tint: light-dark(#e2e6ff, #272e58);
+      --field: light-dark(#2c3fdd, #1c2a9c);
+      --shade: light-dark(rgb(16 22 60/.13), rgb(0 0 0/.5));
+      --mono: "Atkinson Mono", ui-monospace, Menlo, Consolas, monospace
+    }
+
+    :root[data-theme=light] {
+      color-scheme: light
+    }
+
+    :root[data-theme=dark] {
+      color-scheme: dark
+    }
+
+    * {
+      box-sizing: border-box;
+      min-width: 0
+    }
+
+    html {
+      scroll-padding-top: 84px;
+      scroll-behavior: smooth
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 17px/1.55 "Atkinson Next", system-ui, sans-serif;
+      overflow-x: clip
+    }
+
+    .band {
+      padding: clamp(48px, 7vw, 104px) max(5vw, 18px)
+    }
+
+    .in {
+      max-width: 1200px;
+      margin: 0 auto
+    }
+
+    .two {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: clamp(28px, 5vw, 72px);
+      align-items: center
+    }
+
+    h1,
+    h2,
+    h3 {
+      line-height: 1.08;
+      margin: 0;
+      font-weight: 750;
+      text-wrap: balance
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 5.4vw, 4.1rem);
+      letter-spacing: -.035em;
+      line-height: 1.02
+    }
+
+    h2 {
+      font-size: clamp(1.8rem, 3.6vw, 2.75rem);
+      letter-spacing: -.028em
+    }
+
+    h3 {
+      font-size: 1.2rem;
+      line-height: 1.25
+    }
+
+    p {
+      margin: 14px 0 0;
+      max-width: 62ch
+    }
+
+    a {
+      color: inherit;
+      text-underline-offset: 3px
+    }
+
+    code,
+    pre,
+    .mono {
+      font-family: var(--mono);
+      font-size: .92em
+    }
+
+    pre {
+      margin: 0;
+      overflow-x: auto
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 0 24px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--card);
+      font-weight: 650;
+      text-decoration: none
+    }
+
+    .btn.main {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on)
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 26px
+    }
+
+    small,
+    .small {
+      font-size: .88rem;
+      color: var(--dim)
+    }
+
+    .bar {
+      position: sticky;
+      top: 0;
+      z-index: 8;
+      padding: 0 max(5vw, 18px);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line)
+    }
+
+    .hero {
+      position: relative;
+      background: var(--pale);
+      overflow: hidden;
+      padding-top: 0;
+      padding-bottom: 0
+    }
+
+    .hero .two>div:first-child {
+      position: relative;
+      z-index: 1
+    }
+
+    .gem>svg {
+      pointer-events: none
+    }
+
+    .rings {
+      fill: none;
+      stroke: var(--line);
+      stroke-width: 1.5
+    }
+
+    .rings path {
+      vector-effect: non-scaling-stroke
+    }
+
+    nav {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 4px clamp(12px, 2.4vw, 30px);
+      flex-wrap: wrap;
+      padding: 9px 0
+    }
+
+    nav a {
+      text-decoration: none;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center
+    }
+
+    nav a:hover {
+      color: var(--accent)
+    }
+
+    nav .logo {
+      font-weight: 750;
+      font-size: 1.35rem;
+      gap: 10px;
+      margin-right: auto
+    }
+
+    nav img {
+      width: 34px;
+      height: 34px
+    }
+
+    .hero .two {
+      position: relative;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+      padding: clamp(36px, 5vw, 64px) 0
+    }
+
+    .hero p {
+      font-size: 1.2rem;
+      line-height: 1.45;
+      max-width: 36ch
+    }
+
+    .gem {
+      position: relative;
+      width: min(520px, 100%);
+      aspect-ratio: 48/64;
+      margin: 0 auto
+    }
+
+    .gem>svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible
+    }
+
+    .face {
+      position: absolute;
+      left: 20.5%;
+      right: 20.5%;
+      top: 17.5%;
+      bottom: 28.8%;
+      color: #14161c;
+      display: flex;
+      flex-direction: column
+    }
+
+    .face :focus-visible {
+      outline-color: #2636c9
+    }
+
+    .tabs {
+      display: flex;
+      justify-content: center;
+      gap: 6px
+    }
+
+    .tabs button {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 9px;
+      background: none;
+      font-weight: 650;
+      color: #3b3d45
+    }
+
+    .tabs button[aria-pressed=true] {
+      background: #14161c;
+      color: #fff
+    }
+
+    .note {
+      flex: 1;
+      padding-top: 14px;
+      font: 15px/1.6 var(--mono);
+      overflow-wrap: break-word
+    }
+
+    .note b {
+      font-weight: 750;
+      font-size: 1.15em
+    }
+
+    .note i {
+      font-style: normal;
+      color: #2636c9
+    }
+
+    .note mark {
+      background: #fff;
+      color: inherit;
+      border-radius: 3px
+    }
+
+    .study {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      gap: 14px
+    }
+
+    .study p {
+      margin: 0;
+      font-size: 1.3rem;
+      line-height: 1.3;
+      font-weight: 650;
+      max-width: none
+    }
+
+    .study .a {
+      border-top: 1px solid rgb(20 22 28/.22);
+      padding-top: 14px;
+      color: #2636c9
+    }
+
+    .count {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 14px);
+      text-align: center;
+      font-size: .88rem;
+      color: #3b3d45
+    }
+
+    .rate {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px
+    }
+
+    .rate button,
+    .show {
+      min-height: 50px;
+      border: 0;
+      border-radius: 9px;
+      background: #fff;
+      font-size: .95rem;
+      font-weight: 650;
+      line-height: 1.15;
+      padding: 4px 2px;
+      color: #14161c;
+      box-shadow: 0 2px 6px rgb(90 50 0/.22)
+    }
+
+    .rate small {
+      display: block;
+      color: #565b69;
+      font-weight: 400;
+      font-size: .82rem
+    }
+
+    .show {
+      background: #14161c;
+      color: #fff;
+      box-shadow: none;
+      font-size: 1rem
+    }
+
+    .pic {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      background: light-dark(#e9ecf4, #1b1e27)
+    }
+
+    .pic svg {
+      display: block;
+      width: 100%;
+      height: auto
+    }
+
+    .box {
+      position: absolute;
+      border: 0;
+      border-radius: 5px;
+      background: #5c6470;
+      color: #fff;
+      font-weight: 750;
+      font-size: 1.05rem;
+      padding: 0
+    }
+
+    .box.ask {
+      background: #3044e4
+    }
+
+    .box.open {
+      background: none;
+      box-shadow: inset 0 0 0 3px #2636c9;
+      color: transparent
+    }
+
+    .box::after {
+      content: "";
+      position: absolute;
+      inset: -6px
+    }
+
+    .box:hover {
+      filter: brightness(1.15)
+    }
+
+    .src {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--pale);
+      font-size: .9rem;
+      white-space: pre
+    }
+
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+      gap: 26px clamp(20px, 3vw, 44px);
+      margin-top: clamp(32px, 4vw, 56px)
+    }
+
+    .facts p {
+      margin-top: 6px
+    }
+
+    .pale {
+      background: var(--pale)
+    }
+
+    .day {
+      display: grid;
+      grid-template-columns: 3.4em minmax(0, 1fr);
+      background: var(--card);
+      border-radius: 20px;
+      padding: 20px 18px 20px 14px;
+      box-shadow: 0 18px 40px var(--shade)
+    }
+
+    .hours {
+      position: relative;
+      height: 520px;
+      font-size: .88rem;
+      color: var(--dim)
+    }
+
+    .hours span {
+      position: absolute;
+      transform: translateY(-50%)
+    }
+
+    .slots {
+      position: relative;
+      height: 520px
+    }
+
+    .slots hr {
+      position: absolute;
+      left: 0;
+      right: 0;
+      margin: 0;
+      border: 0;
+      border-top: 1px solid var(--line)
+    }
+
+    .ev {
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-radius: 8px;
+      padding: 3px 12px;
+      overflow: hidden;
+      font-size: 1rem;
+      line-height: 1.3;
+      color: #fff;
+      background: var(--c)
+    }
+
+    .ev strong {
+      display: block
+    }
+
+    .ev.free {
+      background: repeating-linear-gradient(135deg, transparent 0 7px, var(--tint) 7px 9px);
+      color: var(--accent);
+      border: 1.5px dashed var(--accent);
+      display: grid;
+      align-content: center
+    }
+
+    .next {
+      display: inline-block;
+      margin-top: 20px;
+      padding: 10px 18px;
+      border-radius: 99px;
+      background: var(--accent);
+      color: var(--on);
+      font-weight: 650
+    }
+
+    .list {
+      margin: 22px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 16px
+    }
+
+    .list b {
+      display: block
+    }
+
+    .files {
+      display: grid;
+      grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+      margin-top: clamp(28px, 4vw, 48px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      overflow: hidden;
+      background: var(--card)
+    }
+
+    .tree {
+      background: var(--pale);
+      padding: 14px 10px;
+      display: grid;
+      align-content: start;
+      gap: 2px
+    }
+
+    .tree button {
+      min-height: 46px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      text-align: left;
+      padding: 6px 12px;
+      line-height: 1.25
+    }
+
+    .tree button[aria-pressed=true] {
+      background: var(--accent);
+      color: var(--on)
+    }
+
+    .tree small {
+      display: block;
+      color: inherit;
+      opacity: .85
+    }
+
+    .view {
+      padding: clamp(18px, 3vw, 34px);
+      min-height: 370px
+    }
+
+    .view h3 {
+      font-size: 1.5rem
+    }
+
+    .view table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 16px
+    }
+
+    .view :is(td, th) {
+      text-align: left;
+      padding: 9px 12px 9px 0;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .view mark,
+    .said mark {
+      background: var(--tint);
+      color: inherit;
+      border-radius: 3px;
+      padding: 0 2px
+    }
+
+    .view svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      margin-top: 14px
+    }
+
+    .view ul {
+      list-style: none;
+      padding: 0;
+      margin: 16px 0 0;
+      display: grid;
+      gap: 10px
+    }
+
+    .lnk {
+      color: var(--accent);
+      text-decoration: underline
+    }
+
+    blockquote {
+      margin: 18px 0 0;
+      padding: 14px 18px;
+      border-radius: 10px;
+      background: var(--pale)
+    }
+
+    .chat {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: clamp(16px, 2.4vw, 26px)
+    }
+
+    .said {
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--pale);
+      margin: 0 0 14px;
+      max-width: none
+    }
+
+    .diff {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      font: 15px/1.5 var(--mono)
+    }
+
+    .diff div {
+      padding: 7px 12px;
+      overflow-wrap: break-word
+    }
+
+    .diff .add {
+      background: light-dark(#d5f0df, #12402f)
+    }
+
+    .diff .del {
+      background: light-dark(#fbdcd5, #54231a)
+    }
+
+    .chat .row {
+      margin-top: 14px;
+      align-items: center
+    }
+
+    .own {
+      background: var(--field);
+      color: #fff
+    }
+
+    .own .way {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr) 56px minmax(0, 1fr);
+      align-items: center;
+      margin-top: 44px;
+      text-align: center
+    }
+
+    .way div {
+      border: 2px solid #fff;
+      border-radius: 14px;
+      padding: 22px 14px;
+      height: 100%;
+      display: grid;
+      align-content: center
+    }
+
+    .way div:last-child {
+      background: #fff;
+      color: #1c2a9c
+    }
+
+    .way b {
+      font-size: 1.25rem
+    }
+
+    .way>svg {
+      width: 100%;
+      height: 24px
+    }
+
+    .own .facts {
+      border-top: 1px solid #ffffff55;
+      padding-top: 34px
+    }
+
+    .own :focus-visible {
+      outline-color: #fff
+    }
+
+    .term {
+      background: #13151b;
+      color: #eef0f6;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 22px;
+      line-height: 1.75
+    }
+
+    .term i {
+      font-style: normal;
+      color: #9aa3bd
+    }
+
+    .all {
+      columns: 3 260px;
+      column-gap: 44px;
+      margin: 32px 0 0;
+      padding: 0;
+      list-style: none
+    }
+
+    .all li {
+      break-inside: avoid;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .last {
+      background: var(--pale)
+    }
+
+    .cmd {
+      position: relative;
+      margin-top: 14px
+    }
+
+    .cmd .term {
+      padding-right: 22px
+    }
+
+    .copy {
+      margin-top: 10px;
+      min-height: 44px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      border-radius: 99px;
+      padding: 0 18px;
+      font-weight: 650
+    }
+
+    ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 26px
+    }
+
+    .know {
+      background: var(--card);
+      border-radius: 20px;
+      padding: clamp(20px, 3vw, 32px)
+    }
+
+    .know li {
+      margin-top: 12px
+    }
+
+    .know ul {
+      margin: 0;
+      padding-left: 1.1em
+    }
+
+    footer {
+      background: var(--bg);
+      color: var(--dim);
+      border-top: 1px solid var(--line);
+      padding: 32px max(5vw, 18px)
+    }
+
+    footer .in {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 32px;
+      justify-content: space-between
+    }
+
+    footer p {
+      margin: 0;
+      font-size: .95rem
+    }
+
+    .ic {
+      width: 1.25em;
+      height: 1.25em;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round
+    }
+
+    .skip {
+      position: absolute;
+      left: 12px;
+      top: -80px;
+      z-index: 9;
+      background: var(--card);
+      padding: 12px 18px;
+      border-radius: 9px
+    }
+
+    .skip:focus {
+      top: 12px
+    }
+
+    .menu {
+      display: none;
+      position: relative
+    }
+
+    .menu summary {
+      list-style: none;
+      min-width: 44px;
+      min-height: 44px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 1.25rem;
+      border-radius: 9px
+    }
+
+    .menu summary::-webkit-details-marker {
+      display: none
+    }
+
+    .menu div {
+      position: absolute;
+      right: 0;
+      top: 50px;
+      z-index: 5;
+      display: grid;
+      min-width: 190px;
+      padding: 8px;
+      border-radius: 12px;
+      background: var(--card);
+      box-shadow: 0 14px 36px var(--shade)
+    }
+
+    .menu div a {
+      display: flex !important;
+      padding: 0 14px
+    }
+
+    .mid {
+      text-align: center
+    }
+
+    .mid p,
+    p.mid {
+      margin-inline: auto
+    }
+
+    .btn,
+    .show,
+    .rate button,
+    .tree button,
+    .copy {
+      transition: transform .15s, background-color .15s, filter .15s
+    }
+
+    .btn:hover,
+    .show:hover,
+    .rate button:hover {
+      transform: translateY(-2px)
+    }
+
+    .btn.main:hover,
+    .show:hover {
+      filter: brightness(1.1)
+    }
+
+    .tree button:not([aria-pressed=true]):hover {
+      background: var(--tint)
+    }
+
+    .gem {
+      perspective: 1100px
+    }
+
+    .gem>svg,
+    .face {
+      transform: rotateY(calc(var(--x, 0)*9deg)) rotateX(calc(var(--y, 0)*-7deg));
+      transition: transform .25s ease-out
+    }
+
+    .study p {
+      animation: in .25s ease-out
+    }
+
+    @keyframes in {
+      from {
+        opacity: 0;
+        transform: translateY(6px)
+      }
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 86px 210px minmax(0, 1fr) 200px;
+      margin: clamp(28px, 4vw, 48px) 0 14px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: var(--card);
+      border: 1px solid var(--line);
+      box-shadow: 0 30px 70px var(--shade);
+      font-size: .95rem;
+      min-height: 520px
+    }
+
+    .app>div {
+      padding: 18px 14px
+    }
+
+    .app span {
+      display: block
+    }
+
+    .rail {
+      background: var(--field);
+      color: #fff;
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      text-align: center
+    }
+
+    .app .rail {
+      padding: 14px 8px
+    }
+
+    .rail span {
+      padding: 9px 2px;
+      border-radius: 10px;
+      font-size: .82rem
+    }
+
+    .rail .ic {
+      display: block;
+      margin: 0 auto 3px;
+      width: 1.6em;
+      height: 1.6em
+    }
+
+    .rail .on {
+      background: #ffffff2e
+    }
+
+    .side {
+      background: var(--pale);
+      display: grid;
+      align-content: start;
+      gap: 2px
+    }
+
+    .side span {
+      padding: 6px 10px 6px 34px;
+      border-radius: 8px
+    }
+
+    .side .dir {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 8px;
+      font-weight: 650
+    }
+
+    .side .open .ic {
+      transform: rotate(90deg)
+    }
+
+    .side .on {
+      background: var(--tint)
+    }
+
+    .side .find {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      border: 1px solid var(--line);
+      color: var(--dim)
+    }
+
+    .app .page {
+      padding: clamp(20px, 3vw, 36px)
+    }
+
+    .page p {
+      margin-top: 10px;
+      font-size: 1.02rem
+    }
+
+    .page i {
+      font-style: normal;
+      color: var(--accent);
+      font-weight: 700;
+      padding: 0 2px
+    }
+
+    .page mark {
+      background: var(--tint);
+      color: inherit;
+      border-radius: 3px;
+      padding: 0 3px
+    }
+
+    .ttl {
+      display: block;
+      font-size: 1.8rem;
+      line-height: 1.2
+    }
+
+    .sub {
+      display: block;
+      font-size: 1.2rem;
+      margin-top: 22px
+    }
+
+    .app .tag {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 2px 10px;
+      border-radius: 99px;
+      background: var(--tint);
+      color: var(--accent);
+      font-size: .88rem
+    }
+
+    .fx {
+      text-align: center;
+      font-size: 1.2rem !important;
+      padding: 8px 0
+    }
+
+    .todo {
+      display: flex;
+      gap: 10px;
+      align-items: center
+    }
+
+    .todo span {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--accent);
+      color: var(--on);
+      display: grid;
+      place-items: center;
+      font-size: .8rem
+    }
+
+    .info {
+      border-left: 1px solid var(--line);
+      color: var(--dim)
+    }
+
+    .info b {
+      display: block;
+      color: var(--ink);
+      margin: 18px 0 4px
+    }
+
+    .info b:first-child {
+      margin-top: 0
+    }
+
+    .info span {
+      padding: 3px 0
+    }
+
+    .shows {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      margin-top: clamp(32px, 4vw, 56px)
+    }
+
+    .shows>div {
+      background: var(--card);
+      border-radius: 20px;
+      padding: clamp(18px, 2.4vw, 28px)
+    }
+
+    .shows .small {
+      margin-top: 16px
+    }
+
+    .steps {
+      display: flex;
+      margin-top: 26px
+    }
+
+    .steps span {
+      position: relative;
+      padding-top: 24px;
+      flex-basis: 0;
+      font-size: .95rem;
+      line-height: 1.2
+    }
+
+    .steps span::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 7px;
+      height: 4px;
+      background: var(--tint)
+    }
+
+    .steps span::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent)
+    }
+
+    .steps b {
+      display: block;
+      padding-right: 6px
+    }
+
+    .plan {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 5px;
+      margin-top: 22px;
+      height: 48px
+    }
+
+    .plan span {
+      border-radius: 5px;
+      background: var(--tint)
+    }
+
+    .plan .done {
+      background: var(--accent)
+    }
+
+    .plan .now {
+      background: var(--accent)
+    }
+
+    .plan .rest {
+      background: none;
+      border: 2px dashed var(--dim)
+    }
+
+    .fact>.ic {
+      width: 44px;
+      height: 44px;
+      padding: 10px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--on);
+      margin-bottom: 12px
+    }
+
+    .own .fact>.ic {
+      background: #fff;
+      color: #1c2a9c
+    }
+
+    .list li {
+      position: relative;
+      padding-left: 46px
+    }
+
+    .list .ic {
+      position: absolute;
+      left: 0;
+      top: 2px;
+      width: 28px;
+      height: 28px;
+      color: var(--accent)
+    }
+
+    .way .ic {
+      width: 34px;
+      height: 34px;
+      margin: 0 auto 8px
+    }
+
+    .tree button {
+      display: flex;
+      gap: 12px;
+      align-items: center
+    }
+
+    .all li {
+      display: flex;
+      gap: 10px
+    }
+
+    .all .ic {
+      color: var(--accent);
+      margin-top: .15em
+    }
+
+    .pale .src {
+      background: var(--card);
+      border: 1px solid var(--line)
+    }
+
+    .tree {
+      border-right: 1px solid var(--line)
+    }
+
+    .pale .pic {
+      box-shadow: 0 18px 40px var(--shade)
+    }
+
+    .day {
+      border: 1px solid var(--line)
+    }
+
+    .chat,
+    .files,
+    .know {
+      box-shadow: 0 18px 40px var(--shade)
+    }
+
+    .pens {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px
+    }
+
+    .pens button {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--card);
+      font-weight: 650
+    }
+
+    .pens button[aria-pressed=true] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on)
+    }
+
+    #clean {
+      margin-left: auto
+    }
+
+    #sheet {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 18px 44px var(--shade);
+      cursor: crosshair;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none
+    }
+
+    @media(max-width:1000px) {
+      .app {
+        grid-template-columns: 76px 190px minmax(0, 1fr)
+      }
+
+      .info {
+        display: none !important
+      }
+    }
+
+    @media(max-width:860px) {
+      .shows {
+        grid-template-columns: minmax(0, 1fr)
+      }
+
+      .two,
+      .hero .two,
+      .files {
+        grid-template-columns: minmax(0, 1fr)
+      }
+
+      .hero .two {
+        gap: 20px;
+        min-height: 0;
+        padding-top: 20px
+      }
+
+      .gem {
+        left: 50%;
+        transform: translateX(-50%);
+        margin: 0;
+        width: min(500px, 116vw)
+      }
+
+      .tree {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr))
+      }
+
+      .view {
+        min-height: 430px
+      }
+
+      .own .way {
+        grid-template-columns: minmax(0, 1fr)
+      }
+
+      .own .way>svg {
+        height: 44px;
+        width: 24px;
+        margin: 0 auto;
+        transform: rotate(90deg)
+      }
+    }
+
+    @media(max-width:940px) {
+      nav>a:not(.logo):not(.keep) {
+        display: none
+      }
+
+      .menu {
+        display: block
+      }
+    }
+
+    @media(max-width:520px) {
+      .app {
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 0
+      }
+
+      .app .side {
+        display: none
+      }
+
+      .app .rail {
+        order: 2;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 2px
+      }
+
+      .rail span:nth-child(n+6) {
+        display: none
+      }
+
+      .steps {
+        font-size: .9rem
+      }
+
+      .steps span {
+        font-size: .82rem
+      }
+
+      .steps span:first-child {
+        display: none
+      }
+
+      .note {
+        font-size: 14px
+      }
+
+      .pens button {
+        padding: 0 12px;
+        font-size: .95rem
+      }
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+      html {
+        scroll-behavior: auto
+      }
+
+      * {
+        transition: none !important;
+        animation: none !important
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <a class="skip" href="#learn">Zum Inhalt springen</a>
+  <!-- Icons: Lucide, ISC License, https://lucide.dev -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-repeat" viewBox="0 0 24 24">
+      <path d="m17 2 4 4-4 4" />
+      <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+      <path d="m7 22-4-4 4-4" />
+      <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+    </symbol>
+    <symbol id="i-package" viewBox="0 0 24 24">
+      <path
+        d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />
+      <path d="M12 22V12" />
+      <polyline points="3.29 7 12 12 20.71 7" />
+      <path d="m7.5 4.27 9 5.15" />
+    </symbol>
+    <symbol id="i-graduation-cap" viewBox="0 0 24 24">
+      <path
+        d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+      <path d="M22 10v6" />
+      <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+    </symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24">
+      <path
+        d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
+      <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+      <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+    </symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24">
+      <path
+        d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+    </symbol>
+    <symbol id="i-users" viewBox="0 0 24 24">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <path d="M16 3.128a4 4 0 0 1 0 7.744" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <circle cx="9" cy="7" r="4" />
+    </symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24">
+      <path d="M12 20h.01" />
+      <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+      <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
+      <path d="M19 12.859a10 10 0 0 0-2.007-1.523" />
+      <path d="M2 8.82a15 15 0 0 1 4.177-2.643" />
+      <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
+      <path d="m2 2 20 20" />
+    </symbol>
+    <symbol id="i-git-merge" viewBox="0 0 24 24">
+      <circle cx="18" cy="18" r="3" />
+      <circle cx="6" cy="6" r="3" />
+      <path d="M6 21V9a9 9 0 0 0 9 9" />
+    </symbol>
+    <symbol id="i-archive-restore" viewBox="0 0 24 24">
+      <path d="M12 13v8" />
+      <path d="M20 8v11a2 2 0 0 1-2 2h-2" />
+      <path d="M4 8v11a2 2 0 0 0 2 2h2" />
+      <path d="m9 16 3-3 3 3" />
+      <rect x="2" y="3" width="20" height="5" rx="1" />
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path
+        d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+    </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <path d="M4 5h16" />
+      <path d="M4 12h16" />
+      <path d="M4 19h16" />
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <path d="m21 21-4.34-4.34" />
+      <circle cx="11" cy="11" r="8" />
+    </symbol>
+    <symbol id="i-house" viewBox="0 0 24 24">
+      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+      <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </symbol>
+    <symbol id="i-notebook-text" viewBox="0 0 24 24">
+      <path d="M2 6h4" />
+      <path d="M2 10h4" />
+      <path d="M2 14h4" />
+      <path d="M2 18h4" />
+      <rect width="16" height="20" x="4" y="2" rx="2" />
+      <path d="M9.5 8h5" />
+      <path d="M9.5 12H16" />
+      <path d="M9.5 16H14" />
+    </symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24">
+      <path d="M8 2v3" />
+      <path d="M16 2v3" />
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M3 9h18" />
+    </symbol>
+    <symbol id="i-list-checks" viewBox="0 0 24 24">
+      <path d="M13 5h8" />
+      <path d="M13 12h8" />
+      <path d="M13 19h8" />
+      <path d="m3 17 2 2 4-4" />
+      <path d="m3 7 2 2 4-4" />
+    </symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24">
+      <path
+        d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
+      <path d="M20 2v4" />
+      <path d="M22 4h-4" />
+      <circle cx="4" cy="20" r="2" />
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+      <path
+        d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
+      <circle cx="12" cy="12" r="3" />
+    </symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24">
+      <path d="m9 18 6-6-6-6" />
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24">
+      <path
+        d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+    </symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24">
+      <path
+        d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+      <path d="M10 9H8" />
+      <path d="M16 13H8" />
+      <path d="M16 17H8" />
+    </symbol>
+    <symbol id="i-workflow" viewBox="0 0 24 24">
+      <rect width="8" height="8" x="3" y="3" rx="2" />
+      <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+      <rect width="8" height="8" x="13" y="13" rx="2" />
+    </symbol>
+    <symbol id="i-table-2" viewBox="0 0 24 24">
+      <path d="M3 9h18" />
+      <path d="M9 3v18" />
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+    </symbol>
+    <symbol id="i-school" viewBox="0 0 24 24">
+      <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
+      <path d="M18 4.933V21" />
+      <path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6" />
+      <path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11" />
+      <path d="M6 4.933V21" />
+      <circle cx="12" cy="9" r="2" />
+    </symbol>
+    <symbol id="i-notebook-pen" viewBox="0 0 24 24">
+      <path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" />
+      <path d="M2 6h4" />
+      <path d="M2 10h4" />
+      <path d="M2 14h4" />
+      <path d="M2 18h4" />
+      <path
+        d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" />
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
+    </symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24">
+      <path d="M10 8h.01" />
+      <path d="M12 12h.01" />
+      <path d="M14 8h.01" />
+      <path d="M16 12h.01" />
+      <path d="M18 8h.01" />
+      <path d="M6 8h.01" />
+      <path d="M7 16h10" />
+      <path d="M8 12h.01" />
+      <rect width="20" height="16" x="2" y="4" rx="2" />
+    </symbol>
+    <symbol id="i-server" viewBox="0 0 24 24">
+      <rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+      <rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+      <line x1="6" x2="6.01" y1="6" y2="6" />
+      <line x1="6" x2="6.01" y1="18" y2="18" />
+    </symbol>
+    <symbol id="i-monitor-smartphone" viewBox="0 0 24 24">
+      <path d="M10 14v4" />
+      <path d="M18 5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7" />
+      <path d="M7 18h4" />
+      <rect x="15" y="9" width="7" height="12" rx="2" />
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M20 6 9 17l-5-5" />
+    </symbol>
+    <symbol id="i-pen-line" viewBox="0 0 24 24">
+      <path d="M13 21h8" />
+      <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+    </symbol>
+    <symbol id="i-lasso" viewBox="0 0 24 24">
+      <path d="M3.704 14.467a10 8 0 1 1 3.115 2.375" />
+      <path d="M7 22a5 5 0 0 1-2-3.994" />
+      <circle cx="5" cy="16" r="2" />
+    </symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24">
+      <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2" />
+      <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2" />
+      <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8" />
+      <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+    </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24">
+      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+      <circle cx="9" cy="9" r="2" />
+      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+    </symbol>
+  </svg>
+  <header class="bar">
+    <div class="in">
+      <nav aria-label="Hauptmenü">
+        <a class="logo" href="#top"><img src="../logo.svg" alt="">Topaz</a>
+        <a href="#learn">Lernen</a><a href="#day">Dein Tag</a><a href="#pen">Stift</a><a href="#files">Dateien</a><a href="#own">Privatsphäre</a><a
+          href="https://github.com/amschibli/topaz">GitHub</a><a href="../" hreflang="en" lang="en">English</a><a class="keep" href="#install">Installieren</a>
+        <details class="menu">
+          <summary aria-label="Menü"><svg class="ic" aria-hidden="true">
+              <use href="#i-menu" />
+            </svg></summary>
+          <div><a href="#app">Die App</a><a href="#learn">Lernen</a><a href="#day">Dein Tag</a><a href="#pen">Stift</a><a
+              href="#files">Dateien</a><a href="#own">Privatsphäre</a><a href="https://github.com/amschibli/topaz">GitHub</a><a href="../" hreflang="en" lang="en">English</a></div>
+        </details>
+      </nav>
+    </div>
+  </header>
+  <div class="band hero" id="top">
+    <div class="in">
+      <div class="two">
+        <div>
+          <h1>Deine Notizen, und die Karteikarten sind schon drin</h1>
+          <p>Topaz ist eine kostenlose App für Notizen, Karteikarten und deinen Kalender. Du betreibst sie selbst, und alles bleibt in einfachen Dateien in deinem eigenen Ordner.</p>
+          <div class="row"><a class="btn main" href="#install">Topaz holen</a><a class="btn" href="#learn">Was es kann</a><a class="btn" href="https://github.com/amschibli/topaz">Code auf GitHub ansehen</a></div>
+        </div>
+        <div class="gem">
+          <svg viewBox="8 0 48 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="f" x1="0" y1="0" x2="1" y2="1">
+                <stop stop-color="#fff6dc" />
+                <stop offset="1" stop-color="#ffd06a" />
+              </linearGradient>
+              <linearGradient id="r" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#ee9a2b" />
+                <stop offset="1" stop-color="#cf6c12" />
+              </linearGradient>
+              <linearGradient id="l" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#ffd980" />
+                <stop offset="1" stop-color="#f2a030" />
+              </linearGradient>
+            </defs>
+            <g class="rings">
+              <path transform="translate(32 32) scale(1.28) translate(-32 -32)"
+                d="M24 0H40L56 16V48L40 64H24L8 48V16Z" />
+              <path transform="translate(32 32) scale(1.62) translate(-32 -32)"
+                d="M24 0H40L56 16V48L40 64H24L8 48V16Z" />
+              <path transform="translate(32 32) scale(2.05) translate(-32 -32)"
+                d="M24 0H40L56 16V48L40 64H24L8 48V16Z" />
+              <path transform="translate(32 32) scale(2.6) translate(-32 -32)"
+                d="M24 0H40L56 16V48L40 64H24L8 48V16Z" />
+              <path transform="translate(32 32) scale(3.3) translate(-32 -32)"
+                d="M24 0H40L56 16V48L40 64H24L8 48V16Z" />
+            </g>
+            <path fill="#e8952a" d="M24 0H40L56 16V48L40 64H24L8 48V16Z" />
+            <path fill="#ffe08d" d="M24 0H40L38 8H26Z" />
+            <path fill="#fbb843" d="M40 0 56 16 48 18 38 8Z" />
+            <path fill="url(#r)" d="M56 16V48L48 46V18Z" />
+            <path fill="#a94e08" d="M56 48 40 64 38 56 48 46Z" />
+            <path fill="#c2620e" d="M40 64H24L26 56H38Z" />
+            <path fill="#dd7f1a" d="M24 64 8 48 16 46 26 56Z" />
+            <path fill="url(#l)" d="M8 48V16L16 18V46Z" />
+            <path fill="#fff0c2" d="M8 16 24 0 26 8 16 18Z" />
+            <path fill="#fff" opacity=".28" d="M24 0H33L30 8H26ZM8 16 16 8 21 13 16 18ZM8 26 16 30V37L8 34Z" />
+            <path fill="#7a3203" opacity=".22" d="M56 30 48 34V46L56 48ZM40 64H31L33 56H38Z" />
+            <path fill="url(#f)" d="M26 8H38L48 18V46L38 56H26L16 46V18Z" />
+            <path fill="none" stroke="#fffaf0" stroke-width=".3" d="M16 46V18L26 8H38" />
+          </svg>
+          <div class="face">
+            <div class="tabs"><button id="tNote" aria-pressed="false">Notiz</button><button id="tCard"
+                aria-pressed="true">Karte</button></div>
+            <div id="face" style="display:contents"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <section class="band" id="app">
+      <div class="in">
+        <div class="mid">
+          <h2>Notizen, Karten und Kalender in einem Fenster</h2>
+          <p>Topaz ist ein Programm für deinen Computer. Auf einem eigenen Server läuft es auch im Browser und auf dem Handy.</p>
+        </div>
+        <div class="app" role="img"
+          aria-label="Zeichnung des Fensters von Topaz: links Ordner, in der Mitte eine Notiz über Fotosynthese, rechts ihre Gliederung und verlinkte Notizen">
+          <div class="rail"><span><svg class="ic" aria-hidden="true">
+                <use href="#i-house" />
+              </svg>Start</span><span class="on"><svg class="ic" aria-hidden="true">
+                <use href="#i-notebook-text" />
+              </svg>Notizen</span><span><svg class="ic" aria-hidden="true">
+                <use href="#i-layers" />
+              </svg>Karten</span><span><svg class="ic" aria-hidden="true">
+                <use href="#i-calendar" />
+              </svg>Kalender</span><span><svg class="ic" aria-hidden="true">
+                <use href="#i-list-checks" />
+              </svg>Aufgaben</span><span><svg class="ic" aria-hidden="true">
+                <use href="#i-graduation-cap" />
+              </svg>Lernen</span><span><svg class="ic" aria-hidden="true">
+                <use href="#i-sparkles" />
+              </svg>KI fragen</span></div>
+          <div class="side"><span class="find"><svg class="ic" aria-hidden="true">
+                <use href="#i-search" />
+              </svg>Suchen</span><span class="dir open"><svg class="ic" aria-hidden="true">
+                <use href="#i-chevron-right" />
+              </svg>Biologie</span><span class="on">Fotosynthese</span><span>Pflanzenzellen</span><span>Laborbericht</span><span class="dir"><svg class="ic" aria-hidden="true">
+                <use href="#i-chevron-right" />
+              </svg>Sprachen</span><span class="dir"><svg class="ic" aria-hidden="true">
+                <use href="#i-chevron-right" />
+              </svg>Projekte</span><span class="dir"><svg class="ic" aria-hidden="true">
+                <use href="#i-chevron-right" />
+              </svg>Chemie</span></div>
+          <div class="page"><b class="ttl">Fotosynthese</b><span class="tag">#flashcards/biologie</span>
+            <p>Pflanzen machen aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Siehe <span class="lnk">Pflanzenzellen</span>.</p>
+            <p class="fx">6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂</p>
+            <b class="sub">Lichtreaktionen</b>
+            <p>Wo finden sie statt?<i>::</i>In der Thylakoidmembran</p>
+            <p>Sie spalten <mark>Wasser</mark> und setzen Sauerstoff frei.</p>
+            <b class="sub">Calvin-Zyklus</b>
+            <p>Was stellt er her?<i>::</i>Vorstufen von Zucker (G3P)</p>
+            <p class="todo"><span><svg class="ic" aria-hidden="true">
+                  <use href="#i-check" />
+                </svg></span>Diagramm zeichnen</p>
+          </div>
+          <div class="info"><b>Gliederung</b><span>Lichtreaktionen</span><span>Calvin-Zyklus</span><b>Verlinkt von</b><span class="lnk">Pflanzenzellen</span><span class="lnk">Laborbericht</span><b>Eigenschaften</b><span>fach: Biologie</span><span>exam: 2027-01-22</span></div>
+        </div>
+        <p class="small mid">Der App nachgezeichnet, mit Beispielnotizen.</p>
+      </div>
+    </section>
+
+    <section class="band pale" id="learn">
+      <div class="in">
+        <div class="two">
+          <div>
+            <div class="pic" id="pic">
+              <svg viewBox="0 0 600 440" role="img" aria-label="Zeichnung einer Pflanzenzelle mit beschrifteten Teilen">
+                <path d="M70 70 300 38 535 78 562 350 320 412 52 364Z" fill="#5f9e4c" stroke="#3b7431" stroke-width="5"
+                  stroke-linejoin="round" />
+                <path d="M92 90 300 60 514 97 538 334 318 390 76 346Z" fill="#a8d67d" />
+                <path d="M92 90 300 60 514 97 516 116 300 82 90 114Z" fill="#c4e79b" />
+                <path
+                  d="M118 190C120 118 220 108 292 128 350 146 352 262 318 312 274 358 152 346 128 292 114 262 116 224 118 190Z"
+                  fill="#8fc9e6" />
+                <path d="M134 196C138 142 214 130 268 140 206 148 162 172 152 250 140 238 132 220 134 196Z"
+                  fill="#c1e4f4" />
+                <circle cx="430" cy="180" r="68" fill="#8a5a9e" />
+                <path d="M374 142A68 68 0 0 1 470 125 78 78 0 0 0 374 142Z" fill="#b58ac6" />
+                <circle cx="446" cy="222" r="17" fill="#643a78" />
+                <g fill="#2f7d3a" stroke="#1d5a27" stroke-width="3">
+                  <ellipse cx="410" cy="298" rx="42" ry="20" transform="rotate(-12 410 298)" />
+                  <ellipse cx="498" cy="282" rx="28" ry="15" transform="rotate(60 498 282)" />
+                  <ellipse cx="352" cy="100" rx="32" ry="14" transform="rotate(8 352 100)" />
+                </g>
+                <g stroke="#8ed06f" stroke-width="4" stroke-linecap="round">
+                  <path d="M388 304 390 294M404 302 406 290M420 299 422 287M338 102 339 94M354 104 355 96" />
+                </g>
+                <g font-family="Atkinson Next,system-ui,sans-serif" font-size="27" font-weight="700"
+                  text-anchor="middle"><text x="224" y="244" fill="#12384c">Vakuole</text><text x="430" y="188"
+                    fill="#fff">Zellkern</text><text x="414" y="354" fill="#17391a">Chloroplast</text>
+                  <path d="M108 40 124 66" stroke="#1f4a1c" stroke-width="3" /><text x="96" y="32"
+                    style="fill:light-dark(#17391a,#d6efc8)">Zellwand</text>
+                </g>
+              </svg>
+            </div>
+            <pre class="src" id="src" aria-live="polite"></pre>
+          </div>
+          <div>
+            <h2>Deck eine Beschriftung zu, und sie wird zur Frage</h2>
+            <p>Zeichne Kästchen über ein Bild in deinen Notizen, zum Beispiel ein Diagramm oder ein Foto der Wandtafel. Jedes Kästchen ist eine eigene Karteikarte. Probier es aus: Klick auf ein Kästchen.</p>
+            <p>Für alles andere genügt eine Zeile mit <code>::</code> zwischen Frage und Antwort. Die Karte bleibt in der Notiz, in der du es gelernt hast.</p>
+          </div>
+        </div>
+        <div class="shows">
+          <div>
+            <h3>Jedes «Gut» verschafft dir mehr Zeit</h3>
+            <div class="steps"><span style="flex-grow:2"><b>Neu</b></span><span style="flex-grow:3"><b>10
+                  min</b></span><span style="flex-grow:3"><b>2 Tage</b></span><span style="flex-grow:4"><b>11 Tage</b></span><span style="flex-grow:5"><b>6 Wochen</b></span><span style="flex-grow:6"><b>5 Monate</b></span></div>
+            <p class="small">So kommt eine neue Karte mit FSRS zurück, wenn du jedes Mal «Gut» antwortest.</p>
+          </div>
+          <div>
+            <h3>Biologieprüfung am 22. Januar</h3>
+            <div class="plan" role="img"
+              aria-label="Zwölf Lerntage, vier davon geschafft, dann zwei freie Tage vor der Prüfung"><span
+                class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span
+                class="now"></span><span class=""></span><span class=""></span><span class=""></span><span
+                class=""></span><span class=""></span><span class=""></span><span class=""></span><span
+                class="rest"></span><span class="rest"></span></div>
+            <p class="small"><strong>Heute: 12 neue Karten.</strong> Noch 96, und an den letzten zwei Tagen kommen keine neuen dazu. Ein Beispiel.</p>
+          </div>
+        </div>
+        <div class="facts">
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-repeat" />
+            </svg>
+            <h3>Zur richtigen Zeit gefragt</h3>
+            <p>Karten, die du kannst, kommen später zurück, schwierige früher. Wähle den neueren Plan FSRS oder den aus dem Plugin von Obsidian.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-package" />
+            </svg>
+            <h3>Anki-Stapel, hin und zurück</h3>
+            <p>Importiere einen Stapel mit Terminen und Bildern. Importiere ihn nochmals, um Änderungen zu holen, und exportiere, wann du willst.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-graduation-cap" />
+            </svg>
+            <h3>Bereit für die Prüfung</h3>
+            <p>Gib das Datum ein. Topaz sagt dir, wie viele neue Karten du pro Tag lernen musst, damit du zwei Tage vorher alle kannst.
+            </p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-layers" />
+            </svg>
+            <h3>Kapitel für Kapitel</h3>
+            <p>Die Überschriften einer Notiz werden zu Unterstapeln. So kannst du nur React lernen und HTML auf morgen verschieben.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-headphones" />
+            </svg>
+            <h3>Zum Anhören</h3>
+            <p>Hör dir einen Stapel an: zuerst die Frage, dann die Antwort, wenn du bereit bist.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-users" />
+            </svg>
+            <h3>Für die ganze Klasse</h3>
+            <p>Teile eine Notiz oder ein ganzes Kapitel mit einem Link. Die anderen lesen nur und brauchen kein Konto.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="day">
+      <div class="in two">
+        <div>
+          <h2>Lektionen, freie Zeit und Aufgaben auf einer Seite</h2>
+          <p>Topaz zeigt deine Kalender neben dem, was fällig ist, und die Lücken dazwischen.</p>
+          <span class="next">Als Nächstes: Physik in 25 min, Zimmer 204</span>
+          <ul class="list">
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-school" />
+              </svg><b>Auch der Kalender der Schule</b>Nextcloud und andere CalDAV-Konten, oder ein veröffentlichter Link aus Outlook, Microsoft 365 oder Google.</li>
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-notebook-pen" />
+              </svg><b>Eine Notiz für jede Lektion</b>Ein Klick genügt, mit Fach, Datum, Zimmer und einem Link zur Lektion davor.</li>
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-clock" />
+              </svg><b>Aufgaben finden ihre Zeit</b>Zieh eine auf eine freie Stunde. Sie bleibt in der Notiz, in der du sie geschrieben hast.</li>
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-keyboard" />
+              </svg><b>«Matheprüfung Freitag 10:00 Zimmer 204»</b>Eine Zeile genügt für einen neuen Termin, auf Deutsch oder Englisch.
+            </li>
+          </ul>
+        </div>
+        <div>
+          <div class="day">
+            <div class="hours" id="hours" aria-hidden="true"></div>
+            <div class="slots" id="slots"></div>
+          </div>
+          <p class="small">Ein Beispieltag.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band pale" id="pen">
+      <div class="in two">
+        <div>
+          <h2>Schreib von Hand, direkt in deinen Notizen</h2>
+          <p>Manches ist schneller gezeichnet als getippt. Öffne in einer Notiz ein Blatt Papier, schreib darauf, und es bleibt dort. Probier es auf diesem hier aus.</p>
+          <ul class="list">
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-pen-line" />
+              </svg><b>Stift, Finger oder Maus</b>Drück den Stift fester, und die Linie wird breiter. Mit Leuchtstift, Radierer und geraden Pfeilen und Kästchen.</li>
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-lasso" />
+              </svg><b>Verschiebe, was du geschrieben hast</b>Zieh eine Linie darum herum. Dann kannst du es verschieben, vergrössern oder umfärben.</li>
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-hand" />
+              </svg><b>Platz für deine Hand</b>Sobald du einen Stift benutzt, schreibt nur noch der Stift. Finger blättern.</li>
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-image" />
+              </svg><b>Immer noch deine eigene Datei</b>Jede Seite ist ein normales SVG-Bild in deinem Ordner. Auch andere Programme zeigen es an.</li>
+          </ul>
+        </div>
+        <div class="paper">
+          <div class="pens" role="group" aria-label="Werkzeuge"><button data-tool="pen" aria-pressed="true">Stift</button><button
+              data-tool="marker" aria-pressed="false">Leuchtstift</button><button data-tool="erase"
+              aria-pressed="false">Radierer</button><button id="clean">Leeren</button></div>
+          <svg id="sheet" viewBox="0 0 560 400" role="img"
+            aria-label="Ein kariertes Blatt mit einer Skizze: Licht der Sonne fällt auf ein Blatt, das Zucker herstellt">
+            <pattern id="squares" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M19.5 0V19.5H0" fill="none" stroke="#cfdae6" />
+            </pattern>
+            <rect width="560" height="400" fill="url(#squares)" />
+            <g id="below" fill="none" stroke="#ffe56b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M416 307C450 302 500 304 532 297" />
+            </g>
+            <g id="ink" fill="none" stroke="#191c1c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <g stroke="#d66e0a"><path d="M96 58C122 54 136 74 130 96 124 120 92 126 74 108 56 88 68 60 98 57" /><path d="M99 40 98 22" /><path d="M136 58 150 45" /><path d="M147 92 166 94" /><path d="M132 124 144 138" /><path d="M94 134 92 152" /><path d="M56 118 42 130" /><path d="M48 84 30 82" /><path d="M64 52 52 38" /></g>
+              <g transform="translate(186 64) rotate(14)"><path d="M0 0C-1 12 0 24 1 35 6 36 10 35 15 34" /><path d="M24 15C23 22 24 30 25 36" /><path d="M24 4 24.5 4.5" /><path d="M46 19C39 12 31 19 32 27 33 37 42 38 47 32" /><path d="M56 -1C55 12 56 24 56 36" /><path d="M56 24C60 14 70 14 70 24 70 29 70 32 71 36" /><path d="M84 4C83 14 83 24 84 31 85 37 90 36 93 33" /><path d="M76 14C82 13 88 13 93 12" /></g>
+              <path d="M168 126C204 142 232 158 262 182" /><path d="M244 183C252 184 258 184 263 183 262 176 260 170 256 163" />
+              <g stroke="#1c8246"><path d="M268 270C262 214 306 176 384 182 390 246 344 290 268 270" /><path d="M250 296C284 262 316 232 360 204" /><path d="M296 252C296 240 296 230 294 218" /><path d="M322 230C322 219 322 210 320 200" /><path d="M300 249C312 252 324 252 336 250" /><path d="M326 227C338 230 348 229 360 226" /></g>
+              <path d="M378 256C388 262 396 268 406 278" /><path d="M392 279C398 280 402 280 407 279 407 273 406 269 403 264" />
+              <g transform="translate(408 284) rotate(-3)"><path d="M0 2C6 2 12 1 18 0 13 12 7 23 1 35 8 34 14 34 20 34" /><path d="M29 15C28 24 28 36 36 36 42 36 44 28 44 15" /><path d="M44 15C44 24 44 30 46 36" /><path d="M66 19C59 12 51 19 52 27 53 37 62 38 67 32" /><path d="M75 -1C74 12 75 24 75 36" /><path d="M88 15C84 20 80 24 76 27 81 29 85 33 89 36" /><path d="M95 26C102 26 108 24 107 19 105 13 95 14 94 25 93 37 104 38 109 31" /><path d="M117 15C116 24 117 30 117 36" /><path d="M117 25C119 17 124 14 130 17" /></g>
+            </g>
+          </svg>
+          <p class="small" id="penSaid" aria-live="polite">Schreib darauf. Nichts verlässt deinen Browser.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="files">
+      <div class="in">
+        <h2>Jede Notiz ist eine Datei, die du auch ohne Topaz öffnen kannst</h2>
+        <p>Topaz schreibt dasselbe Format wie Obsidian. Du kannst beide im selben Ordner benutzen oder Obsidian gar nie installieren.
+        </p>
+        <div class="files">
+          <div class="tree" id="tree" role="group" aria-label="Beispieldateien"></div>
+          <div class="view" id="view" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band pale">
+      <div class="in two">
+        <div>
+          <h2>Eine KI, die fragt, bevor sie schreibt</h2>
+          <p>Verbinde Claude, Gemini, OpenAI oder ein Modell auf deinem eigenen Server. Die KI kann deine Notizen durchsuchen, dich abfragen, Karten entwerfen und Änderungen vorschlagen. Du siehst zuerst jede Zeile, und nichts wird geschrieben, bis du zustimmst.</p>
+          <p>Lass sie aus, und kein Text geht an eine KI. Wenn du sie benutzt, schwärzt Topaz vor dem Senden, was wie ein Passwort aussieht. Alles erkennt es nicht.</p>
+        </div>
+        <div class="chat">
+          <p class="said">Fehlt etwas in meiner Notiz über Fotosynthese?</p>
+          <p style="margin:0 0 14px">Deine Notiz erwähnt den Calvin-Zyklus, sagt aber nicht, wo er stattfindet. Ich schlage diese Änderung vor:</p>
+          <div class="diff">
+            <div class="del">− Der Calvin-Zyklus stellt Zucker her.</div>
+            <div class="add">+ Der Calvin-Zyklus stellt Zucker her. Er läuft im Stroma ab, mit Energie aus den Lichtreaktionen.</div>
+          </div>
+          <div class="row" id="ask"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band own" id="own">
+      <div class="in">
+        <h2>Dein Server, dein Ordner, deine Notizen</h2>
+        <p>Es gibt keine Firma Topaz dazwischen und nichts, wo du dich registrieren musst. Die App spricht mit deinem Server, und dein Server mit deinem Ordner.</p>
+        <div class="way">
+          <div><svg class="ic" aria-hidden="true">
+              <use href="#i-monitor-smartphone" />
+            </svg><b>Deine Geräte</b>PC, Tablet, Handy</div><svg viewBox="0 0 56 24" aria-hidden="true">
+            <path d="M6 12H48M40 5 48 12 40 19" fill="none" stroke="#fff" stroke-width="2.5" />
+          </svg>
+          <div><svg class="ic" aria-hidden="true">
+              <use href="#i-server" />
+            </svg><b>Topaz</b>auf deinem Computer oder Server</div><svg viewBox="0 0 56 24" aria-hidden="true">
+            <path d="M6 12H48M40 5 48 12 40 19" fill="none" stroke="#fff" stroke-width="2.5" />
+          </svg>
+          <div><svg class="ic" aria-hidden="true">
+              <use href="#i-folder" />
+            </svg><b>Dein Ordner</b>auch dort, oder in Nextcloud</div>
+        </div>
+        <div class="facts">
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-wifi-off" />
+            </svg>
+            <h3>Geht auch ohne Verbindung</h3>
+            <p>Jedes Gerät hat eine Kopie aller Notizen. Schreib im Zug, und Topaz gleicht später ab.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-git-merge" />
+            </svg>
+            <h3>Nie still überschrieben</h3>
+            <p>Wenn zwei Geräte dieselbe Zeile ändern, bleiben beide Fassungen erhalten. Ältere Fassungen einer Notiz lassen sich zurückholen.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-archive-restore" />
+            </svg>
+            <h3>Jede Nacht gesichert</h3>
+            <p>Jede Kopie wird geöffnet und geprüft. Eine verschlüsselte kann an einen zweiten Ort gehen.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-shield" />
+            </svg>
+            <h3>Nichts von Fremden geladen</h3>
+            <p>Bilder aus dem Internet werden in Notizen nicht geladen. So erfährt niemand, wann du sie liest.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="in">
+        <div class="two">
+          <div>
+            <h2>Auch im Serverraum zu Hause</h2>
+            <p>Runbooks mit Startknopf und Protokoll, Befehle mit Lücken zum Ausfüllen und eine Warnung, bevor ein Zertifikat abläuft.</p>
+            <p>Skripte können Zeilen in die heutige Notiz schreiben, und KI-Werkzeuge wie Claude Code können über MCP die Ordner durchsuchen, die du erlaubst.</p>
+          </div>
+          <pre class="term"><i># eine Zeile in der heutigen Notiz</i>
+topaz add Disk ersetzt, Rebuild läuft
+<i># die Ausgabe eines Befehls</i>
+df -h | topaz add -c Speicherplatz
+<i># eine Aufgabe mit Datum</i>
+topaz task -d 2027-01-10 Zertifikat erneuern</pre>
+        </div>
+        <ul class="all" id="all" aria-label="Weitere Funktionen"></ul>
+      </div>
+    </section>
+
+    <section class="band last" id="install">
+      <div class="in two" style="align-items:start">
+        <div>
+          <h2>Auf deinem Computer, oder auf einem Server für alle Geräte</h2>
+          <ol style="margin-top:26px">
+            <li>
+              <h3>Lade die App für einen Computer herunter</h3>
+              <p>Für Windows, macOS und Linux. Wähle einen Ordner und schreib los: ohne Konto, ohne Server.
+                <a href="https://github.com/amschibli/topaz/blob/main/docs/desktop.md">Windows und macOS warnen beim ersten Start. Hier steht, was zu tun ist (Englisch).</a></p>
+              <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest">Topaz herunterladen</a></div>
+            </li>
+            <li>
+              <h3>Oder betreib es mit Docker auf einem Server</h3>
+              <p>Der letzte Befehl zeigt einen Einrichtungscode. Öffne localhost:18000, gib ihn ein, und lade deine Notizen hoch oder fang leer an. <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">Danach kommt es aufs Handy, auch ohne eigene Domain (Englisch).</a></p>
+              <div class="cmd">
+                <pre class="term" id="docker"></pre><button class="copy">Kopieren</button>
+              </div>
+            </li>
+            <li>
+              <h3>Oder schau dich nur um, mit erfundenen Notizen</h3>
+              <p>Braucht Git und Node 24. Führ das hier aus, öffne localhost:18000 und melde dich mit demo und demo-password an.</p>
+              <div class="cmd">
+                <pre class="term">git clone https://github.com/amschibli/topaz topaz-demo
+cd topaz-demo
+npm install
+npm run demo</pre><button class="copy">Kopieren</button>
+              </div>
+            </li>
+          </ol>
+        </div>
+        <div class="know">
+          <h3>Gut zu wissen</h3>
+          <ul>
+            <li>Die App für einen Computer läuft allein. Für mehrere Geräte brauchst du einen Computer oder Server, der eingeschaltet bleibt. Deine Notizen können auch dort liegen, oder in Nextcloud oder auf einem anderen WebDAV-Server.</li>
+            <li>Für das Handy braucht Topaz einen Server und eine Adresse mit HTTPS. Die Anleitung zeigt, wie du sie mit Tailscale bekommst, oder mit nginx, Caddy und Traefik.</li>
+            <li>Eine KI ist nicht dabei. Claude, Gemini und OpenAI brauchen einen API-Schlüssel, und der kostet Geld. Ein eigenes Modell nicht.</li>
+            <li>Dateien von Word, PowerPoint und Canvas kannst du in Topaz lesen, aber nicht bearbeiten.</li>
+            <li>Die App spricht Deutsch und Englisch, die Anleitungen sind auf Englisch.</li>
+            <li>Sie ist kostenlos und quelloffen, unter der AGPL 3.0. <a href="https://github.com/amschibli/topaz">Lies den Code auf GitHub</a>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="in">
+      <p><strong>Topaz</strong> · Freie Software, AGPL-3.0 · <a href="https://github.com/amschibli/topaz">Quellcode auf GitHub</a></p>
+      <p>Nicht verbunden mit Obsidian, Anki oder Nextcloud. Diese Seite lädt nichts von anderen Websites.</p>
+      <p><a href="#top">Nach oben</a></p>
+    </div>
+  </footer>
+
+  <script>
+    {
+      // Put the address of the public repository here.
+      const REPO = 'https://github.com/amschibli/topaz'
+      const $ = id => document.getElementById(id)
+
+      // The face of the gem: the same text as a note and as cards.
+      const CARDS = [['Wo findet die Fotosynthese statt?', 'In den Chloroplasten'], ['Der [...] enthält die DNA einer Zelle.', 'Der Zellkern enthält die DNA einer Zelle.']]
+      const NOTE = `<div class="note"><b># Pflanzenzellen</b><br><i>#flashcards/biologie</i><br><br>Wo findet die Fotosynthese statt?<i>::</i>In den Chloroplasten<br><br>Der <mark>==Zellkern==</mark> enthält die DNA einer Zelle.</div>`
+      let at = 0, open = false
+      const face = mode => {
+        $('tNote').setAttribute('aria-pressed', mode === 'note'); $('tCard').setAttribute('aria-pressed', mode === 'card')
+        if (mode === 'note') return void ($('face').innerHTML = NOTE + '<div class="count">Ein Text, 2 Karten</div>')
+        const [q, a] = CARDS[at]
+        $('face').innerHTML = `<div class="study" aria-live="polite"><p>${q}</p>${open ? `<p class="a">${a}</p>` : ''}</div>` + (open
+          ? `<div class="rate">${[['Nochmal', '1 min'], ['Schwer', '6 min'], ['Gut', '10 min'], ['Einfach', '8 Tage']].map(([n, w]) => `<button>${n}<small>${w}</small></button>`).join('')}</div>`
+          : '<button class="show">Antwort zeigen</button>') + `<div class="count">Karte ${at + 1} von ${CARDS.length}</div>`
+      }
+      $('tNote').onclick = () => face('note')
+      $('tCard').onclick = () => face('card')
+      $('face').onclick = e => {
+        if (!e.target.closest('button')) return
+        if (open) at = (at + 1) % CARDS.length
+        open = !open
+        face('card')
+        if (!e.detail) $('face').querySelector('button').focus({preventScroll: true})
+      }
+      face('card')
+
+      // The gem turns a little towards the mouse.
+      const gem = document.querySelector('.gem'), hero = document.querySelector('.hero')
+      if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
+        hero.addEventListener('pointermove', e => {
+          const r = hero.getBoundingClientRect()
+          gem.style.setProperty('--x', ((e.clientX - r.left) / r.width - .5).toFixed(3))
+          gem.style.setProperty('--y', ((e.clientY - r.top) / r.height - .5).toFixed(3))
+        })
+        hero.addEventListener('pointerleave', () => {gem.style.setProperty('--x', 0); gem.style.setProperty('--y', 0)})
+      }
+      // The menu on phones closes after a choice, a click beside it or Escape.
+      const menu = document.querySelector('.menu')
+      document.addEventListener('click', e => {if (menu.open && (!menu.contains(e.target) || e.target.closest('a'))) menu.open = false})
+      menu.addEventListener('keydown', e => {if (e.key === 'Escape') {menu.open = false; menu.firstElementChild.focus()} })
+
+      // Boxes over the picture, in pixels of the drawing.
+      const BOXES = [['Vakuole', 166, 212, 116, 44], ['Zellkern', 372, 158, 116, 42], ['Chloroplast', 332, 326, 164, 40], ['Zellwand', 32, 6, 130, 36]]
+      const pct = (n, all) => Math.round(n / all * 1000) / 10
+      const shown = new Set()
+      const boxes = BOXES.map(([name, x, y, w, h], i) => {
+        const b = document.createElement('button')
+        b.style.cssText = `left:${pct(x, 600)}%;top:${pct(y, 440)}%;width:${pct(w, 600)}%;height:${pct(h, 440)}%`
+        b.onclick = () => {if (!shown.delete(i)) shown.add(i); paint(i)}
+        $('pic').append(b)
+        return b
+      })
+      const paint = last => {
+        const next = BOXES.findIndex((_, i) => !shown.has(i))
+        boxes.forEach((b, i) => {
+          b.className = 'box' + (shown.has(i) ? ' open' : i === next ? ' ask' : '')
+          b.textContent = i === next ? '?' : ''
+          b.setAttribute('aria-label', shown.has(i) ? `${BOXES[i][0]}. Wieder zudecken` : `Verdeckte Beschriftung ${i + 1}. Zeigen`)
+        })
+        const [name, x, y, w, h] = BOXES[last]
+        $('src').textContent = 'In deiner Notiz:\n![[pflanzenzelle.png]]\n' + (shown.has(last) ? `- ==${name}== %%box ${pct(x, 600)} ${pct(y, 440)} ${pct(w, 600)} ${pct(h, 440)}%%` : '- eine Zeile pro Kästchen')
+      }
+      paint(0)
+
+      // The example day, from 8 to 16 o'clock.
+      const FROM = 8, TO = 16
+      const hour = s => {const [h, m] = s.split(':').map(Number); return h + m / 60}
+      const top = h => (h - FROM) / (TO - FROM) * 100
+      const DAY = [['08:15', '09:45', 'Biologie', 'Labor 2', '#3044e4'], ['10:15', '11:45', 'Physik', 'Zimmer 204', '#0f766e'], ['11:45', '13:00', 'Frei bis 13:00', '', ''], ['13:00', '14:00', '24 Biologiekarten lernen', 'Aus deinen Aufgaben geplant', '#7a3fc4'], ['14:30', '15:15', 'Zahnarzt', '', '#bd2950']]
+      $('hours').innerHTML = Array.from({length: TO - FROM + 1}, (_, i) => `<span style="top:${top(FROM + i)}%">${FROM + i}:00</span>`).join('')
+      $('slots').innerHTML = Array.from({length: TO - FROM + 1}, (_, i) => `<hr style="top:${top(FROM + i)}%">`).join('') + DAY.map(([a, b, name, where, c]) =>
+        `<div class="ev ${c ? '' : 'free'}" style="top:${top(hour(a))}%;height:${top(hour(b)) - top(hour(a))}%;--c:${c}"><strong>${name}</strong>${c ? `${a} – ${b}${where && ', ' + where}` : ''}</div>`).join('')
+
+      // The sheet of paper.
+      const sheet = $('sheet'), pens = document.querySelectorAll('.pens [data-tool]')
+      let tool = 'pen', stroke = null
+      for (const b of pens) b.onclick = () => {
+        tool = b.dataset.tool
+        for (const p of pens) p.setAttribute('aria-pressed', p === b)
+      }
+      $('clean').onclick = () => {$('ink').innerHTML = ''; $('below').innerHTML = ''; $('penSaid').textContent = 'Ein leeres Blatt. Es gehört dir.'}
+      const spot = e => {const r = sheet.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 560, (e.clientY - r.top) / r.height * 400].map(n => Math.round(n * 10) / 10)}
+      // Curves through the middle of each two points look like ink, not like corners.
+      const curve = p => p.length < 2 ? `M${p[0]}l.1 0` : `M${p[0]}` + p.slice(1).map(([x, y], i) => `Q${p[i]} ${(p[i][0] + x) / 2} ${(p[i][1] + y) / 2}`).join('') + `L${p.at(-1)}`
+      const rub = e => {
+        for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) {
+          const hit = document.elementFromPoint(e.clientX + dx, e.clientY + dy)
+          if (hit?.matches('#ink path, #below path')) hit.remove()
+        }
+      }
+      sheet.addEventListener('pointerdown', e => {
+        if (stroke || (e.pointerType === 'mouse' && e.button)) return
+        e.preventDefault()
+        sheet.setPointerCapture(e.pointerId)
+        stroke = {id: e.pointerId, points: [spot(e)], path: null}
+        if (tool === 'erase') return rub(e)
+        stroke.path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        stroke.path.setAttribute('d', curve(stroke.points))
+        $(tool === 'pen' ? 'ink' : 'below').append(stroke.path)
+      })
+      sheet.addEventListener('pointermove', e => {
+        if (stroke?.id !== e.pointerId) return
+        for (const p of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+          if (tool === 'erase') rub(p); else stroke.points.push(spot(p))
+        }
+        stroke.path?.setAttribute('d', curve(stroke.points))
+      })
+      for (const end of ['pointerup', 'pointercancel']) sheet.addEventListener(end, e => {
+        if (stroke?.id !== e.pointerId) return
+        if (stroke.path) $('penSaid').textContent = 'In Topaz kommt diese Seite mit «Speichern und schliessen» in deine Notiz.'
+        stroke = null
+      })
+
+      // The files.
+      const node = (x, y, w, t, c) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="8" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x + w / 2}" y="${y + 34}" text-anchor="middle" font-size="19" fill="var(--ink)">${t}</text>`
+      const FILES = [
+        ['Fotosynthese.md', 'Eine Notiz', `<h3>Fotosynthese</h3><p>Pflanzen machen aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Das geschieht in den <mark>Chloroplasten</mark>, siehe <span class="lnk">Pflanzenzellen</span>.</p><blockquote><b>Für die Prüfung</b><br>Die zwei Phasen kennen: Lichtreaktionen und Calvin-Zyklus.</blockquote><p class="small">Links, Tags, Tabellen, Formeln, Diagramme und Code mit Farben. Ein Graph zeigt, wie deine Notizen zusammenhängen.</p>`],
+        ['Biologie.canvas', 'Ein Canvas von Obsidian', `<h3>Biologie</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: Licht führt zu den Lichtreaktionen, dann zum Calvin-Zyklus, dann zu Zucker"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Licht', 'var(--dim)')}${node(190, 20, 180, 'Lichtreaktionen', 'var(--accent)')}${node(330, 143, 180, 'Calvin-Zyklus', 'var(--accent)')}${node(60, 143, 140, 'Zucker', 'var(--dim)')}</svg><p class="small">Karten, Notizen, Bilder, Gruppen und Pfeile. Zum Anschauen, nicht zum Bearbeiten.</p>`],
+        ['Prüfungen.base', 'Eine Tabelle aus Notizen', `<h3>Prüfungen</h3><table><thead><tr><th>Notiz</th><th>Datum</th><th>Zimmer</th></tr></thead><tbody><tr><td class="lnk">Mathe</td><td>15. Jan.</td><td>204</td></tr><tr><td class="lnk">Biologie</td><td>22. Jan.</td><td>Labor 2</td></tr><tr><td class="lnk">Physik</td><td>5. Feb.</td><td>204</td></tr></tbody></table><p class="small">Sie liest die Eigenschaften deiner Notizen und folgt jeder Änderung. Ein Klick auf eine Spalte sortiert.</p>`],
+        ['Vorlesung 4.pdf', 'Ein PDF mit deinen Markierungen', `<h3>Vorlesung 4, Seite 12</h3><p>Die Lichtreaktionen finden in der Thylakoidmembran statt. <mark>Wasser wird gespalten, und Sauerstoff wird frei.</mark> Die Energie wird in ATP und NADPH gespeichert.</p><blockquote>«Wasser wird gespalten, und Sauerstoff wird frei.»<br><span class="lnk">Vorlesung 4, Seite 12</span></blockquote><p class="small">Markiere, zeichne und schreib in PDFs. Ein Zitat kommt mit einem Link zu seiner Seite in deine Notiz, und die Markierungen werden im PDF selbst gespeichert.</p>`],
+        ['Laborbericht.md', 'Aufgaben in einer Notiz', `<h3>Laborbericht</h3><ul><li><label><input type="checkbox" id="k1" checked> Ergebnisse aufschreiben</label></li><li><label><input type="checkbox" id="k2"> Diagramm zeichnen 📅 2027-01-11</label></li><li><label><input type="checkbox" id="k3"> Ana: Fotos schicken</label></li></ul><p class="small">Alle offenen Aufgaben stehen auch auf einer Seite, nach Datum sortiert. Die der anderen sind nach Namen geordnet.</p>`],
+      ]
+      const show = i => {
+        $('view').innerHTML = FILES[i][2]
+          ;[...$('tree').children].forEach((b, n) => b.setAttribute('aria-pressed', n === i))
+      }
+      const ICONS = ['notebook-text', 'workflow', 'table-2', 'file-text', 'list-checks']
+      $('tree').innerHTML = FILES.map(([n, what], i) => `<button><svg class="ic" aria-hidden="true"><use href="#i-${ICONS[i]}"/></svg><span><b>${n}</b><small>${what}</small></span></button>`).join('')
+        ;[...$('tree').children].forEach((b, i) => {b.onclick = () => show(i)})
+      show(0)
+
+      // The suggestion of the AI.
+      const ask = done => {
+        $('ask').innerHTML = done ? `<span role="status">${done}</span><button class="btn">Nochmals</button>` : '<button class="btn main">Übernehmen</button><button class="btn">Verwerfen</button>'
+        const [a, b] = $('ask').querySelectorAll('button')
+        a.onclick = () => ask(done ? '' : 'In die Notiz geschrieben.')
+        if (b) b.onclick = () => ask('Nichts wurde geändert.')
+      }
+      ask('')
+
+      $('all').innerHTML = ['Eine Suche, die Tippfehler verzeiht', 'Suche nach Bedeutung, mit einem Modell auf deinem Server', 'Boards im Format von Kanban', 'Sprachnotizen, von einer KI abgetippt', 'Zwei Notizen nebeneinander, und Tabs', 'Vorlagen und eine Tagesnotiz', 'Webseiten ohne Werbung speichern', 'Word- und PowerPoint-Dateien lesen und zitieren', 'Erinnerungen auf dem Handy, mit Ruhezeiten', 'Ein Fokus-Timer und ein Tagesziel', 'Plugins, die nur dürfen, was du erlaubst', 'Wochenrückblick', 'Notizen für Sitzungen, die offene Aufgaben mitnehmen', 'Rechtschreibung und Grammatik mit deinem eigenen LanguageTool', 'Issues aus GitHub, GitLab und Forgejo', 'Mails, die zu Notizen oder Aufgaben werden', 'Deine eigenen Skripte als Befehle', 'Anmelden mit Fingerabdruck, Gesicht oder PIN', 'Ein Tastenkürzel für fast alles'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
+      $('docker').textContent = `mkdir topaz\ncd topaz\ncurl -fLO ${REPO.replace('github.com', 'raw.githubusercontent.com')}/main/examples/compose.yaml\ndocker compose up -d --wait\ndocker compose logs topaz`
+      for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
+        try {await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Kopiert'} catch {b.textContent = 'Markiere den Text, um ihn zu kopieren'}
+        setTimeout(() => {b.textContent = 'Kopieren'}, 2000)
+      }
+    }
+  </script>
+</body>
+
+</html>

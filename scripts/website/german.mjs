@@ -1,0 +1,211 @@
+/**
+ * Makes the German page, website/de/index.html, from the English one. Run `npm run website` after each change to the English page.
+ * A test fails if a text here is not on the page anymore, or if something on the German page is still English.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const at = path => fileURLToPath(new URL('../../website/' + path, import.meta.url))
+
+/** Line breaks do not matter. Very short texts have their surroundings with them, so that nothing else is changed. */
+export const TEXTS = [
+  // ---- Head ----
+  ['<html lang="en">', '<html lang="de-CH">'],
+  ['<title>Topaz notes app</title>', '<title>Topaz: Notizen-App</title>'],
+  ['Topaz is a free, self-hosted app for Markdown notes, flashcards and your calendar. Everything stays in plain files in a folder you own.', 'Topaz ist eine kostenlose App für Markdown-Notizen, Karteikarten und deinen Kalender, die du selbst betreibst. Alles bleibt in einfachen Dateien in deinem eigenen Ordner.'],
+  ['Topaz: notes, flashcards and calendar in a folder you own', 'Topaz: Notizen, Karteikarten und Kalender in deinem eigenen Ordner'],
+  ['A free app you run yourself. Your notes stay plain files.', 'Eine kostenlose App, die du selbst betreibst. Deine Notizen bleiben einfache Dateien.'],
+  ['<meta property="og:url" content="https://topaz-notes.app/">', '<meta property="og:url" content="https://topaz-notes.app/de/">'],
+  ['https://topaz-notes.app/preview.png', 'https://topaz-notes.app/preview-de.png'],
+  ['The golden gem of Topaz next to the words: Your notes, with the flashcards already in them', 'Der goldene Edelstein von Topaz neben den Worten: Deine Notizen, und die Karteikarten sind schon drin'],
+  ['<link rel="canonical" href="https://topaz-notes.app/">', '<link rel="canonical" href="https://topaz-notes.app/de/">'],
+  ['Marketing website for Topaz, a self-hosted app', 'German marketing website for Topaz, a self-hosted app'],
+  // ---- Navigation ----
+  ['Skip to the content', 'Zum Inhalt springen'],
+  ['aria-label="Main"', 'aria-label="Hauptmenü"'], ['aria-label="Menu"', 'aria-label="Menü"'],
+  ['>Learn</a>', '>Lernen</a>'], ['>Your day</a>', '>Dein Tag</a>'], ['>Pen</a>', '>Stift</a>'], ['>Files</a>', '>Dateien</a>'], ['>Privacy</a>', '>Privatsphäre</a>'],
+  ['>Install</a>', '>Installieren</a>'], ['>The app</a>', '>Die App</a>'],
+  ['<a href="de/" hreflang="de" lang="de">Deutsch</a>', '<a href="../" hreflang="en" lang="en">English</a>'],
+  // ---- Start ----
+  ['Your notes, with the flashcards already in them</h1>', 'Deine Notizen, und die Karteikarten sind schon drin</h1>'],
+  ['Topaz is a free app for notes, spaced repetition and your calendar. You run it yourself, and everything stays in plain files in a folder you own.', 'Topaz ist eine kostenlose App für Notizen, Karteikarten und deinen Kalender. Du betreibst sie selbst, und alles bleibt in einfachen Dateien in deinem eigenen Ordner.'],
+  ['>Get Topaz</a>', '>Topaz holen</a>'], ['See what it does</a>', 'Was es kann</a>'], ['View the code on GitHub</a>', 'Code auf GitHub ansehen</a>'],
+  ['aria-pressed="false">Note</button>', 'aria-pressed="false">Notiz</button>'], ['aria-pressed="true">Card</button>', 'aria-pressed="true">Karte</button>'],
+  // ---- The app ----
+  ['Notes, cards and calendar in one window', 'Notizen, Karten und Kalender in einem Fenster'],
+  ['It is a program for your computer. On a server of your own, it also runs in the browser and on your phone.', 'Topaz ist ein Programm für deinen Computer. Auf einem eigenen Server läuft es auch im Browser und auf dem Handy.'],
+  ['Drawing of the Topaz window: folders on the left, a note about photosynthesis in the middle, its outline and linked notes on the right', 'Zeichnung des Fensters von Topaz: links Ordner, in der Mitte eine Notiz über Fotosynthese, rechts ihre Gliederung und verlinkte Notizen'],
+  ['</svg>Home</span>', '</svg>Start</span>'], ['</svg>Notes</span>', '</svg>Notizen</span>'], ['</svg>Cards</span>', '</svg>Karten</span>'], ['</svg>Calendar</span>', '</svg>Kalender</span>'],
+  ['</svg>Tasks</span>', '</svg>Aufgaben</span>'], ['</svg>Learn</span>', '</svg>Lernen</span>'], ['</svg>Ask AI</span>', '</svg>KI fragen</span>'], ['</svg>Search</span>', '</svg>Suchen</span>'],
+  ['</svg>Biology</span>', '</svg>Biologie</span>'], ['</svg>Languages</span>', '</svg>Sprachen</span>'], ['</svg>Projects</span>', '</svg>Projekte</span>'], ['</svg>Science</span>', '</svg>Chemie</span>'],
+  ['<span class="on">Photosynthesis</span><span>Plant cells</span><span>Lab report</span>', '<span class="on">Fotosynthese</span><span>Pflanzenzellen</span><span>Laborbericht</span>'],
+  ['<b class="ttl">Photosynthesis</b><span class="tag">#flashcards/biology</span>', '<b class="ttl">Fotosynthese</b><span class="tag">#flashcards/biologie</span>'],
+  ['Plants turn light, water and CO₂ into glucose and oxygen. See <span class="lnk">Plant cells</span>.', 'Pflanzen machen aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Siehe <span class="lnk">Pflanzenzellen</span>.'],
+  ['<b class="sub">Light reactions</b>', '<b class="sub">Lichtreaktionen</b>'], ['<b class="sub">Calvin cycle</b>', '<b class="sub">Calvin-Zyklus</b>'],
+  ['Where do they take place?<i>::</i>In the thylakoid membrane', 'Wo finden sie statt?<i>::</i>In der Thylakoidmembran'],
+  ['They split <mark>water</mark> and release oxygen.', 'Sie spalten <mark>Wasser</mark> und setzen Sauerstoff frei.'],
+  ['What does it produce?<i>::</i>Sugar precursors (G3P)', 'Was stellt er her?<i>::</i>Vorstufen von Zucker (G3P)'],
+  ['</span>Draw the diagram</p>', '</span>Diagramm zeichnen</p>'],
+  ['<b>Outline</b><span>Light reactions</span><span>Calvin cycle</span><b>Linked from</b><span class="lnk">Plant cells</span><span class="lnk">Lab report</span><b>Properties</b><span>subject: Biology</span><span>exam: 2027-01-22</span>', '<b>Gliederung</b><span>Lichtreaktionen</span><span>Calvin-Zyklus</span><b>Verlinkt von</b><span class="lnk">Pflanzenzellen</span><span class="lnk">Laborbericht</span><b>Eigenschaften</b><span>fach: Biologie</span><span>exam: 2027-01-22</span>'],
+  ['Drawn after the app, with example notes.', 'Der App nachgezeichnet, mit Beispielnotizen.'],
+  // ---- Learning ----
+  ['Drawing of a plant cell with its parts named', 'Zeichnung einer Pflanzenzelle mit beschrifteten Teilen'],
+  ['>Vacuole</text>', '>Vakuole</text>'], ['>Nucleus</text>', '>Zellkern</text>'], ['>Chloroplast</text>', '>Chloroplast</text>'], ['>Cell wall</text>', '>Zellwand</text>'],
+  ['Cover a label, and it becomes a question', 'Deck eine Beschriftung zu, und sie wird zur Frage'],
+  ['Draw boxes over any picture in your notes, such as a diagram or a photo of the blackboard. Each box is a flashcard of its own. Try it: click a box.', 'Zeichne Kästchen über ein Bild in deinen Notizen, zum Beispiel ein Diagramm oder ein Foto der Wandtafel. Jedes Kästchen ist eine eigene Karteikarte. Probier es aus: Klick auf ein Kästchen.'],
+  ['For everything else, a line with <code>::</code> between question and answer is enough. The card stays in the note where you learned it.', 'Für alles andere genügt eine Zeile mit <code>::</code> zwischen Frage und Antwort. Die Karte bleibt in der Notiz, in der du es gelernt hast.'],
+  ['Each “Good” buys you more time', 'Jedes «Gut» verschafft dir mehr Zeit'],
+  ['<b>New</b></span>', '<b>Neu</b></span>'], ['<b>2 days</b>', '<b>2 Tage</b>'], ['<b>11 days</b>', '<b>11 Tage</b>'], ['<b>6 weeks</b>', '<b>6 Wochen</b>'], ['<b>5 months</b>', '<b>5 Monate</b>'],
+  ['When one new card comes back with FSRS, if you answer Good every time.', 'So kommt eine neue Karte mit FSRS zurück, wenn du jedes Mal «Gut» antwortest.'],
+  ['Biology exam on 22 January', 'Biologieprüfung am 22. Januar'],
+  ['Twelve days of learning, four of them done, then two free days before the exam', 'Zwölf Lerntage, vier davon geschafft, dann zwei freie Tage vor der Prüfung'],
+  ['<strong>Today: 12 new cards.</strong> 96 to go, and the last two days stay free of new ones. An example.', '<strong>Heute: 12 neue Karten.</strong> Noch 96, und an den letzten zwei Tagen kommen keine neuen dazu. Ein Beispiel.'],
+  ['Asked at the right time', 'Zur richtigen Zeit gefragt'],
+  ['Cards you know come back later, hard ones sooner. Choose the newer FSRS schedule or the one from Obsidian’s plugin.', 'Karten, die du kannst, kommen später zurück, schwierige früher. Wähle den neueren Plan FSRS oder den aus dem Plugin von Obsidian.'],
+  ['Anki decks, both ways', 'Anki-Stapel, hin und zurück'],
+  ['Import a deck with its due dates and pictures. Import it again to get changes, and export whenever you like.', 'Importiere einen Stapel mit Terminen und Bildern. Importiere ihn nochmals, um Änderungen zu holen, und exportiere, wann du willst.'],
+  ['Ready for the exam', 'Bereit für die Prüfung'],
+  ['Enter the date. Topaz says how many new cards to learn each day, so that all are known two days before.', 'Gib das Datum ein. Topaz sagt dir, wie viele neue Karten du pro Tag lernen musst, damit du zwei Tage vorher alle kannst.'],
+  ['Chapter by chapter', 'Kapitel für Kapitel'],
+  ['The headings of a note become subdecks, so you can study only React and leave HTML for tomorrow.', 'Die Überschriften einer Notiz werden zu Unterstapeln. So kannst du nur React lernen und HTML auf morgen verschieben.'],
+  ['Read aloud', 'Zum Anhören'],
+  ['Listen to a deck: first the question, then the answer when you are ready.', 'Hör dir einen Stapel an: zuerst die Frage, dann die Antwort, wenn du bereit bist.'],
+  ['For the whole class', 'Für die ganze Klasse'],
+  ['Share a note or a whole chapter with a link. Your classmates only read, and need no account.', 'Teile eine Notiz oder ein ganzes Kapitel mit einem Link. Die anderen lesen nur und brauchen kein Konto.'],
+  // ---- The day ----
+  ['Lessons, free time and tasks on one page', 'Lektionen, freie Zeit und Aufgaben auf einer Seite'],
+  ['Topaz puts your calendars next to what is due, and shows the gaps in between.', 'Topaz zeigt deine Kalender neben dem, was fällig ist, und die Lücken dazwischen.'],
+  ['Next: Physics in 25 min, room 204', 'Als Nächstes: Physik in 25 min, Zimmer 204'],
+  ['<b>Your school’s calendar too</b>Nextcloud and other CalDAV accounts, or a published link from Outlook, Microsoft 365 or Google.', '<b>Auch der Kalender der Schule</b>Nextcloud und andere CalDAV-Konten, oder ein veröffentlichter Link aus Outlook, Microsoft 365 oder Google.'],
+  ['<b>A note for each lesson</b>One click makes it, with subject, date, room and a link to the lesson before.', '<b>Eine Notiz für jede Lektion</b>Ein Klick genügt, mit Fach, Datum, Zimmer und einem Link zur Lektion davor.'],
+  ['<b>Tasks find their time</b>Drag one to a free hour. It stays in the note where you wrote it.', '<b>Aufgaben finden ihre Zeit</b>Zieh eine auf eine freie Stunde. Sie bleibt in der Notiz, in der du sie geschrieben hast.'],
+  ['<b>“Maths exam Friday 10:00 room 204”</b>One line is enough for a new event, in English or German.', '<b>«Matheprüfung Freitag 10:00 Zimmer 204»</b>Eine Zeile genügt für einen neuen Termin, auf Deutsch oder Englisch.'],
+  ['An example day.', 'Ein Beispieltag.'],
+  // ---- The pen ----
+  ['Write by hand, right in your notes', 'Schreib von Hand, direkt in deinen Notizen'],
+  ['Some things are quicker to draw than to type. Open a sheet of paper in a note, write on it, and it stays there. Try it on this one.', 'Manches ist schneller gezeichnet als getippt. Öffne in einer Notiz ein Blatt Papier, schreib darauf, und es bleibt dort. Probier es auf diesem hier aus.'],
+  ['<b>Pen, finger or mouse</b>Press the pen harder for a wider line. With a highlighter, an eraser, and arrows and boxes that come out straight.', '<b>Stift, Finger oder Maus</b>Drück den Stift fester, und die Linie wird breiter. Mit Leuchtstift, Radierer und geraden Pfeilen und Kästchen.'],
+  ['<b>Move what you wrote</b>Draw a line around it, then drag it elsewhere, resize it or change its color.', '<b>Verschiebe, was du geschrieben hast</b>Zieh eine Linie darum herum. Dann kannst du es verschieben, vergrössern oder umfärben.'],
+  ['<b>Room for your hand</b>Once you use a pen, only the pen writes. Fingers scroll.', '<b>Platz für deine Hand</b>Sobald du einen Stift benutzt, schreibt nur noch der Stift. Finger blättern.'],
+  ['<b>Still a file of your own</b>Each page is a normal SVG picture in your folder. Other programs show it, too.', '<b>Immer noch deine eigene Datei</b>Jede Seite ist ein normales SVG-Bild in deinem Ordner. Auch andere Programme zeigen es an.'],
+  ['aria-label="Tools"', 'aria-label="Werkzeuge"'], ['aria-pressed="true">Pen</button>', 'aria-pressed="true">Stift</button>'], ['>Highlighter</button>', '>Leuchtstift</button>'], ['>Eraser</button>', '>Radierer</button>'], ['>Clear</button>', '>Leeren</button>'],
+  ['A sheet of squared paper with a sketch: light from the sun falls on a leaf, which makes sugar', 'Ein kariertes Blatt mit einer Skizze: Licht der Sonne fällt auf ein Blatt, das Zucker herstellt'],
+  ['Write on it. Nothing leaves your browser.', 'Schreib darauf. Nichts verlässt deinen Browser.'],
+  // The handwriting of the sketch: "Licht" and "Zucker".
+  ['<path d="M0 0C-1 12 0 24 1 36" /><path d="M12 15C11 22 12 30 13 36" /><path d="M12 4 12.5 4.5" /><path d="M33 17C24 13 17 20 19 28 21 36 31 36 33 26" /><path d="M34 15C34 28 36 42 32 48 28 54 20 52 18 47" /><path d="M46 -1C45 12 46 24 46 36" /><path d="M46 24C50 14 60 14 60 24 60 29 60 32 61 36" /><path d="M74 4C73 14 73 24 74 31 75 37 80 36 83 33" /><path d="M66 14C72 13 78 13 83 12" />',
+    '<path d="M0 0C-1 12 0 24 1 35 6 36 10 35 15 34" /><path d="M24 15C23 22 24 30 25 36" /><path d="M24 4 24.5 4.5" /><path d="M46 19C39 12 31 19 32 27 33 37 42 38 47 32" /><path d="M56 -1C55 12 56 24 56 36" /><path d="M56 24C60 14 70 14 70 24 70 29 70 32 71 36" /><path d="M84 4C83 14 83 24 84 31 85 37 90 36 93 33" /><path d="M76 14C82 13 88 13 93 12" />'],
+  ['<g transform="translate(420 284) rotate(-3)"><path d="M14 17C6 12 0 16 2 21 4 26 14 25 13 31 12 37 3 37 0 33" /><path d="M23 15C22 24 22 36 30 36 36 36 38 28 38 15" /><path d="M38 15C38 24 38 30 40 36" /><path d="M62 17C53 13 46 20 48 28 50 36 60 36 62 26" /><path d="M63 15C63 28 65 42 61 48 57 54 49 52 47 47" /><path d="M86 18C77 13 70 20 72 28 74 38 84 36 86 25" /><path d="M87 15C86 24 86 32 90 36" /><path d="M99 15C98 24 99 30 99 36" /><path d="M99 25C101 17 106 14 112 17" />',
+    '<g transform="translate(408 284) rotate(-3)"><path d="M0 2C6 2 12 1 18 0 13 12 7 23 1 35 8 34 14 34 20 34" /><path d="M29 15C28 24 28 36 36 36 42 36 44 28 44 15" /><path d="M44 15C44 24 44 30 46 36" /><path d="M66 19C59 12 51 19 52 27 53 37 62 38 67 32" /><path d="M75 -1C74 12 75 24 75 36" /><path d="M88 15C84 20 80 24 76 27 81 29 85 33 89 36" /><path d="M95 26C102 26 108 24 107 19 105 13 95 14 94 25 93 37 104 38 109 31" /><path d="M117 15C116 24 117 30 117 36" /><path d="M117 25C119 17 124 14 130 17" />'],
+  ['M420 307C450 302 490 304 526 298', 'M416 307C450 302 500 304 532 297'],
+  // ---- Files ----
+  ['Every note is a file you can open without Topaz', 'Jede Notiz ist eine Datei, die du auch ohne Topaz öffnen kannst'],
+  ['Topaz writes the same format as Obsidian. You can use both on one folder, or never install Obsidian at all.', 'Topaz schreibt dasselbe Format wie Obsidian. Du kannst beide im selben Ordner benutzen oder Obsidian gar nie installieren.'],
+  ['aria-label="Example files"', 'aria-label="Beispieldateien"'],
+  // ---- AI ----
+  ['An AI that asks before it writes', 'Eine KI, die fragt, bevor sie schreibt'],
+  ['Connect Claude, Gemini, OpenAI or a model on your own server. It can search your notes, quiz you, draft cards and suggest changes. You see every line first, and nothing is written until you approve it.', 'Verbinde Claude, Gemini, OpenAI oder ein Modell auf deinem eigenen Server. Die KI kann deine Notizen durchsuchen, dich abfragen, Karten entwerfen und Änderungen vorschlagen. Du siehst zuerst jede Zeile, und nichts wird geschrieben, bis du zustimmst.'],
+  ['Leave it off, and no text goes to an AI. If you use it, Topaz blacks out what looks like a password before sending. That can’t catch everything.', 'Lass sie aus, und kein Text geht an eine KI. Wenn du sie benutzt, schwärzt Topaz vor dem Senden, was wie ein Passwort aussieht. Alles erkennt es nicht.'],
+  ['Is anything missing in my note about photosynthesis?', 'Fehlt etwas in meiner Notiz über Fotosynthese?'],
+  ['Your note names the Calvin cycle but doesn’t say where it happens. I suggest this change:', 'Deine Notiz erwähnt den Calvin-Zyklus, sagt aber nicht, wo er stattfindet. Ich schlage diese Änderung vor:'],
+  ['− The Calvin cycle makes sugar.', '− Der Calvin-Zyklus stellt Zucker her.'],
+  ['+ The Calvin cycle makes sugar. It runs in the stroma, with energy from the light reactions.', '+ Der Calvin-Zyklus stellt Zucker her. Er läuft im Stroma ab, mit Energie aus den Lichtreaktionen.'],
+  // ---- Your own ----
+  ['Your server, your folder, your notes', 'Dein Server, dein Ordner, deine Notizen'],
+  ['There is no Topaz company in the middle and nowhere to sign up. The app talks to your server, and your server to your folder.', 'Es gibt keine Firma Topaz dazwischen und nichts, wo du dich registrieren musst. Die App spricht mit deinem Server, und dein Server mit deinem Ordner.'],
+  ['<b>Your devices</b>PC, tablet, phone', '<b>Deine Geräte</b>PC, Tablet, Handy'], ['<b>Topaz</b>on your computer or server', '<b>Topaz</b>auf deinem Computer oder Server'], ['<b>Your folder</b>there too, or on Nextcloud', '<b>Dein Ordner</b>auch dort, oder in Nextcloud'],
+  ['Works without a connection', 'Geht auch ohne Verbindung'],
+  ['Every device keeps a copy of all notes. Write on the train, and Topaz syncs later.', 'Jedes Gerät hat eine Kopie aller Notizen. Schreib im Zug, und Topaz gleicht später ab.'],
+  ['Never silently overwritten', 'Nie still überschrieben'],
+  ['If two devices change the same line, both versions are kept. Older versions of a note can be brought back.', 'Wenn zwei Geräte dieselbe Zeile ändern, bleiben beide Fassungen erhalten. Ältere Fassungen einer Notiz lassen sich zurückholen.'],
+  ['Backed up every night', 'Jede Nacht gesichert'],
+  ['Each copy is opened and checked. An encrypted one can go to a second place.', 'Jede Kopie wird geöffnet und geprüft. Eine verschlüsselte kann an einen zweiten Ort gehen.'],
+  ['No loading from strangers', 'Nichts von Fremden geladen'],
+  ['Pictures from the internet are not loaded in notes, so nobody learns when you read them.', 'Bilder aus dem Internet werden in Notizen nicht geladen. So erfährt niemand, wann du sie liest.'],
+  // ---- Server room ----
+  ['Also at home in the server room', 'Auch im Serverraum zu Hause'],
+  ['Runbooks with a start button and a log, commands with blanks to fill in, and a warning before a certificate runs out.', 'Runbooks mit Startknopf und Protokoll, Befehle mit Lücken zum Ausfüllen und eine Warnung, bevor ein Zertifikat abläuft.'],
+  ['Scripts can add lines to today’s note, and AI tools such as Claude Code can search the folders you allow, over MCP.', 'Skripte können Zeilen in die heutige Notiz schreiben, und KI-Werkzeuge wie Claude Code können über MCP die Ordner durchsuchen, die du erlaubst.'],
+  ['# a line in today’s note', '# eine Zeile in der heutigen Notiz'], ['topaz add Disk replaced, rebuild runs', 'topaz add Disk ersetzt, Rebuild läuft'], ['# the output of a command', '# die Ausgabe eines Befehls'],
+  ['topaz add -c Disk space', 'topaz add -c Speicherplatz'], ['# a task with a date', '# eine Aufgabe mit Datum'], ['topaz task -d 2027-01-10 Renew certificate', 'topaz task -d 2027-01-10 Zertifikat erneuern'],
+  ['aria-label="More features"', 'aria-label="Weitere Funktionen"'],
+  // ---- Installing ----
+  ['On your computer, or on a server for all your devices', 'Auf deinem Computer, oder auf einem Server für alle Geräte'],
+  ['Download the app for one computer', 'Lade die App für einen Computer herunter'],
+  ['For Windows, macOS and Linux. Choose a folder and start writing: no account, no server.', 'Für Windows, macOS und Linux. Wähle einen Ordner und schreib los: ohne Konto, ohne Server.'],
+  ['Windows and macOS show a warning at the first start. Here is what to do.', 'Windows und macOS warnen beim ersten Start. Hier steht, was zu tun ist (Englisch).'],
+  ['Download Topaz</a>', 'Topaz herunterladen</a>'],
+  ['Or run it on a server with Docker', 'Oder betreib es mit Docker auf einem Server'],
+  ['The last command shows a setup code. Open localhost:18000, enter it, and upload your notes or start empty.', 'Der letzte Befehl zeigt einen Einrichtungscode. Öffne localhost:18000, gib ihn ein, und lade deine Notizen hoch oder fang leer an.'],
+  ['Then put it on your phone, also without a domain.', 'Danach kommt es aufs Handy, auch ohne eigene Domain (Englisch).'],
+  ['Or only look around, with made-up notes', 'Oder schau dich nur um, mit erfundenen Notizen'],
+  ['Needs Git and Node 24. Run this, open localhost:18000 and log in with demo and demo-password.', 'Braucht Git und Node 24. Führ das hier aus, öffne localhost:18000 und melde dich mit demo und demo-password an.'],
+  ['class="copy">Copy</button>', 'class="copy">Kopieren</button>'],
+  ['Good to know first', 'Gut zu wissen'],
+  ['The app for one computer works alone. For several devices, you need a computer or server that stays on. Your notes can live there, too, or on Nextcloud or another WebDAV server.', 'Die App für einen Computer läuft allein. Für mehrere Geräte brauchst du einen Computer oder Server, der eingeschaltet bleibt. Deine Notizen können auch dort liegen, oder in Nextcloud oder auf einem anderen WebDAV-Server.'],
+  ['To use it on your phone, Topaz needs a server and an address with HTTPS. The guide shows how to get one with Tailscale, or with nginx, Caddy and Traefik.', 'Für das Handy braucht Topaz einen Server und eine Adresse mit HTTPS. Die Anleitung zeigt, wie du sie mit Tailscale bekommst, oder mit nginx, Caddy und Traefik.'],
+  ['An AI is not included. Claude, Gemini and OpenAI need an API key, which costs money. A model of your own doesn’t.', 'Eine KI ist nicht dabei. Claude, Gemini und OpenAI brauchen einen API-Schlüssel, und der kostet Geld. Ein eigenes Modell nicht.'],
+  ['Word, PowerPoint and canvas files can be read, but not edited, in Topaz.', 'Dateien von Word, PowerPoint und Canvas kannst du in Topaz lesen, aber nicht bearbeiten.'],
+  ['The app speaks English and German.', 'Die App spricht Deutsch und Englisch, die Anleitungen sind auf Englisch.'],
+  ['It is free and open source, under the AGPL 3.0. <a href="https://github.com/amschibli/topaz">Read the code on GitHub</a>.', 'Sie ist kostenlos und quelloffen, unter der AGPL 3.0. <a href="https://github.com/amschibli/topaz">Lies den Code auf GitHub</a>.'],
+  // ---- Footer ----
+  ['Free software, AGPL-3.0', 'Freie Software, AGPL-3.0'], ['Source code on GitHub</a>', 'Quellcode auf GitHub</a>'],
+  ['Not connected with Obsidian, Anki or Nextcloud. This page loads nothing from other websites.', 'Nicht verbunden mit Obsidian, Anki oder Nextcloud. Diese Seite lädt nichts von anderen Websites.'],
+  ['Back to the top</a>', 'Nach oben</a>'],
+  // ---- What the script writes ----
+  ["['Where does photosynthesis take place?', 'In the chloroplasts'], ['The [...] holds the DNA of a cell.', 'The nucleus holds the DNA of a cell.']", "['Wo findet die Fotosynthese statt?', 'In den Chloroplasten'], ['Der [...] enthält die DNA einer Zelle.', 'Der Zellkern enthält die DNA einer Zelle.']"],
+  ['<b># Plant cells</b><br><i>#flashcards/biology</i><br><br>Where does photosynthesis take place?<i>::</i>In the chloroplasts<br><br>The <mark>==nucleus==</mark> holds the DNA of a cell.', '<b># Pflanzenzellen</b><br><i>#flashcards/biologie</i><br><br>Wo findet die Fotosynthese statt?<i>::</i>In den Chloroplasten<br><br>Der <mark>==Zellkern==</mark> enthält die DNA einer Zelle.'],
+  ['One text, 2 cards', 'Ein Text, 2 Karten'],
+  ["['Again', '1 min'], ['Hard', '6 min'], ['Good', '10 min'], ['Easy', '8 days']", "['Nochmal', '1 min'], ['Schwer', '6 min'], ['Gut', '10 min'], ['Einfach', '8 Tage']"],
+  ['>Show answer</button>', '>Antwort zeigen</button>'], ['>Card ${at + 1} of ${CARDS.length}<', '>Karte ${at + 1} von ${CARDS.length}<'],
+  ["['Vacuole', 166", "['Vakuole', 166"], ["['Nucleus', 372", "['Zellkern', 372"], ["['Cell wall', 32", "['Zellwand', 32"],
+  ['`${BOXES[i][0]}. Cover it again` : `Hidden label ${i + 1}. Show it`', '`${BOXES[i][0]}. Wieder zudecken` : `Verdeckte Beschriftung ${i + 1}. Zeigen`'],
+  ["'In your note:\\n![[plant-cell.png]]\\n'", "'In deiner Notiz:\\n![[pflanzenzelle.png]]\\n'"], ["'- one line for each box'", "'- eine Zeile pro Kästchen'"],
+  ["'Biology', 'Lab 2', '#3044e4'", "'Biologie', 'Labor 2', '#3044e4'"], ["'Physics', 'Room 204'", "'Physik', 'Zimmer 204'"], ["'Free until 13:00'", "'Frei bis 13:00'"], ["'Learn 24 biology cards', 'Planned from your tasks'", "'24 Biologiekarten lernen', 'Aus deinen Aufgaben geplant'"], ["'Dentist'", "'Zahnarzt'"],
+  ['An empty sheet. It is all yours.', 'Ein leeres Blatt. Es gehört dir.'], ['In Topaz, “Save and close” puts this page into your note.', 'In Topaz kommt diese Seite mit «Speichern und schliessen» in deine Notiz.'],
+  ["['Photosynthesis.md', 'A note', `<h3>Photosynthesis</h3><p>Plants turn light, water and CO₂ into glucose and oxygen. This happens in the <mark>chloroplasts</mark>, see <span class=\"lnk\">Plant cells</span>.</p><blockquote><b>For the exam</b><br>Know the two stages: light reactions and Calvin cycle.</blockquote>", "['Fotosynthese.md', 'Eine Notiz', `<h3>Fotosynthese</h3><p>Pflanzen machen aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Das geschieht in den <mark>Chloroplasten</mark>, siehe <span class=\"lnk\">Pflanzenzellen</span>.</p><blockquote><b>Für die Prüfung</b><br>Die zwei Phasen kennen: Lichtreaktionen und Calvin-Zyklus.</blockquote>"],
+  ['Links, tags, tables, formulas, diagrams and code with colours. A graph shows how your notes connect.', 'Links, Tags, Tabellen, Formeln, Diagramme und Code mit Farben. Ein Graph zeigt, wie deine Notizen zusammenhängen.'],
+  ["['Biology.canvas', 'An Obsidian canvas', `<h3>Biology</h3>", "['Biologie.canvas', 'Ein Canvas von Obsidian', `<h3>Biologie</h3>"],
+  ['Canvas: Light leads to Light reactions, then to Calvin cycle, then to Sugar', 'Canvas: Licht führt zu den Lichtreaktionen, dann zum Calvin-Zyklus, dann zu Zucker'],
+  ["120, 'Light',", "120, 'Licht',"], ["180, 'Light reactions',", "180, 'Lichtreaktionen',"], ["180, 'Calvin cycle',", "180, 'Calvin-Zyklus',"], ["140, 'Sugar',", "140, 'Zucker',"],
+  ['Cards, notes, pictures, groups and arrows. To look at, not to edit.', 'Karten, Notizen, Bilder, Gruppen und Pfeile. Zum Anschauen, nicht zum Bearbeiten.'],
+  ["['Exams.base', 'A table made from notes', `<h3>Exams</h3>", "['Prüfungen.base', 'Eine Tabelle aus Notizen', `<h3>Prüfungen</h3>"],
+  ['<th>Note</th><th>Date</th><th>Room</th>', '<th>Notiz</th><th>Datum</th><th>Zimmer</th>'], ['>Maths</td><td>15 Jan</td>', '>Mathe</td><td>15. Jan.</td>'], ['>Biology</td><td>22 Jan</td><td>Lab 2</td>', '>Biologie</td><td>22. Jan.</td><td>Labor 2</td>'], ['>Physics</td><td>5 Feb</td>', '>Physik</td><td>5. Feb.</td>'],
+  ['It reads the properties of your notes and follows every change. Click a column to sort.', 'Sie liest die Eigenschaften deiner Notizen und folgt jeder Änderung. Ein Klick auf eine Spalte sortiert.'],
+  ["['Lecture 4.pdf', 'A PDF with your marks', `<h3>Lecture 4, page 12</h3><p>The light reactions take place in the thylakoid membrane. <mark>Water is split, and oxygen is released.</mark> The energy is stored in ATP and NADPH.</p><blockquote>“Water is split, and oxygen is released.”<br><span class=\"lnk\">Lecture 4, page 12</span>", "['Vorlesung 4.pdf', 'Ein PDF mit deinen Markierungen', `<h3>Vorlesung 4, Seite 12</h3><p>Die Lichtreaktionen finden in der Thylakoidmembran statt. <mark>Wasser wird gespalten, und Sauerstoff wird frei.</mark> Die Energie wird in ATP und NADPH gespeichert.</p><blockquote>«Wasser wird gespalten, und Sauerstoff wird frei.»<br><span class=\"lnk\">Vorlesung 4, Seite 12</span>"],
+  ['Highlight, draw and write in PDFs. A quote goes into your note with a link back to its page, and the marks are saved in the PDF itself.', 'Markiere, zeichne und schreib in PDFs. Ein Zitat kommt mit einem Link zu seiner Seite in deine Notiz, und die Markierungen werden im PDF selbst gespeichert.'],
+  ["['Lab report.md', 'Tasks inside a note', `<h3>Lab report</h3>", "['Laborbericht.md', 'Aufgaben in einer Notiz', `<h3>Laborbericht</h3>"], ['Write down the results</label>', 'Ergebnisse aufschreiben</label>'], ['Draw the diagram 📅', 'Diagramm zeichnen 📅'], ['Ana: Send the photos', 'Ana: Fotos schicken'],
+  ['All open tasks also appear on one page, sorted by date. Those of others are listed by name.', 'Alle offenen Aufgaben stehen auch auf einer Seite, nach Datum sortiert. Die der anderen sind nach Namen geordnet.'],
+  ['>Start again</button>', '>Nochmals</button>'], ['>Approve</button>', '>Übernehmen</button>'], ['>Discard</button>', '>Verwerfen</button>'], ["'Written into the note.'", "'In die Notiz geschrieben.'"], ["'Nothing was changed.'", "'Nichts wurde geändert.'"],
+  ['Search that forgives typing mistakes', 'Eine Suche, die Tippfehler verzeiht'], ['Search by meaning, with a model on your server', 'Suche nach Bedeutung, mit einem Modell auf deinem Server'], ['Boards in the format of Kanban', 'Boards im Format von Kanban'], ['Voice notes, written out by an AI', 'Sprachnotizen, von einer KI abgetippt'],
+  ['Two notes side by side, and tabs', 'Zwei Notizen nebeneinander, und Tabs'], ['Templates and a daily note', 'Vorlagen und eine Tagesnotiz'], ['Save web pages without the adverts', 'Webseiten ohne Werbung speichern'], ['Word and PowerPoint files to read and quote', 'Word- und PowerPoint-Dateien lesen und zitieren'],
+  ['Reminders on your phone, with quiet times', 'Erinnerungen auf dem Handy, mit Ruhezeiten'], ['A focus timer and a daily goal', 'Ein Fokus-Timer und ein Tagesziel'], ['Plugins that can only do what you allow', 'Plugins, die nur dürfen, was du erlaubst'], ['Weekly review', 'Wochenrückblick'],
+  ['Notes for meetings, with open tasks carried over', 'Notizen für Sitzungen, die offene Aufgaben mitnehmen'], ['Spelling and grammar with your own LanguageTool', 'Rechtschreibung und Grammatik mit deinem eigenen LanguageTool'], ['Issues from GitHub, GitLab and Forgejo', 'Issues aus GitHub, GitLab und Forgejo'], ['Mails that become notes or tasks', 'Mails, die zu Notizen oder Aufgaben werden'],
+  ['Your own scripts as commands', 'Deine eigenen Skripte als Befehle'], ['Login with fingerprint, face or PIN', 'Anmelden mit Fingerabdruck, Gesicht oder PIN'], ['A shortcut for nearly everything', 'Ein Tastenkürzel für fast alles'],
+  ["b.textContent = 'Copied'", "b.textContent = 'Kopiert'"], ["b.textContent = 'Select the text to copy it'", "b.textContent = 'Markiere den Text, um ihn zu kopieren'"], ["b.textContent = 'Copy'}", "b.textContent = 'Kopieren'}"],
+  // ---- One folder further down ----
+  ['url(fonts/', 'url(../fonts/'], ['href="logo.svg"', 'href="../logo.svg"'], ['src="logo.svg"', 'src="../logo.svg"'],
+]
+
+/** The German page, and the texts of the list that are not on the English one. */
+export function german(english) {
+  const missing = []
+  // What was translated is put aside, so that a later text cannot change it again.
+  const done = []
+  let page = english
+  for (const [en, de] of TEXTS) {
+    const pattern = new RegExp(en.trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'g')
+    let found = false
+    page = page.replace(pattern, () => { found = true; done.push(de); return `\u0001${done.length - 1}\u0002` })
+    if (!found) missing.push(en)
+  }
+  const note = '<!-- Made by scripts/website/german.mjs from the English page. Changes here get lost. -->\n'
+  return { page: page.replace(/\u0001(\d+)\u0002/g, (_, i) => done[i]).replace('<!DOCTYPE html>\n', () => '<!DOCTYPE html>\n' + note), missing, left: page.replace(/\u0001\d+\u0002/g, '\u0001') }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { page, missing } = german(readFileSync(at('index.html'), 'utf8'))
+  if (missing.length) { console.error('Not on the English page anymore:\n' + missing.map(m => '- ' + m).join('\n')); process.exit(1) }
+  mkdirSync(at('de'), { recursive: true })
+  writeFileSync(at('de/index.html'), page)
+  console.log('website/de/index.html is up to date')
+}

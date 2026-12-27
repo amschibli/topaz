@@ -6,7 +6,7 @@
 import type { FastifyInstance } from 'fastify'
 import { redact } from '../../shared/secrets.ts'
 import { about, lower, problem, Refused, type Access } from './access.ts'
-import type { AccessToken, Store } from './store.ts'
+import type { AccessToken } from './store.ts'
 
 const MODERN = '2026-07-28'
 /** From before each request said everything itself. Older versions of the AI tools still use these. */
@@ -206,7 +206,7 @@ function decoded(v: string | undefined): string | undefined {
   return m ? Buffer.from(m[1]!, 'base64').toString('utf8') : v
 }
 
-export function mcpRoutes(app: FastifyInstance, access: Access, store: Store) {
+export function mcpRoutes(app: FastifyInstance, access: Access) {
   app.removeAllContentTypeParsers()
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => done(null, body))
   app.setErrorHandler((e: Error & { statusCode?: number }, req, reply) => {
@@ -237,7 +237,7 @@ export function mcpRoutes(app: FastifyInstance, access: Access, store: Store) {
       if (typeof m.id !== 'string' && !Number.isSafeInteger(m.id)) throw new RpcError(INVALID_REQUEST, 'Invalid request')
       id = m.id as string | number
       const params = (m.params ?? {}) as Json
-      const hide = store.getPreferences(token.userId).aiHideSecrets !== false
+      const hide = access.hides(token)
       const header = (name: string) => { const v = req.headers[name]; return Array.isArray(v) ? v.join(', ') : v }
       const meta = isObject(params._meta) ? params._meta : {}
       const version = header('mcp-protocol-version')

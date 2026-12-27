@@ -4,6 +4,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { isOffice, isSlides } from '../../shared/links.ts'
+import { redact } from '../../shared/secrets.ts'
 import { appendCapture, dailyPath, fillTemplate, type DailySettings } from '../../shared/daily.ts'
 import { checkNotePath, checkPath, PathError } from './paths.ts'
 import { readMany } from './save.ts'
@@ -98,6 +99,8 @@ export class Access {
     return run
   }
 
+  /** Whether passwords and keys are blacked out in what a token reads. */
+  hides(token: AccessToken): boolean { return this.#store.getPreferences(token.userId).aiHideSecrets !== false }
   token(req: FastifyRequest): AccessToken {
     const secret = /^Bearer (tpz_[\w-]{43})$/.exec(req.headers.authorization ?? '')?.[1]
     const token = secret && this.#store.useToken(secret, req.ip)
@@ -239,7 +242,11 @@ export function accessRoutes(app: FastifyInstance, access: Access) {
     const words = lower(String(req.query.q ?? '')).split(/\s+/).filter(Boolean)
     return (await access.list(access.token(req))).filter(n => words.every(w => lower(n.name).includes(w))).map(n => n.name + '\n').join('')
   })
-  app.get<{ Querystring: { name?: string } }>('/note', limit, async req => (await access.read(access.token(req), String(req.query.name ?? ''))).text)
+  app.get<{ Querystring: { name?: string } }>('/note', limit, async req => {
+    const token = access.token(req)
+    const { text } = await access.read(token, String(req.query.name ?? ''))
+    return access.hides(token) ? redact(text) : text
+  })
 }
 /** What went wrong, for the one who uses the token. */
 export function problem(e: Error & { statusCode?: number }): { status: number; message: string } {

@@ -5,6 +5,7 @@ import { withoutComments } from '../../shared/comments.ts'
 import { embeddedFiles } from '../../shared/links.ts'
 import { redact } from '../../shared/secrets.ts'
 import { mediaType } from './attachments.ts'
+import { withoutInfo } from './mediaInfo.ts'
 import { checkPath } from './paths.ts'
 import type { Share, Store } from './store.ts'
 import type { Trees } from './trees.ts'
@@ -98,8 +99,10 @@ export function shareRoutes(app: FastifyInstance, { store, trees, vaultOf, davOf
     const file = found.get(String(req.query.target ?? ''))
     if (!file) throw GONE()
     const res = await dav.stream(file.path)
+    // Photos of a phone say where they were taken.
+    const clean = res.body ? await withoutInfo(res.body as unknown as AsyncIterable<Uint8Array>) : ''
     return reply.type(mediaType(file.path) ?? 'application/octet-stream').headers({
       'Cache-Control': 'no-store', 'Content-Disposition': 'attachment', 'Content-Security-Policy': "default-src 'none'; sandbox",
-    }).send(res.body ? Readable.fromWeb(res.body as import('node:stream/web').ReadableStream) : '')
+    }).send(typeof clean === 'string' || Buffer.isBuffer(clean) ? clean : Readable.from(clean, { objectMode: false }))
   })
 }

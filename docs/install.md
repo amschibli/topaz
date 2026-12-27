@@ -18,7 +18,7 @@ Building takes about 2 GB of memory, running far less. The finished image needs 
 At the first start Topaz prints a **setup code** into its log. Open the app, enter the code and create your account. Nobody without
 access to the log can do that before you. Then connect the folder with your notes.
 
-On the PC and on the phone, open the address in Chrome or Edge and choose Install to get Topaz as an app.
+On the PC, open the address in Chrome or Edge and choose Install to get Topaz as an app. For the phone, see [Topaz on your phone](phone.md).
 
 ## The finished image
 
