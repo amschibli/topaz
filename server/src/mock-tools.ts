@@ -1,6 +1,7 @@
-/** Made-up servers for grammar and issues, for tests and development. */
+/** Made-up servers for grammar, issues and own tools, for tests and development. */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { MockMcp } from './mock-mcp.ts'
 
 /** A few mistakes, as LanguageTool reports them. */
 const MISTAKES: [RegExp, { message: string; short: string; rule: string; type: string; category: string; instead: (m: string) => string[] }][] = [
@@ -17,6 +18,9 @@ export class MockTools {
   checked: string[] = []
   /** The last request for each path, with its headers. */
   asked: { path: string; headers: IncomingMessage['headers'] }[] = []
+  /** What the scripts of the user got. */
+  ran: { path: string; body: any }[] = []
+  mcp = new MockMcp()
   /** Answers with this instead. */
   broken: number | null = null
   issues = {
@@ -47,6 +51,29 @@ export class MockTools {
       ['/api/v3/issues', this.issues.github, auth === 'Bearer ' + this.token], ['/api/v4/issues', this.issues.gitlab, req.headers['private-token'] === this.token],
       ['/api/v4/merge_requests', this.issues.merges, req.headers['private-token'] === this.token], ['/api/v1/repos/issues/search', this.issues.forgejo, auth === 'token ' + this.token],
     ]
+    if (pathname.startsWith('/tool/')) {
+      if (auth !== 'Bearer ' + this.token) return send(401, { error: 'Wrong secret' })
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      this.ran.push({ path: req.url!, body })
+      const say = (type: string, text: string) => { res.writeHead(200, { 'Content-Type': type }); res.end(text) }
+      if (pathname === '/tool/host') return send(200, { title: `Host ${body.input.Host}`, text: `**${body.input.Host}** answers in *${body.input.Environment}*.\n\n- [ ] Look at the log` })
+      if (pathname === '/tool/upper') return say('text/plain', String(body.selection ?? '').toUpperCase())
+      if (pathname === '/tool/words') return say('text/markdown', `[${body.note.name}] has ${body.note.text.split(/\s+/).filter(Boolean).length} words`)
+      if (pathname === '/tool/disk') return say('text/plain', '\nFilesystem  Use%\n/dev/sda1    71%\n')
+      if (pathname === '/tool/data') return send(200, { load: [0.1, 0.2] })
+      if (pathname === '/tool/fails') return send(500, { error: 'The disk is full' })
+      if (pathname === '/tool/slow') return void setTimeout(() => say('text/plain', 'At last'), 3000)
+    }
+    if (pathname === '/mcp') {
+      if (auth !== 'Bearer ' + this.token) return send(401, { error: 'invalid_token' })
+      const a = this.mcp.handle(req.method!, req.headers, chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {})
+      res.writeHead(a.status, { ...a.headers, ...(a.events ? { 'Content-Type': 'text/event-stream' } : a.json !== undefined && { 'Content-Type': 'application/json' }) })
+      if (!a.events) return void res.end(a.json === undefined ? undefined : JSON.stringify(a.json))
+      // In pieces that end anywhere, as it happens in a real network.
+      for (const piece of a.events.join('').match(/[^]{1,50}/g)!) { res.write(piece); await new Promise(r => setImmediate(r)) }
+      if (!a.open) res.end()
+      return
+    }
     const found = lists.find(([p]) => p === pathname)
     if (!found) return send(404, { message: 'Not found' })
     return found[2] ? send(200, found[1]) : send(401, { message: 'Bad credentials' })

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import { linesOf, searchNotes } from '../src/mcp.ts'
+import { mcpTools, useMcpTool } from '../src/mcpClient.ts'
 import { MockDav } from '../src/mock-dav.ts'
 
 const PASSWORD = 'long enough pw'
@@ -244,4 +245,13 @@ describe('the protocol', () => {
     const get = await ctx.app.inject({ url: '/api/mcp', headers: { accept: 'text/event-stream', authorization: `Bearer ${token}` } })
     expect([get.statusCode, get.headers.allow]).toEqual([405, 'POST'])
   })
+})
+
+it('understands the part of Topaz that uses other servers', async () => {
+  const server = { name: 'Topaz', url: (await ctx.app.listen({ port: 0, host: '127.0.0.1' })) + '/api/mcp', token: await make({ folder: 'Runbooks' }) }
+  const { tools, skipped } = await mcpTools(server)
+  expect([tools.map(t => t.name), skipped]).toEqual([['search_notes', 'list_notes', 'read_note'], 0])
+  const read = tools.find(t => t.name === 'read_note')!
+  expect(await useMcpTool(server, read, { name: 'Backup' })).toEqual({ text: 'restic backup\nof the web server', failed: false })
+  expect(await useMcpTool(server, read, { name: 'Private/Diary' })).toMatchObject({ failed: true })
 })

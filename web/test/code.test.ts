@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { ensureSyntaxTree, forceParsing } from '@codemirror/language'
+import { forceParsing } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { codeAt, colorCode, fillCode, inCode, languageOf, placeholdersOf } from '../src/code.ts'
 import { createState, getText } from '../src/editor.ts'
 import { propertyValues } from '../src/Fill.tsx'
@@ -24,13 +24,23 @@ it('colors code and keeps every character', async () => {
 })
 
 it('takes the code out of a block', () => {
-  const at = (text: string, pos = text.indexOf('```')) => { const s = createState(text, () => {}, () => {}); ensureSyntaxTree(s, s.doc.length, 5000); return codeAt(s, pos) }
+  const at = (text: string, pos = text.indexOf('```')) => codeAt(createState(text, () => {}, () => {}), pos)
   expect(at('a\n```sh\nls\n\n  cd x\n```\nb')).toBe('ls\n\n  cd x')
   expect(at('a\r\n```sh\r\nls\r\ncd\r\n```\r\n', 3)).toBe('ls\ncd')
   expect(at('> ```sh\n> ls\n>   cd\n> ```')).toBe('ls\n  cd')
   expect(at('- x\n  ```sh\n  ls\n    cd\n  ```')).toBe('ls\n  cd')
   expect(at('```\nnot closed')).toBe('not closed')
   expect(at('```\na\n```\n```\nb\n```')).toBe('a')
+})
+
+it('takes the whole code on a slow device too', () => {
+  let now = 0
+  // Each look at the clock costs more time than the editor takes for the first part of a note.
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 30))
+  try {
+    const lines = Array.from({ length: 50 }, (_, i) => 'echo ' + i).join('\n')
+    expect(codeAt(createState('a\n```sh\n' + lines + '\n```\nb', () => {}, () => {}), 2)).toBe(lines)
+  } finally { clock.mockRestore() }
 })
 
 it('knows code also inside of other languages', async () => {

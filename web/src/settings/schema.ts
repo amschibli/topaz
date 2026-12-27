@@ -191,7 +191,7 @@ export type Item = {
   | { type: 'toggle' | 'accent' }
   | { type: 'text' | 'long'; placeholder?: string }
 )
-export type SectionId = 'appearance' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'connect' | 'sync' | 'keys' | 'account'
+export type SectionId = 'appearance' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'connect' | 'tools' | 'sync' | 'keys' | 'account'
 export interface Section { id: SectionId; title: string; groups: { title: string; note?: string; items: Item[] }[] }
 
 const own = (s: Settings) => s.ownFolders
@@ -392,6 +392,7 @@ export const SECTIONS: Section[] = [
       { key: 'mailFolder', label: t`Folder for mails`, hint: t`Notes made from mails go here. You connect a mailbox further below.`, type: 'text', placeholder: 'Mail' },
     ] },
   ] },
+  { id: 'tools', title: t`Own tools`, groups: [] },
   { id: 'sync', title: t`Sync`, groups: [
     { title: t`Updates`, items: [
       { key: 'pollSeconds', label: t`Look for changes`, type: 'select', options: [['15', t`Every 15 seconds`], ['30', t`Every 30 seconds`], ['60', t`Every minute`], ['300', t`Every 5 minutes`]], device: true },

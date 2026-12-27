@@ -1,7 +1,7 @@
 import { notesText, t } from '../i18n.ts'
 import { X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { api, type ToolCall, type Turn } from '../api.ts'
+import { api, type AiTool, type ToolCall, type Turn } from '../api.ts'
 import { dollarMath, render } from '../cards/markdown.ts'
 import { today } from '../cards/schedule.ts'
 import { Html } from '../Html.tsx'
@@ -15,7 +15,10 @@ import { explainMyself, testMe, type Ask } from '../learn/prompts.ts'
 import type { FileTexts } from '../fileTexts.ts'
 import { applyEdits, lostSchedules, readNote, readProposal, notesFor, searchNotes, ToolError } from './tools.ts'
 import type { Meaning } from '../meaning.ts'
+import { hostOf, inputText, MCP_CHANGED, reason, toolNamed, toolsFor, type McpServer } from '../own/mcp.ts'
 import { AiChoice } from './AiChoice.tsx'
+import { forAi } from './hide.ts'
+import { ToolUse, type Allowed } from './ToolUse.tsx'
 import { aiStyle, useAiReady } from './useAi.ts'
 
 interface Props {
@@ -63,6 +66,22 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
   const style = useRef(aiStyle())
   const running = useRef<AbortController | null>(null)
   const decide = useRef<((approved: boolean) => void) | null>(null)
+  // ---- Tools of the user's servers ----
+  const allow = useRef<((a: Allowed) => void) | null>(null)
+  const [servers, setServers] = useState<McpServer[]>([])
+  const known = useRef<McpServer[]>([])
+  /** Those that the next new chat goes without. */
+  const [without, setWithout] = useState<ReadonlySet<number>>(new Set())
+  /** What this chat began with. It stays so, because Claude ties its thoughts to the exact list. */
+  const own = useRef<AiTool[]>([])
+  const looked = useRef<Promise<void> | null>(null)
+  const lookAtTools = () => (looked.current = api.mcpServers().then(list => { known.current = list; setServers(list) }, () => { /* offline: there is no AI either */ }))
+  useEffect(() => {
+    void lookAtTools()
+    const again = () => void lookAtTools()
+    window.addEventListener(MCP_CHANGED, again)
+    return () => window.removeEventListener(MCP_CHANGED, again)
+  }, [])
   const input = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
   const show = (item: Item) => setItems(list => [...list, item])
@@ -74,7 +93,8 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
   // ---- Earlier chats ----
   const look = async () => { const list = await allChats(dbName).catch(() => []); setEarlier(list); return list }
   const resume = (c: Chat) => {
-    const { id: which, turns: said, style: how, items: seen } = settled(c)
+    const { id: which, turns: said, style: how, items: seen, own: tools } = settled(c)
+    own.current = tools ?? []
     id.current = which
     turns.current = said
     style.current = how
@@ -86,7 +106,7 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
     if (!settings.get().aiKeepChats || !turns.current.length) return
     setOpenChat(dbName, id.current)
     // Without space on the device, the chat still goes on.
-    keepChat(dbName, settled({ id: id.current, at: Date.now(), items: all.current, turns: turns.current, style: style.current })).catch(() => {})
+    keepChat(dbName, settled({ id: id.current, at: Date.now(), items: all.current, turns: turns.current, style: style.current, own: own.current })).catch(() => {})
   }
   const chosen = useRef(start)
   useEffect(() => {
@@ -101,7 +121,41 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
     if (el) el.scrollTop = el.scrollHeight
   }, [items.length, busy])
 
+  async function useOwn(call: ToolCall, signal: AbortSignal): Promise<string> {
+    const found = own.current.some(x => x.name === call.name) ? toolNamed(known.current, call.name) : null
+    if (!found) throw new ToolError('There is no such tool.')
+    const { server, tool } = found
+    if (tool.mode === 'off') throw new ToolError('The user has turned this tool off.')
+    type Use = Extract<Item, { kind: 'tool' }>
+    const set = (change: Partial<Use>) => setItems(list => list.map(i => (i.kind === 'tool' && i.id === call.id ? { ...i, ...change } : i)))
+    show({ kind: 'tool', id: call.id, title: tool.title, server: server.name, host: hostOf(server.url), input: inputText(call.input), status: tool.mode === 'always' ? 'running' : 'open' })
+    if (tool.mode !== 'always') {
+      const answer = await new Promise<Allowed>(resolve => {
+        allow.current = resolve
+        signal.addEventListener('abort', () => resolve('no'), { once: true })
+      })
+      allow.current = null
+      if (answer === 'no') {
+        set({ status: 'rejected' })
+        return signal.aborted ? 'The user stopped before deciding. The tool was not used.' : 'The user did not allow this. The tool was not used.'
+      }
+      set({ status: 'running' })
+      if (answer === 'always') await api.setMcpMode(server.id, tool.name, 'always').then(lookAtTools).catch(() => { /* then it asks again the next time */ })
+    }
+    try {
+      const { text, failed } = await api.callMcpTool(call.name, call.input, signal)
+      const seen = forAi(text)
+      set({ status: failed ? 'failed' : 'done', result: seen })
+      if (failed) throw new ToolError(seen || 'The tool said that it did not work.')
+      return seen
+    } catch (e) {
+      if (e instanceof ToolError) throw e
+      set({ status: 'failed', result: signal.aborted ? t`Stopped. The tool may have done something already.` : reason(e) })
+      throw new ToolError(signal.aborted ? 'The user stopped while the tool was running. It may have done something already.' : errorText(e))
+    }
+  }
   async function useTool(call: ToolCall, signal: AbortSignal): Promise<string> {
+    if (call.name.includes('__')) return useOwn(call, signal)
     if (call.name === 'search_notes') {
       // Only a help: without it, the words are still searched for.
       const near = await meaning?.near(String(call.input.query ?? ''), notesFor(vault, call.input), 5, signal).catch(() => [])
@@ -151,17 +205,23 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
     return 'The user approved this change, and it was made.'
   }
 
-  async function run() {
+  async function run(first = false) {
     const stop = new AbortController()
     running.current = stop
     setBusy(true)
     setError('')
     try {
+      if (first) {
+        // It may be asked before the list of tools is there.
+        await looked.current
+        if (running.current === stop) own.current = toolsFor(known.current, without)
+        stop.signal.throwIfAborted()
+      }
       for (let step = 0; ; step++) {
         if (step === MAX_STEPS) throw new Error(t`The AI took too many steps without finishing. Ask again, or be more specific`)
         let got = ''
         setPartial('')
-        const { answer, calls } = await api.assistant(turns.current, style.current, t => { got += t; setPartial(got) }, stop.signal).finally(() => {
+        const { answer, calls } = await api.assistant(turns.current, style.current, own.current, t => { got += t; setPartial(got) }, stop.signal).finally(() => {
           setPartial(null)
           if (got.trim()) show({ kind: 'answer', text: got })
         })
@@ -188,17 +248,19 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
   function send(text: string, label?: string) {
     text = text.trim()
     if (!text || running.current) return
-    if (!turns.current.length) style.current = aiStyle()
+    const first = !turns.current.length
+    if (first) style.current = aiStyle()
     turns.current = [...turns.current, { role: 'user', text, day: today(), ...context() }]
     show({ kind: 'mine', text: label ?? text })
-    keep()
     setDraft('')
-    void run()
+    keep()
+    void run(first)
   }
   function restart() {
     running.current?.abort()
     running.current = null
     turns.current = []
+    own.current = []
     id.current = newId()
     setOpenChat(dbName, null)
     setItems(() => [])
@@ -229,7 +291,10 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
     onSave(question, dollarMath(item.text), path => { setItems(list => list.map(x => (x === item ? { ...x, saved: path } : x))); keep() })
   }
 
-  const waiting = items.some(i => i.kind === 'proposal' && i.status === 'open')
+  const waiting = items.some(i => (i.kind === 'proposal' && i.status === 'open') || (i.kind === 'tool' && (i.status === 'open' || i.status === 'running')))
+  const usable = servers.filter(s => s.tools.some(x => x.mode !== 'off'))
+  /** Whose tools this chat has. */
+  const using = usable.filter(s => (items.length ? s.tools.some(x => own.current.some(o => o.name === x.ai)) : !without.has(s.id)))
   const retry = !busy && items.length > 0 && turns.current.at(-1)!.role !== 'assistant'
   const links = {
     note: (t: string) => { const path = vault.links.resolve(t, ''); return path && '#/' + path.split('/').map(encodeURIComponent).join('/') },
@@ -249,6 +314,11 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
       <div className="chat" ref={log} onClick={e => { if ((e.target as HTMLElement).closest('a[href^="#/"]') && matchMedia('(max-width: 720px)').matches) onClose() }}>
         {ready === false && <div className="ideas"><p>{t`No AI is set up yet.`}</p><button className="primary" onClick={onAiSettings}>{t`Set up AI`}</button></div>}
         {ready && !items.length && <div className="ideas">{ideas.map(i => (typeof i === 'string' ? { label: i, text: i } : i)).map(i => <button key={i.label} onClick={() => send(i.text, i.label)}>{i.label}</button>)}</div>}
+        {ready && !items.length && usable.length > 0 && (
+          <fieldset className="chat-tools"><legend>{t`Tools for this chat`}</legend>
+            {usable.map(s => <label key={s.id} className="check"><input type="checkbox" checked={!without.has(s.id)} onChange={() => setWithout(w => { const next = new Set(w); if (!next.delete(s.id)) next.add(s.id); return next })} />{s.name}</label>)}
+          </fieldset>
+        )}
         {ready !== null && !items.length && earlier.length > 0 && (
           <section className="earlier" aria-label={t`Earlier chats`}>
             <h3>{t`Earlier chats`}</h3>
@@ -278,6 +348,7 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
           if (item.kind === 'step') {
             return <p key={i} className="step">{item.text}{item.path && <> <button onClick={() => onOpen(item.path!)}>{nameOf(item.path)}</button></>}</p>
           }
+          if (item.kind === 'tool') return <ToolUse key={i} item={item} onDecide={a => allow.current?.(a)} />
           return <Change key={i} item={item} onDecide={ok => decide.current?.(ok)} onUndo={() => undo(item)} onOpen={onOpen} />
         })}
         {partial && <Html className="md" html={render(dollarMath(partial), links)} growing />}
@@ -294,7 +365,7 @@ export function Assistant({ vault, meaning, texts, dbName, context, openName, op
         {busy ? <button type="button" onClick={() => running.current?.abort()}>{t`Stop`}</button>
           : <button className="primary" disabled={!draft.trim() || !ready}>{t`Ask`}</button>}
       </form>
-      <small className="muted">{t`Sends your message, selected text, and what the AI looks up in your notes. AI can be wrong.`}</small>
+      <small className="muted">{t`Sends your message, selected text, and what the AI looks up in your notes. AI can be wrong.`}{using.length > 0 && ' ' + t`It can use: ${using.map(s => s.name).join(', ')}.`}</small>
     </section>
   )
 }

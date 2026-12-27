@@ -1,9 +1,10 @@
 import { StateEffect, StateField, type Extension } from '@codemirror/state'
-import { EditorView, showTooltip, type Command, type Tooltip } from '@codemirror/view'
+import { EditorView, showTooltip, type Tooltip } from '@codemirror/view'
 import { bold, code, highlight, italic, link } from './commands.ts'
 import { t } from './i18n.ts'
+import { forText, OWN_START } from './own/ownTools.ts'
 
-const BUTTONS: { label: string; look: string; title: string; run: Command }[] = [
+const BUTTONS: { label: string; look: string; title: string; run: (view: EditorView) => unknown }[] = [
   { label: 'B', look: 'bold', title: t`Bold`, run: bold },
   { label: 'I', look: 'italic', title: t`Italic`, run: italic },
   { label: 'ab', look: 'md-highlight', title: t`Highlight`, run: highlight },
@@ -19,13 +20,14 @@ function draw(view: EditorView) {
   dom.setAttribute('aria-label', t`Selected text`)
   // The selection would be gone if a button took the focus.
   dom.onpointerdown = dom.onmousedown = e => e.preventDefault()
-  for (const b of BUTTONS) {
+  const own = { label: t`Tools`, look: '', title: t`Own tools`, run: () => window.dispatchEvent(new Event(OWN_START)) }
+  for (const b of forText().length ? [...BUTTONS, own] : BUTTONS) {
     const el = dom.appendChild(document.createElement('button'))
     el.type = 'button'
     el.title = b.title
     el.setAttribute('aria-label', b.title)
     el.appendChild(Object.assign(document.createElement('span'), { className: b.look, textContent: b.label }))
-    el.onclick = () => { b.run(view); view.focus() }
+    el.onclick = () => { view.focus(); b.run(view) }
   }
   return { dom }
 }

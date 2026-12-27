@@ -316,6 +316,27 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; backgr
 .change .new { background: light-dark(#dcf1e4, #1d3a2a); }
 .change .gap { color: var(--muted); }
 .change .actions { align-items: center; }
+.tool-use details { margin: 0 0 8px; }
+.tool-use summary { color: var(--muted); font-size: 0.867rem; }
+.tool-use details pre { margin-top: 6px; }
+.chat-tools { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 18px 0 0; padding: 0; border: 0; }
+.chat-tools legend { margin-bottom: 4px; padding: 0; color: var(--muted); font-size: 0.867rem; font-weight: 600; }
+
+.run-tool form { gap: 14px; }
+.run-tool p { margin: 0; overflow-wrap: anywhere; }
+.tool-list { display: grid; gap: 2px; margin: 14px 0; padding: 0; list-style: none; }
+.tool-list button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
+.tool-list .lucide { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.tool-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tool-answer { max-height: 45vh; overflow: auto; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.tool-answer h3 { margin: 0 0 6px; font-size: 1rem; }
+.tool-answer pre { margin: 0; font-family: var(--mono); font-size: 0.867rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tool-answer .md > :first-child { margin-top: 0; }
+.tool-answer .md > :last-child { margin-bottom: 0; }
+.tool-uses { flex-wrap: wrap; }
+.mcp-server { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.mcp-server summary small { margin-left: 6px; }
+.mcp-server li select { flex: none; width: auto; max-width: 45%; }
 
 .calendar { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
 .calendar h2 { margin: 0; font-size: 1.2rem; }

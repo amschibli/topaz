@@ -27,6 +27,10 @@ describe('chats on this device', () => {
     const open = { kind: 'proposal', id: 'x', proposal: { kind: 'create', path: 'A.md', content: 'x' }, before: '', after: 'x', status: 'open' } as const
     expect(settled(chat('a', 1, [open, { ...open, status: 'applied' }])).items.map(i => i.kind === 'proposal' && i.status)).toEqual(['rejected', 'applied'])
   })
+  it('does not wait for a tool that nobody allowed, or whose answer never came', () => {
+    const tool = { kind: 'tool', id: 'x', title: 'Check', server: 'Mon', host: 'a', input: '' } as const
+    expect(settled(chat('a', 1, (['open', 'running', 'done', 'rejected'] as const).map(status => ({ ...tool, status })))).items.map(i => i.kind === 'tool' && i.status)).toEqual(['rejected', 'failed', 'done', 'rejected'])
+  })
   it('puts an answer under its question', () => {
     expect(answerText('What is **DNS**?\nMore', ' It finds addresses. \n')).toBe('## What is DNS?\n\nIt finds addresses.')
     expect(answerText('', 'x')).toBe('x')

@@ -21,7 +21,7 @@ function conversationProblem(messages: any[]): string {
   return open.length ? `tool call ${open[0]} has no result` : ''
 }
 
-/** Which tool the mock AI uses: "search x", "read x", "replace "x" with "y" in z", "create x: text". */
+/** Which tool the mock AI uses: "search x", "read x", "use tool {"a": 1}", "replace "x" with "y" in z", "create x: text". */
 function toolFor(question: string): { name: string; input: object } | null {
   const line = question.split('\n')[0]!
   let m = /^search (.+)/i.exec(line)
@@ -30,6 +30,8 @@ function toolFor(question: string): { name: string; input: object } | null {
   if (m) return { name: 'read_note', input: { path: m[1] } }
   m = /^replace "(.+)" with "(.+)" in (.+)/i.exec(line)
   if (m) return { name: 'propose_edit', input: { path: m[3], summary: 'as you asked', edits: [{ old_text: m[1], new_text: m[2] }] } }
+  m = /^use (\S+) (\{.*\})/i.exec(line)
+  if (m) return { name: m[1]!, input: JSON.parse(m[2]!) }
   m = /^create (.+?): (.+)/i.exec(line)
   return m && { name: 'propose_note', input: { path: m[1], content: `# ${m[2]}\n` } }
 }

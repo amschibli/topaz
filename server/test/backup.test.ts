@@ -227,8 +227,16 @@ it('keeps some copies, and tries again after a failure', async () => {
 it('notices if the place gives back something else', async () => {
   await call('PUT', '/api/backup/offsite', PLACE)
   await ctx.backups.run(new Date(2026, 11, 26, 3))
-  mock.before = (method, path) => { if (method === 'GET' && path.endsWith('.tar.age')) { const f = mock.files.get(path)!; f.body = Buffer.concat([f.body.subarray(0, -1), Buffer.from([1])]) } }
+  // Any fixed value could be there already, because encrypted data is random.
+  const spoiled = new Set<string>()
+  mock.before = (method, path) => {
+    if (method !== 'GET' || !path.endsWith('.tar.age') || spoiled.has(path)) return
+    spoiled.add(path)
+    const f = mock.files.get(path)!
+    f.body = Buffer.concat([f.body.subarray(0, -1), Buffer.from([f.body.at(-1)! ^ 1])])
+  }
   await expect(ctx.backups.send([1])).rejects.toThrow('read back')
+  expect(spoiled.size).toBe(1)
   expect(copies()).toEqual([])
 })
 it('sends one a week if that is enough', async () => {

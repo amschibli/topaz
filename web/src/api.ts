@@ -5,6 +5,8 @@ import type { AnkiExport, AnkiNote, MediaPaths } from './cards/convert.ts'
 import type { Piece as GrammarPiece, Problem as GrammarProblem } from './grammar/text.ts'
 import type { Mail } from './mail/mail.ts'
 import type { IssueAccount, Issues } from './tasks/issues.ts'
+import type { McpServer, Mode } from './own/mcp.ts'
+import type { OwnTool, ToolAnswer } from './own/ownTools.ts'
 import type { Link, TodoState, Write } from './tasks/todos.ts'
 import type { VaultSettings } from './vaultSettings.ts'
 import type { Reminder } from './reminders/plan.ts'
@@ -110,11 +112,13 @@ export type Turn =
   | { role: 'user'; text: string; open?: string; selection?: string; day?: string }
   | { role: 'assistant'; service: string; raw: unknown }
   | { role: 'tools'; results: { id: string; text: string; failed?: boolean }[] }
+/** A tool of a server of the user, as the AI learns about it. */
+export interface AiTool { name: string; description: string; schema: Record<string, unknown> }
 export interface ToolCall { id: string; name: string; input: Record<string, unknown> }
 interface Answer { answer: Turn; calls: ToolCall[] }
-async function assistant(turns: Turn[], style: AiStyle, onText: (t: string) => void, signal: AbortSignal): Promise<Answer> {
+async function assistant(turns: Turn[], style: AiStyle, tools: AiTool[], onText: (t: string) => void, signal: AbortSignal): Promise<Answer> {
   let answer: Answer | undefined
-  await stream<{ text: string } | Answer>('/ai/assistant', { turns, style }, m => { if ('answer' in m) answer = m; else onText(m.text) }, signal)
+  await stream<{ text: string } | Answer>('/ai/assistant', { turns, style, tools }, m => { if ('answer' in m) answer = m; else onText(m.text) }, signal)
   if (!answer) throw new ApiError(0, t`The connection broke off`)
   return answer
 }
@@ -219,6 +223,16 @@ export const api = {
   issueAccounts: () => call<IssueAccount[]>('GET', '/issue-accounts'),
   addIssueAccount: (a: { service: string; name: string; url: string; token: string }) => call<{ count: number }>('POST', '/issue-accounts', a),
   removeIssueAccount: (id: number) => call('DELETE', `/issue-accounts?id=${id}`),
+  ownTools: () => call<OwnTool[]>('GET', '/own-tools'),
+  saveOwnTool: (o: Omit<OwnTool, 'id' | 'secret'> & { id?: number; secret: string }) => call<{ id: number; /** The saved secret could not be kept. */ lost: boolean }>('POST', '/own-tools', o),
+  removeOwnTool: (id: number) => call('DELETE', `/own-tools?id=${id}`),
+  runOwnTool: (o: { id: number; input: Record<string, string>; selection?: string; note?: { name: string; text: string } }, signal: AbortSignal) => call<ToolAnswer>('POST', '/own-tools/run', o, signal),
+  mcpServers: () => call<McpServer[]>('GET', '/mcp-servers'),
+  addMcpServer: (s: { name: string; url: string; token: string }) => call<{ count: number; skipped: number }>('POST', '/mcp-servers', s),
+  refreshMcpServer: (id: number) => call<{ added: number; changed: number; removed: number; skipped: number }>('POST', '/mcp-servers/refresh', { id }),
+  setMcpMode: (id: number, tool: string, mode: Mode) => call('PATCH', '/mcp-servers', { id, tool, mode }),
+  removeMcpServer: (id: number) => call('DELETE', `/mcp-servers?id=${id}`),
+  callMcpTool: (tool: string, input: Record<string, unknown>, signal: AbortSignal) => call<{ text: string; failed: boolean }>('POST', '/mcp-servers/call', { tool, input }, signal),
   testGrammar: () => call<{ languages: number }>('GET', '/grammar'),
   /** Only if the server still has the version with this ETag. `text` is the number of the text that was read from it. */
   replaceFile: (path: string, etag: string, file: Blob) => call<{ etag: string; size: number; text: { rev: number; at: number } | null }>('PUT', `/attachment?path=${q(path)}&etag=${q(etag)}`, file),

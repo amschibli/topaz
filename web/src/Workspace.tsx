@@ -59,6 +59,8 @@ import { find as search } from './search.ts'
 import { comboOf, keyOf, type Command } from './settings/keys.ts'
 import { isDark, settings, useSettings } from './settings/store.ts'
 import { toggleWidth, useWide } from './width.ts'
+import { forgetOwnTools, forText, OWN_START, placed, spotAt, useOwnTools, type OwnTool } from './own/ownTools.ts'
+import type { Source } from './own/RunTool.tsx'
 import { scratchPath } from './scratch.ts'
 import { Scratchpad } from './Scratchpad.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -115,6 +117,7 @@ const Graph = later(async () => (await import('./Graph.tsx')).Graph, <PageLoads 
 const Cleanup = later(async () => (await import('./Cleanup.tsx')).Cleanup, <PageLoads />)
 const History = later(async () => (await import('./History.tsx')).History)
 const DeletedNotes = later(async () => (await import('./History.tsx')).DeletedNotes)
+const RunTool = later(async () => (await import('./own/RunTool.tsx')).RunTool)
 const Fill = later(async () => (await import('./Fill.tsx')).Fill)
 const PictureText = later(async () => (await import('./PictureText.tsx')).PictureText)
 const Summary = later(async () => (await import('./learn/Summary.tsx')).Summary)
@@ -205,6 +208,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const [objectives, setObjectives] = useState<SummaryStart | null>(null)
   const [snippets, setSnippets] = useState(false)
   const [scratch, setScratch] = useState(false)
+  const ownTools = useOwnTools()
+  const [tooling, setTooling] = useState<{ tool: OwnTool | null; source: Source } | null>(null)
   /** A new event, time for a task or the question when there is time. */
   const [planning, setPlanning] = useState<Planning | null>(null)
   const [reviewing, setReviewing] = useState(false)
@@ -592,6 +597,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       await forgetFileTexts(dbName)
       await pending.erase()
       forgetIssues()
+      forgetOwnTools()
       await forgetShared()
       forgetSettings(dbName)
       outbox.close()
@@ -691,9 +697,29 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const showGraph = () => { location.hash = '#graph/' + encodeURIComponent(openPath!) }
   const onNote = !!openPath
   const lessonsToday = eventNotes(vault.notes.values(), localDay).filter(n => n.kind === 'lesson' && n.written)
+  // ---- Own tools ----
+  /** What was selected on the page before the list of commands took the focus. An editor remembers that itself. */
+  const selected = useRef('')
+  /** Starts one, or lets the user choose. What is selected now is what it works with. */
+  const startTool = (tool: OwnTool | null) => {
+    const v = view.current
+    const e = editing()
+    const text = (openPath && vault.notes.get(openPath)?.text) ?? ''
+    if (!writing || !v || !e) return setTooling({ tool, source: { path: openPath, text, selection: palette ? selected.current : getSelection()?.toString() ?? '', spot: null } })
+    const [now, { from, to }] = [e.getText(v.state), v.state.selection.main]
+    const spot = spotAt(now, e.toTextPos(v.state, from), e.toTextPos(v.state, to))
+    setTooling({ tool, source: { path: openPath, text: now, selection: spot.text, spot } })
+  }
+  const startToolNow = useRef(startTool)
+  startToolNow.current = startTool
+  useEffect(() => {
+    const start = () => { const some = forText(); startToolNow.current(some.length === 1 && ownTools.length === 1 ? some[0]! : null) }
+    window.addEventListener(OWN_START, start)
+    return () => window.removeEventListener(OWN_START, start)
+  }, [ownTools])
   const allTasks = [...tasks.overdue, ...tasks.today, ...tasks.later, ...tasks.none]
   const commands: Command[] = [
-    { id: 'palette', name: t`Find a command or note`, key: 'Ctrl+P', run: () => setPalette('here') },
+    { id: 'palette', name: t`Find a command or note`, key: 'Ctrl+P', run: () => { selected.current = getSelection()?.toString() ?? ''; setPalette('here') } },
     { id: 'search', name: t`Search in notes`, key: 'Ctrl+K', run: () => {
       // At once, or the first letters typed would still go into the note.
       flushSync(() => { setFocusMode(false); showSidebar(true); if (isPhone()) closeNote() })
@@ -721,6 +747,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'summary', name: t`Write an exam summary`, run: () => setSummary({ topic: '', ...(openPath && vault.notes.has(openPath) && { paths: [openPath] }) }) },
     { id: 'objectives', name: t`Compare notes with learning goals`, run: () => setObjectives({ topic: '' }) },
     { id: 'graph', name: t`Graph`, key: 'Alt+G', run: go('#graph') },
+    { id: 'own-tools', name: t`Own tools`, key: 'Alt+X', run: () => startTool(ownTools.length === 1 ? ownTools[0]! : null) },
+    ...ownTools.map(x => ({ id: `own-tool-${x.id}`, name: t`Tool: ${x.name}`, run: () => startTool(x) })),
     { id: 'assistant', name: t`Ask AI`, key: 'Alt+A', run: () => setAssistant(a => !a) },
     { id: 'reading', name: reading ? t`Edit this note` : t`Reading view`, key: 'Ctrl+E', run: toggleReading, when: onNote && !board },
     { id: 'beside', name: t`Open another note beside this one`, key: 'Alt+B', run: () => setPalette('beside'), when: !!shown && !phone },
@@ -857,6 +885,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   {writing && <button onClick={inEditor('toggleAllFolds')}>{t`Collapse or open all parts`}</button>}
                   <button onClick={chooseTemplate}>{t`Insert template`}</button>
                   <button className="phone-only" onClick={() => void toggleScratch()}>{t`Scratchpad`}</button>
+                  {ownTools.length > 0 && <button onClick={() => startTool(null)}>{t`Own tools`}</button>}
                   {isRunbook(note) && <button onClick={() => beginRun(openPath)}>{t`Start a run of this note`}</button>}
                   <button onClick={showGraph}>{t`Show in graph`}</button>
                   <button onClick={() => setDrafting({ path: openPath })}>{t`Create flashcards with AI`}</button>
@@ -1011,6 +1040,14 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {reviewing && vaultSettings && <WeekReview vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} expiries={expiries} today={localDay} onOpen={path => open(path)} onClose={() => setReviewing(false)} />}
       {minutes && <MinutesDialog vault={vault} path={minutes} today={localDay} silent={prefs.transcribeAi ? silentRecordings(minutes) : []} onWriteOut={files => { setMinutes(null); setWriteOut({ note: minutes, files }) }}
         onInsert={m => { changeNote(minutes, text => withMinutes(text, m, prefs.myNames)); if (openPath !== minutes) open(minutes) }} onAiSettings={() => { setMinutes(null); setSettingsAt('ai') }} onClose={() => setMinutes(null)} />}
+      {tooling && <RunTool tools={ownTools} start={tooling.tool} source={tooling.source} onSettings={() => { setTooling(null); setSettingsAt('tools') }} onClose={() => setTooling(null)}
+        onPlace={(how, text) => {
+          const { path, spot } = tooling.source
+          const v = path && views.current.get(path)
+          if (!path || !spot) return
+          if (v) editNote(old => placed(old, spot, how, text), v)
+          else vault.update(path, old => placed(old, spot, how, text).text)
+        }} onTask={scratched.task} onNote={scratched.note} />}
       {snippets && <Snippets vault={vault} onOpen={(path, at) => open(path, { at })} onClose={() => setSnippets(false)} />}
       {comparing && <Compare vault={vault} start={comparing} onPick={pickNote} onClose={() => setComparing(null)} />}
       {deletedOpen && <DeletedNotes vault={vault} onRestore={restoreDeleted} onClose={() => setDeletedOpen(false)} />}

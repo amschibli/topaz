@@ -1,9 +1,10 @@
-/** What the user has connected besides the vault: a grammar server, issues and mail. */
+/** What the user has connected besides the vault: a grammar server, issues, mail and own tools. */
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { checkGrammar, checkPieces, grammarHome, lookAtGrammar } from './grammar.ts'
 import { assignedIssues, issueHome, SERVICES, type Issue, type IssueAccount } from './issues.ts'
 import { checkMailServer, mailFolders, mailStart, newMails, type Mail, type MailAccount } from './mail.ts'
 import { OutsideError } from './outside.ts'
+import { ownToolRoutes } from './ownTools.ts'
 import type { Store } from './store.ts'
 
 const ISSUES_MS = 5 * 60_000
@@ -19,6 +20,8 @@ const word = (v: unknown, name: string, max = 500): string => {
 }
 
 export function connectedRoutes(app: FastifyInstance, { store, userOf, only }: { store: Store; userOf: (req: FastifyRequest) => number; only?: string[] }) {
+  ownToolRoutes(app, { store, userOf, only })
+
   // ---- Grammar ----
   const home = (user: number) => {
     const url = store.getPreferences(user).grammarUrl

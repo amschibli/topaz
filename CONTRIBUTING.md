@@ -12,7 +12,7 @@ Open port 18000 (it listens on 0.0.0.0) and log in with `demo` / `demo-password`
 | 0.0.0.0:18000 | Web app, forwards `/api` |
 | 127.0.0.1:18001 | Mock WebDAV server with the notes in `server/fixtures/vault`. In memory, resets on restart |
 | 127.0.0.1:18003 | Made-up school calendar: `anna@school.example` / `school-password` |
-| 127.0.0.1:18005 | Made-up LanguageTool, GitHub, GitLab and Forgejo: token `mock-token` |
+| 127.0.0.1:18005 | Made-up LanguageTool, GitHub, GitLab and Forgejo, scripts (`/tool/host`, `/tool/upper`…) and an MCP server (`/mcp`): token `mock-token` |
 | 127.0.0.1:18006 | Made-up mailbox: `anna@mail.example` / `mail-password`, without encryption |
 | 127.0.0.1:18002 | API, with a mock AI on a random local port |
 

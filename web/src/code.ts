@@ -1,6 +1,6 @@
 import type { SyntaxNode } from '@lezer/common'
 import { classHighlighter, highlightTree } from '@lezer/highlight'
-import { LanguageDescription, syntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, LanguageDescription, syntaxTree } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import type { EditorState } from '@codemirror/state'
 export * from './clipboard.ts'
@@ -50,7 +50,9 @@ export function inCode(state: EditorState, pos: number, side: -1 | 0 | 1 = 1): b
 export function codeAt(state: EditorState, pos: number): string {
   const first = state.doc.lineAt(pos)
   let code = ''
-  syntaxTree(state).iterate({ from: first.from, to: first.to, enter(n) {
+  // A slow device may not have read the note to the end of the block yet.
+  const tree = ensureSyntaxTree(state, state.doc.length, 1000) ?? syntaxTree(state)
+  tree.iterate({ from: first.from, to: first.to, enter(n) {
     if (n.name !== 'FencedCode') return
     if (n.from < first.from || n.from > first.to) return false
     const before = first.text.slice(0, n.from - first.from)

@@ -10,7 +10,7 @@ import { ApkgError, exportName, readApkg, writeApkg, type ExportNote } from './a
 import { nextcloudHome, nextcloudLink } from './nextcloud.ts'
 import { CalDav, calendarHome, CalendarError, checkIcs, checkName } from './caldav.ts'
 import { findCalendars, loadAccount, loadCalendars, serverUrl, splitId, type Loaded } from './calendarAccounts.ts'
-import { checkTurns, respond } from './assistant.ts'
+import { checkOwnTools, checkTurns, respond } from './assistant.ts'
 import { Access, accessRoutes, isTokenName, isZone } from './access.ts'
 import { Backups } from './backup.ts'
 import { embed } from './embed.ts'
@@ -43,7 +43,7 @@ export interface AppOptions {
   lockAi?: boolean
   /** Development: the only server that calendar accounts may be on, so nobody stores a real password there. */
   lockCalendars?: string
-  /** Development: the only servers for grammar, issues and mail, so nobody stores a real token or password there. */
+  /** Development: the only servers for grammar, issues, mail and own tools, so nobody stores a real token or password there. */
   lockTools?: string[]
   /** Tests: a made-up push service on this computer. */
   pushTo?: string
@@ -849,8 +849,9 @@ export async function buildApp(opts: AppOptions) {
   app.post<{ Body: Body }>('/api/ai/assistant', async (req, reply) => {
     const ai = requireAi(req)
     const turns = checkTurns(req.body?.turns)
-    if (!turns) throw new HttpError(400, 'The conversation is invalid')
-    return ndjson(req, reply, respond(ai, turns, abortOnClose(reply), readStyle(req.body?.style)))
+    const own = checkOwnTools(req.body?.tools)
+    if (!turns || !own) throw new HttpError(400, 'The conversation is invalid')
+    return ndjson(req, reply, respond(ai, turns, abortOnClose(reply), readStyle(req.body?.style), own))
   })
   /** A piece of a recording as WAV. It goes to the service chosen for it, which may be another one than for questions. */
   app.post<{ Querystring: { ai?: string; model?: string; language?: string } }>('/api/ai/transcribe', async (req, reply) => {

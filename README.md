@@ -12,6 +12,7 @@ on Nextcloud, or on another WebDAV server.
 - **PDFs** to read, quote, highlight, draw and write in. The marks are in the file, so other programs show them too.
 - **Works with** Nextcloud Tasks and OnlyOffice, LanguageTool, GitHub, GitLab, Forgejo and your mailbox, if you want it.
 - **For IT work**: runbooks, commands with placeholders, lines from scripts into your notes, and access for AI tools over MCP.
+- **Your own tools:** scripts and services as commands, and MCP servers for the AI.
 - In English and German.
 
 **Obsidian is not needed.** Topaz talks to Nextcloud directly, and an empty folder is enough to begin. It only writes everything in the same
@@ -406,6 +407,17 @@ Mails in one folder of your mailbox become notes, with their attachments. Make a
 - Pictures from the web in a mail are not loaded, because they would tell the sender that you opened it.
 - It needs IMAP with a password. Gmail and others want an app password for that. Microsoft 365 no longer allows passwords here, so many school and company accounts do not work.
 
+## Your own tools
+
+Settings → **Own tools** connects what you have written yourself. [docs/own-tools.md](docs/own-tools.md) explains both ways, with an example.
+
+- **Scripts and services** behind a web address (Python, Node, n8n, Node-RED…) become commands: Alt+X, Ctrl+P, **Tools** above selected text, or a key you choose. Topaz sends what you allow for each one:
+  nothing, the selected text or the open note, and what you fill in. It shows the answer, and you put it into the note, make a task of it or close it.
+- **Tools for the AI** come from your own MCP servers. The AI in the chat can then ask your monitoring or your ticket system. It asks you before each use, unless you always allow a tool.
+  What such a tool answers goes to your AI service.
+
+Topaz calls these addresses from its server and never runs code of yours itself. Secrets are stored encrypted and are never sent to the browser.
+
 ## Your day and meetings
 
 - **Your day** on the home page lists the events of today, planned tasks and study times, with the free time between them, and says what is
@@ -691,6 +703,7 @@ The settings list all shortcuts and can change most of them.
 | Alt+D | Today's daily note |
 | Alt+I | Show or hide the details of the note |
 | Alt+A | Chat with your notes |
+| Alt+X | Start one of your own tools |
 | Ctrl+P | Find a command or note |
 | Ctrl+E | Switch between writing and reading |
 | Ctrl+, | Settings |

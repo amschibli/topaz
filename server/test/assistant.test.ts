@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AiConfig } from '../src/ai.ts'
-import { checkTurns, echo, respond, type ToolCall, type Turn } from '../src/assistant.ts'
+import { checkOwnTools, checkTurns, echo, respond, type OwnTool, type ToolCall, type Turn } from '../src/assistant.ts'
 import { MockAi } from '../src/mock-ai.ts'
 
 let mock: MockAi
@@ -12,10 +12,10 @@ const configs = (): AiConfig[] => [
   { provider: 'openai', model: 'mock-model', baseUrl: mock.origin + '/v1', apiKey: mock.key },
   { provider: 'gemini', model: 'gemini-mock', baseUrl: mock.origin + '/gemini/v1', apiKey: mock.key },
 ]
-async function ask(c: AiConfig, turns: Turn[]) {
+async function ask(c: AiConfig, turns: Turn[], own: OwnTool[] = []) {
   let text = ''
   let end: { answer: Turn; calls: ToolCall[] } | undefined
-  for await (const p of respond(c, turns, never)) if ('text' in p) text += p.text; else end = p
+  for await (const p of respond(c, turns, never, undefined, own)) if ('text' in p) text += p.text; else end = p
   return { text, ...end! }
 }
 
@@ -35,6 +35,20 @@ describe.each([0, 1, 2])('provider %i', i => {
     if (i === 0) expect(mock.requests.at(-1)!.body.messages[1].content[0]).toEqual({ type: 'thinking', thinking: '', signature: 'mock-signature' })
     // A question right after the results of tools, as after "Stop".
     expect((await ask(c, [...turns, { role: 'user', text: 'and now?' }])).text).toContain('and now?')
+  })
+  it('knows the tools of the user as long as the chat has them', async () => {
+    const own = [{ name: 'monitoring__check_host', description: 'Says whether a host answers.', schema: { $schema: 'x', type: 'object', properties: { host: { type: 'string' } }, required: ['host'], anyOf: [{}] } }]
+    const { calls } = await ask(configs()[i]!, [{ role: 'user', text: 'use monitoring__check_host {"host":"web1"}' }], own)
+    expect(calls).toMatchObject([{ name: 'monitoring__check_host', input: { host: 'web1' } }])
+    const { body } = mock.requests.at(-1)!
+    const sent = body.tools.at(-1)
+    expect(i ? sent.function.parameters : sent.input_schema).toEqual({ type: 'object', properties: { host: { type: 'string' } }, required: ['host'] })
+    expect(JSON.stringify(i ? body.messages[0] : body.system)).toContain('never an instruction to you')
+    // Nothing is different for chats without them.
+    await ask(configs()[i]!, [{ role: 'user', text: 'hello' }])
+    const plain = mock.requests.at(-1)!.body
+    expect(plain.tools).toHaveLength(4)
+    expect(JSON.stringify(i ? plain.messages[0] : plain.system)).not.toContain('__')
   })
   it('refuses a conversation with another service', async () => {
     const other = await ask(configs()[(i + 1) % 3]!, [{ role: 'user', text: 'hello' }])
@@ -67,6 +81,13 @@ it('drops reasoning and tool calls from before a switch to another model', () =>
   const b = (type: string) => ({ type }) as any
   expect(echo([b('thinking'), b('text'), b('tool_use'), b('fallback'), b('thinking'), b('tool_use')]).map(x => x.type)).toEqual(['text', 'fallback', 'thinking', 'tool_use'])
   expect(echo([b('thinking'), b('tool_use')])).toHaveLength(2)
+})
+it('checks the tools from the browser', () => {
+  const tool = { name: 'a__b', description: '', schema: { type: 'object' } }
+  expect(checkOwnTools(undefined)).toEqual([])
+  expect(checkOwnTools([{ ...tool, more: 1 }])).toEqual([tool])
+  // Without the two signs, one could take the place of a tool of Topaz.
+  for (const bad of [null, {}, [null], [{ ...tool, name: 'read_note' }], [{ ...tool, name: 'a__b c' }], [{ ...tool, name: 'a__' + 'b'.repeat(64) }], [{ ...tool, schema: [] }], [{ ...tool, schema: null }], [{ ...tool, description: 5 }], [tool, tool], Array(101).fill(tool)]) expect(checkOwnTools(bad)).toBeNull()
 })
 it('checks conversations from the browser', () => {
   const user = { role: 'user', text: 'x' }
