@@ -808,7 +808,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'random', name: t`Open a random note`, run: () => { const all = [...vault.notes.keys()]; if (all.length) open(all[Math.floor(Math.random() * all.length)]!) } },
     { id: 'new-folder', name: t`New folder`, run: () => newFolder() },
     { id: 'new-board', name: t`New Kanban board`, run: newBoard },
-    { id: 'theme', name: t`Switch between light and dark`, run: () => settings.set('theme', isDark() ? 'light' : 'dark') },
+    { id: 'theme', name: t`Switch between light and dark`, run: () => settings.set('theme', isDark() ? 'light' : 'dark'), when: prefs.theme !== 'sapphire' },
     { id: 'sync', name: t`Sync now`, key: 'Ctrl+S', run: () => void vault.sync() },
     { id: 'settings', name: t`Settings`, key: 'Ctrl+,', run: () => setSettingsAt('') },
   ]

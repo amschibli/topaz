@@ -10,8 +10,9 @@ import { GROUPINGS, ORDERS, type Grouping, type Order } from '../tasks/tasks.ts'
 export interface Settings {
   /** Read by i18n.ts when the app starts. */
   language: 'auto' | 'en' | 'de'
-  theme: 'system' | 'light' | 'dark'
-  accent: 'malachite' | 'lapis' | 'amethyst' | 'garnet' | 'amber' | 'slate' | 'sapphire'
+  /** "sapphire" is the design of the website. It is light or dark like the device. */
+  theme: 'system' | 'light' | 'dark' | 'sapphire'
+  accent: 'malachite' | 'lapis' | 'amethyst' | 'garnet' | 'amber' | 'slate'
   tinted: boolean
   uiSize: number
   density: 'comfortable' | 'compact'
@@ -204,9 +205,9 @@ export const SECTIONS: Section[] = [
       { key: 'language', label: t`Language of Topaz`, hint: t`Topaz starts again when you change it.`, type: 'select', options: [['auto', t`Same as the browser`], ['en', 'English'], ['de', 'Deutsch (Schweiz)']] },
     ] },
     { title: t`Colors`, items: [
-      { key: 'theme', label: t`Theme`, type: 'select', options: [['system', t`Same as the device`], ['light', t`Light`], ['dark', t`Dark`]] },
-      { key: 'accent', label: t`Accent color`, hint: t`The last one, Sapphire, is the design of the Topaz website, with its own backgrounds and round buttons.`, type: 'accent' },
-      { key: 'tinted', label: t`Tint the whole interface`, hint: t`Gives backgrounds and lines a trace of the accent color.`, type: 'toggle', when: s => s.accent !== 'sapphire' },
+      { key: 'theme', label: t`Theme`, type: 'select', options: [['system', t`Same as the device`], ['light', t`Light`], ['dark', t`Dark`], ['sapphire', t`Sapphire, like the website`]] },
+      { key: 'accent', label: t`Accent color`, type: 'accent', when: s => s.theme !== 'sapphire' },
+      { key: 'tinted', label: t`Tint the whole interface`, hint: t`Gives backgrounds and lines a trace of the accent color.`, type: 'toggle', when: s => s.theme !== 'sapphire' },
     ] },
     { title: t`Size and motion`, items: [
       { key: 'uiSize', label: t`Interface size`, type: 'range', min: 13, max: 20, unit: 'px', device: true },
@@ -446,6 +447,6 @@ export function clean(raw: unknown): Partial<Settings> {
 export const ACCENTS: Record<Settings['accent'], [name: string, light: string, dark: string]> = {
   malachite: [t`Malachite`, '#12695a', '#6ccab5'], lapis: [t`Lapis`, '#2a50a8', '#98b6f8'], amethyst: [t`Amethyst`, '#6a3ea6', '#c6a8f4'],
   garnet: [t`Garnet`, '#9b2743', '#f39aad'], amber: [t`Amber`, '#875000', '#ecb65f'], slate: [t`Slate`, '#47535d', '#b7c5cf'],
-  // The colors of the website. Its backgrounds and shapes are in styles.css.
-  sapphire: [t`Sapphire`, '#3044e4', '#98a7ff'],
 }
+/** The accent of the website. Its backgrounds and shapes are in styles.css. */
+export const SAPPHIRE = ['#3044e4', '#98a7ff'] as const

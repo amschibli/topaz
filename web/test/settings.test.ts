@@ -10,7 +10,7 @@ import { paletteHits } from '../src/Palette.tsx'
 import { readingHtml } from '../src/Reading.tsx'
 import { assign, comboOf, comboProblem, type Command } from '../src/settings/keys.ts'
 import { findSettings } from '../src/settings/find.ts'
-import { ACCENTS, clean, DEFAULTS, ITEMS } from '../src/settings/schema.ts'
+import { clean, DEFAULTS, ITEMS, SAPPHIRE } from '../src/settings/schema.ts'
 import { openTasks, ticked } from '../src/tasks/tasks.ts'
 import { weekNumber } from '../src/time.ts'
 import { effectiveSettings } from '../src/vaultSettings.ts'
@@ -199,9 +199,9 @@ it('has the colors of the website as Sapphire, and all of them are easy to read'
   const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
   const website = readFileSync(new URL('../../website/index.html', import.meta.url), 'utf8')
   const pair = (text: string, name: string) => new RegExp(`--${name}: light-dark\\((#\\w+), (#\\w+)\\)`).exec(text)!.slice(1)
-  const sapphire = /:root\[data-accent=sapphire\] \{[^}]+\}/.exec(css)![0]
-  for (const [here, there] of [['bg', 'bg'], ['side', 'pale'], ['raised', 'card'], ['line', 'line'], ['text', 'ink'], ['muted', 'dim'], ['on-accent', 'on'], ['tint', 'tint']]) expect(pair(sapphire, here!), here).toEqual(pair(website, there!))
-  expect(ACCENTS.sapphire.slice(1)).toEqual(pair(website, 'accent'))
+  const sapphire = /:root\[data-theme=sapphire\] \{[^}]+\}/.exec(css)![0]
+  for (const [here, there] of [['bg', 'bg'], ['side', 'pale'], ['raised', 'card'], ['line', 'line'], ['text', 'ink'], ['muted', 'dim'], ['on-accent', 'on'], ['tint', 'tint'], ['field', 'field']]) expect(pair(sapphire, here!), here).toEqual(pair(website, there!))
+  expect(SAPPHIRE).toEqual(pair(website, 'accent'))
 
   const light = (hex: string) => {
     const full = hex.length === 4 ? hex.replace(/\w/g, '$&$&') : hex
@@ -211,9 +211,12 @@ it('has the colors of the website as Sapphire, and all of them are easy to read'
   const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x! + .05) / (y! + .05) }
   for (const mode of [0, 1]) {
     const c = (name: string) => pair(sapphire, name)[mode]!
-    const accent = ACCENTS.sapphire[mode + 1]!
+    const accent = SAPPHIRE[mode]!
     for (const back of ['bg', 'side', 'raised', 'tint']) for (const front of [c('text'), c('muted'), accent]) expect(contrast(front, c(back)), `${front} on ${back}`).toBeGreaterThan(4.5)
     expect(contrast(c('on-accent'), accent)).toBeGreaterThan(4.5)
+    // The open item has a trace of white behind it.
+    const lighter = '#' + [1, 3, 5].map(i => Math.round(parseInt(c('field').slice(i, i + 2), 16) * (1 - 0x2e / 255) + 0x2e).toString(16).padStart(2, '0')).join('')
+    for (const back of [c('field'), lighter]) expect(contrast('#ffffff', back), `white on ${back}`).toBeGreaterThan(4.5)
     for (const back of ['bg', 'side', 'raised']) expect(contrast(c('edge'), c(back)), `edge on ${back}`).toBeGreaterThan(3)
   }
 })

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { api } from '../api.ts'
 import { chooseLanguage, language, locale } from '../i18n.ts'
-import { ACCENTS, clean, DEFAULTS, DEVICE_KEYS, type Key, type Settings } from './schema.ts'
+import { ACCENTS, SAPPHIRE, clean, DEFAULTS, DEVICE_KEYS, type Key, type Settings } from './schema.ts'
 
 const STORED = 'topaz-settings'
 interface Stored { values: Partial<Settings>; /** Changed here, but not on the server yet. */ pending: string[] }
@@ -88,11 +88,11 @@ export const settings = new SettingsStore()
 export const useSettings = () => useSyncExternalStore(settings.subscribe, settings.get)
 
 const dark = () => matchMedia('(prefers-color-scheme: dark)')
-export const isDark = () => { const { theme } = settings.get(); return theme === 'dark' || (theme === 'system' && dark().matches) }
+export const isDark = () => { const { theme } = settings.get(); return theme === 'dark' || (theme !== 'light' && dark().matches) }
 /** Calls back when colors have changed. */
 export function onColors(fn: () => void): () => void {
   let old = ''
-  const check = () => { const s = settings.get(); const now = `${isDark()} ${s.accent} ${s.tinted}`; if (now !== old) { old = now; fn() } }
+  const check = () => { const s = settings.get(); const now = `${isDark()} ${s.theme === 'sapphire'} ${s.accent} ${s.tinted}`; if (now !== old) { old = now; fn() } }
   check()
   const stop = settings.subscribe(check)
   const scheme = dark()
@@ -108,9 +108,8 @@ const FONT = {
 function applyLook() {
   const s = settings.get()
   const root = document.documentElement
-  const [, light, dark] = ACCENTS[s.accent]
+  const [light, dark] = s.theme === 'sapphire' ? SAPPHIRE : ACCENTS[s.accent].slice(1)
   root.dataset.theme = s.theme
-  root.dataset.accent = s.accent
   root.dataset.density = s.density
   root.toggleAttribute('data-tinted', s.tinted)
   root.toggleAttribute('data-calm', s.reduceMotion)
