@@ -1,7 +1,7 @@
 import { t } from '../i18n.ts'
 import { mediaKind, nameOf } from '../links.ts'
 import { renderForAnki } from './markdown.ts'
-import { parseNote, type Question } from './parse.ts'
+import { deckTag, parseNote, type Question } from './parse.ts'
 import type { Schedule } from './schedule.ts'
 import type { CardSettings } from './settings.ts'
 
@@ -191,7 +191,7 @@ export function planImport(notes: AnkiNote[], existing: Set<string>, taken: (pat
   const used = new Set<string>()
   for (const [deck, cards] of decks) {
     const parts = deck.split('::').map(p => p.trim()).filter(Boolean)
-    const tag = [s.flashcardTags[0]!.replace(/^#/, ''), ...parts.map(p => p.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'deck')].join('/')
+    const tag = [s.flashcardTags[0]!.replace(/^#/, ''), ...parts.map(deckTag)].join('/')
     const folder = ['Flashcards', ...parts.map(p => p.replace(/[\\/:*?"<>|#^[\]\p{Cc}]+/gu, '-').replace(/^\.+/, '').replace(/[. ]+$/, '').slice(0, 80) || 'Deck')].join('/')
     // If the plugin takes the folders as decks, notes in the same folder would all be one deck.
     const file = s.convertFoldersToDecks ? `${folder}/${folder.split('/').at(-1)}` : folder

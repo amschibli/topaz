@@ -176,6 +176,16 @@ describe('Anki', () => {
     const web = deckTree(plan.files.flatMap(f => parseNote(f.path, f.text, s)), '2026-12-27').children[0]!.children[0]!
     expect([web.name, web.total, web.children.map(d => [d.name, d.total])]).toEqual(['Web', 3, [['HTML & CSS', 1], ['React', 1]]])
   })
+  it('shows subdecks of notes that were imported into one folder', () => {
+    const s = { ...S, convertFoldersToDecks: true }
+    const deck = (path: string, tag: string) => parseNote(path, `---\ntags:\n  - ${tag}\n---\nQ::A`, s)[0]!.decks
+    expect(deck('Flashcards/Web/HTML & CSS.md', 'flashcards/Web/HTML-CSS')).toEqual(['Flashcards/Web/HTML & CSS'])
+    expect(deck('Flashcards/Web/React 2.md', 'flashcards/Web/React')).toEqual(['Flashcards/Web/React'])
+    expect(deck('Flashcards/Web/React/React 2.md', 'flashcards/Web/React')).toEqual(['Flashcards/Web/React'])
+    // Other notes follow the plugin: the folder is the deck.
+    expect(deck('School/Cells.md', 'flashcards/biology')).toEqual(['School'])
+    expect(deck('School/Cells.md', 'flashcards')).toEqual(['School'])
+  })
   it('keeps images and audio in both directions', () => {
     const media = { 'my%20sun.png': 'Flashcards/media/my sun.png', 'a.mp3': 'Flashcards/media/a.mp3' }
     const plan = planImport([anki({ front: '<img src="my%20sun.png">', back: 'x [sound:a.mp3] <img src="gone.png">' })], new Set(), () => false, S, media)

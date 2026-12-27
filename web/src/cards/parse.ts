@@ -185,6 +185,20 @@ const withoutSchedule = (text: string) => text.split('\n').filter(l => !l.starts
 export const tagMatches = (list: string[], tag: string) => list.some(t => tag === t || tag.startsWith(t + '/'))
 const deckOf = (tag: string) => tag.replace('#', '').split('/').filter(Boolean).join('/')
 
+/** The name of a deck as part of a tag. */
+export const deckTag = (name: string) => name.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'deck'
+
+/**
+ * The deck of a note if folders are decks. Notes that were imported from Anki name their own deck in their tag.
+ * Several of them can be in one folder, and each stays a deck of its own there.
+ */
+function folderDeck(path: string, folder: string, noteTags: string[]): string {
+  const file = path.slice(folder.length + 1).replace(/\.md$/i, '')
+  // A second note of the same deck has a number.
+  const name = [file, file.replace(/ \d+$/, '')].find(n => noteTags.some(t => t.includes('/') && t.split('/').at(-1) === deckTag(n)))
+  return !name || folder.split('/').at(-1) === name ? folder : `${folder}/${name}`
+}
+
 function globMatches(path: string, pattern: string): boolean {
   if (path.startsWith(pattern)) return true
   const re = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*|\?/g, m => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' })[m]!)
@@ -229,7 +243,7 @@ export function parseNote(path: string, text: string, s: CardSettings): Question
       body = body.trimStart().slice(own[1]!.length).trimStart()
       if (own[1]!.replace(/[#/]/g, '')) decks = [deckOf(own[1]!)]
     }
-    if (s.convertFoldersToDecks) decks = [folder]
+    if (s.convertFoldersToDecks) decks = [folderDeck(path, folder, noteTags)]
     else if (!decks.length) {
       const line = sectionTags.filter(t => t.line < r.first).at(-1)?.line
       const section = line === undefined ? noteTags : sectionTags.filter(t => t.line === line).map(t => t.tag)

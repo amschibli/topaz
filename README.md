@@ -462,6 +462,7 @@ they synced, the earlier due date wins.
 
 **Anki:** decks are imported as one note per deck in the folder `Flashcards`, with due dates. Importing again only adds new cards.
 Subdecks stay subdecks. If the plugin is set to take folders as decks, each one gets a folder of its own.
+Decks that were imported before, all into one folder, are also shown as subdecks in Topaz.
 Images and audio are stored in `Flashcards/media`. The export contains all cards with their due dates, images and audio;
 each cloze becomes a basic card.
 
