@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Topaz notes app</title>
   <meta name="claude:search"
-    content="Marketing website for Topaz, a self-hosted app for Markdown notes, flashcards and calendar. Visitors try a flashcard on the face of a large golden gem, uncover labels on a drawing of a plant cell, look into example files, and copy the install commands. White and graphite with one blue. Landing page, product site, homepage.">
+    content="Marketing website for Topaz, a self-hosted app for Markdown notes, flashcards and calendar. Visitors try a flashcard on the face of a large golden gem, uncover labels on a drawing of a plant cell, write by hand on a sheet of paper, look into example files, and copy the install commands. White and graphite with one blue. Landing page, product site, homepage.">
   <meta name="description"
     content="Topaz is a free, self-hosted app for Markdown notes, flashcards and your calendar. Everything stays in plain files in a folder you own.">
   <meta property="og:title" content="Topaz: notes, flashcards and calendar in a folder you own">
@@ -1272,6 +1272,46 @@
       box-shadow: 0 18px 40px var(--shade)
     }
 
+    .pens {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px
+    }
+
+    .pens button {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--card);
+      font-weight: 650
+    }
+
+    .pens button[aria-pressed=true] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on)
+    }
+
+    #clean {
+      margin-left: auto
+    }
+
+    #sheet {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 18px 44px var(--shade);
+      cursor: crosshair;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none
+    }
+
     @media(max-width:1000px) {
       .app {
         grid-template-columns: 76px 190px minmax(0, 1fr)
@@ -1370,6 +1410,11 @@
 
       .note {
         font-size: 14px
+      }
+
+      .pens button {
+        padding: 0 12px;
+        font-size: .95rem
       }
     }
 
@@ -1570,18 +1615,33 @@
     <symbol id="i-check" viewBox="0 0 24 24">
       <path d="M20 6 9 17l-5-5" />
     </symbol>
+    <symbol id="i-pen-line" viewBox="0 0 24 24">
+      <path d="M13 21h8" />
+      <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+    </symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24">
+      <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2" />
+      <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2" />
+      <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8" />
+      <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+    </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24">
+      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+      <circle cx="9" cy="9" r="2" />
+      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+    </symbol>
   </svg>
   <header class="bar">
     <div class="in">
       <nav aria-label="Main">
         <a class="logo" href="#top"><img src="logo.svg" alt="">Topaz</a>
-        <a href="#learn">Learn</a><a href="#day">Your day</a><a href="#files">Files</a><a href="#own">Privacy</a><a
+        <a href="#learn">Learn</a><a href="#day">Your day</a><a href="#pen">Pen</a><a href="#files">Files</a><a href="#own">Privacy</a><a
           href="https://github.com/amschibli/topaz">GitHub</a><a class="keep" href="#install">Install</a>
         <details class="menu">
           <summary aria-label="Menu"><svg class="ic" aria-hidden="true">
               <use href="#i-menu" />
             </svg></summary>
-          <div><a href="#app">The app</a><a href="#learn">Learn</a><a href="#day">Your day</a><a
+          <div><a href="#app">The app</a><a href="#learn">Learn</a><a href="#day">Your day</a><a href="#pen">Pen</a><a
               href="#files">Files</a><a href="#own">Privacy</a><a href="https://github.com/amschibli/topaz">GitHub</a></div>
         </details>
       </nav>
@@ -1848,7 +1908,52 @@
       </div>
     </section>
 
-    <section class="band pale" id="files">
+    <section class="band pale" id="pen">
+      <div class="in two">
+        <div>
+          <h2>Write by hand, right in your notes</h2>
+          <p>Some things are quicker to draw than to type. Open a sheet of paper in a note, write on it, and it stays
+            there. Try it on this one.</p>
+          <ul class="list">
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-pen-line" />
+              </svg><b>Pen, finger or mouse</b>With a highlighter and an eraser, on squared, lined or blank paper that grows as you write.</li>
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-hand" />
+              </svg><b>Room for your hand</b>Once you use a pen, only the pen writes. Fingers scroll.</li>
+            <li><svg class="ic" aria-hidden="true">
+                <use href="#i-image" />
+              </svg><b>Still a file of your own</b>Each page is a normal SVG picture in your folder. Other programs show it, too.</li>
+          </ul>
+        </div>
+        <div class="paper">
+          <div class="pens" role="group" aria-label="Tools"><button data-tool="pen" aria-pressed="true">Pen</button><button
+              data-tool="marker" aria-pressed="false">Highlighter</button><button data-tool="erase"
+              aria-pressed="false">Eraser</button><button id="clean">Clear</button></div>
+          <svg id="sheet" viewBox="0 0 560 400" role="img"
+            aria-label="A sheet of squared paper with a sketch: light from the sun falls on a leaf, which makes sugar">
+            <pattern id="squares" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M19.5 0V19.5H0" fill="none" stroke="#cfdae6" />
+            </pattern>
+            <rect width="560" height="400" fill="url(#squares)" />
+            <g id="below" fill="none" stroke="#ffe56b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M420 307C450 302 490 304 526 298" />
+            </g>
+            <g id="ink" fill="none" stroke="#191c1c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <g stroke="#d66e0a"><path d="M96 58C122 54 136 74 130 96 124 120 92 126 74 108 56 88 68 60 98 57" /><path d="M99 40 98 22" /><path d="M136 58 150 45" /><path d="M147 92 166 94" /><path d="M132 124 144 138" /><path d="M94 134 92 152" /><path d="M56 118 42 130" /><path d="M48 84 30 82" /><path d="M64 52 52 38" /></g>
+              <g transform="translate(186 64) rotate(14)"><path d="M0 0C-1 12 0 24 1 36" /><path d="M12 15C11 22 12 30 13 36" /><path d="M12 4 12.5 4.5" /><path d="M33 17C24 13 17 20 19 28 21 36 31 36 33 26" /><path d="M34 15C34 28 36 42 32 48 28 54 20 52 18 47" /><path d="M46 -1C45 12 46 24 46 36" /><path d="M46 24C50 14 60 14 60 24 60 29 60 32 61 36" /><path d="M74 4C73 14 73 24 74 31 75 37 80 36 83 33" /><path d="M66 14C72 13 78 13 83 12" /></g>
+              <path d="M168 126C204 142 232 158 262 182" /><path d="M244 183C252 184 258 184 263 183 262 176 260 170 256 163" />
+              <g stroke="#1c8246"><path d="M268 270C262 214 306 176 384 182 390 246 344 290 268 270" /><path d="M250 296C284 262 316 232 360 204" /><path d="M296 252C296 240 296 230 294 218" /><path d="M322 230C322 219 322 210 320 200" /><path d="M300 249C312 252 324 252 336 250" /><path d="M326 227C338 230 348 229 360 226" /></g>
+              <path d="M378 256C388 262 396 268 406 278" /><path d="M392 279C398 280 402 280 407 279 407 273 406 269 403 264" />
+              <g transform="translate(420 284) rotate(-3)"><path d="M14 17C6 12 0 16 2 21 4 26 14 25 13 31 12 37 3 37 0 33" /><path d="M23 15C22 24 22 36 30 36 36 36 38 28 38 15" /><path d="M38 15C38 24 38 30 40 36" /><path d="M62 17C53 13 46 20 48 28 50 36 60 36 62 26" /><path d="M63 15C63 28 65 42 61 48 57 54 49 52 47 47" /><path d="M86 18C77 13 70 20 72 28 74 38 84 36 86 25" /><path d="M87 15C86 24 86 32 90 36" /><path d="M99 15C98 24 99 30 99 36" /><path d="M99 25C101 17 106 14 112 17" /></g>
+            </g>
+          </svg>
+          <p class="small" id="penSaid" aria-live="polite">Write on it. Nothing leaves your browser.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="files">
       <div class="in">
         <h2>Every note is a file you can open without Topaz</h2>
         <p>Topaz writes the same format as Obsidian. You can use both on one folder, or never install Obsidian at all.
@@ -1860,7 +1965,7 @@
       </div>
     </section>
 
-    <section class="band">
+    <section class="band pale">
       <div class="in two">
         <div>
           <h2>An AI that asks before it writes</h2>
@@ -2089,6 +2194,46 @@ npm run demo</pre><button class="copy">Copy</button>
       $('slots').innerHTML = Array.from({length: TO - FROM + 1}, (_, i) => `<hr style="top:${top(FROM + i)}%">`).join('') + DAY.map(([a, b, name, where, c]) =>
         `<div class="ev ${c ? '' : 'free'}" style="top:${top(hour(a))}%;height:${top(hour(b)) - top(hour(a))}%;--c:${c}"><strong>${name}</strong>${c ? `${a} – ${b}${where && ', ' + where}` : ''}</div>`).join('')
 
+      // The sheet of paper.
+      const sheet = $('sheet'), pens = document.querySelectorAll('.pens [data-tool]')
+      let tool = 'pen', stroke = null
+      for (const b of pens) b.onclick = () => {
+        tool = b.dataset.tool
+        for (const p of pens) p.setAttribute('aria-pressed', p === b)
+      }
+      $('clean').onclick = () => {$('ink').innerHTML = ''; $('below').innerHTML = ''; $('penSaid').textContent = 'An empty sheet. It is all yours.'}
+      const spot = e => {const r = sheet.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 560, (e.clientY - r.top) / r.height * 400].map(n => Math.round(n * 10) / 10)}
+      // Curves through the middle of each two points look like ink, not like corners.
+      const curve = p => p.length < 2 ? `M${p[0]}l.1 0` : `M${p[0]}` + p.slice(1).map(([x, y], i) => `Q${p[i]} ${(p[i][0] + x) / 2} ${(p[i][1] + y) / 2}`).join('') + `L${p.at(-1)}`
+      const rub = e => {
+        for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) {
+          const hit = document.elementFromPoint(e.clientX + dx, e.clientY + dy)
+          if (hit?.matches('#ink path, #below path')) hit.remove()
+        }
+      }
+      sheet.addEventListener('pointerdown', e => {
+        if (stroke || (e.pointerType === 'mouse' && e.button)) return
+        e.preventDefault()
+        sheet.setPointerCapture(e.pointerId)
+        stroke = {id: e.pointerId, points: [spot(e)], path: null}
+        if (tool === 'erase') return rub(e)
+        stroke.path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        stroke.path.setAttribute('d', curve(stroke.points))
+        $(tool === 'pen' ? 'ink' : 'below').append(stroke.path)
+      })
+      sheet.addEventListener('pointermove', e => {
+        if (stroke?.id !== e.pointerId) return
+        for (const p of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+          if (tool === 'erase') rub(p); else stroke.points.push(spot(p))
+        }
+        stroke.path?.setAttribute('d', curve(stroke.points))
+      })
+      for (const end of ['pointerup', 'pointercancel']) sheet.addEventListener(end, e => {
+        if (stroke?.id !== e.pointerId) return
+        if (stroke.path) $('penSaid').textContent = 'In Topaz, “Save and close” puts this page into your note.'
+        stroke = null
+      })
+
       // The files.
       const node = (x, y, w, t, c) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="8" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x + w / 2}" y="${y + 34}" text-anchor="middle" font-size="19" fill="var(--ink)">${t}</text>`
       const FILES = [
@@ -2115,7 +2260,7 @@ npm run demo</pre><button class="copy">Copy</button>
       }
       ask('')
 
-      $('all').innerHTML = ['Search that forgives typing mistakes', 'Search by meaning, with a model on your server', 'Boards in the format of Kanban', 'Voice notes, written out by an AI', 'Two notes side by side, and tabs', 'Templates and a daily note', 'Save web pages without the adverts', 'Word and PowerPoint files to read and quote', 'Reminders on your phone, with quiet times', 'A focus timer and a daily goal', 'Weekly review', 'Notes for meetings, with open tasks carried over', 'Spelling and grammar with your own LanguageTool', 'Issues from GitHub, GitLab and Forgejo', 'Mails that become notes or tasks', 'Your own scripts as commands', 'Login with fingerprint, face or PIN', 'A shortcut for nearly everything'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
+      $('all').innerHTML = ['Search that forgives typing mistakes', 'Search by meaning, with a model on your server', 'Boards in the format of Kanban', 'Voice notes, written out by an AI', 'Two notes side by side, and tabs', 'Templates and a daily note', 'Save web pages without the adverts', 'Word and PowerPoint files to read and quote', 'Reminders on your phone, with quiet times', 'A focus timer and a daily goal', 'Plugins that can only do what you allow', 'Weekly review', 'Notes for meetings, with open tasks carried over', 'Spelling and grammar with your own LanguageTool', 'Issues from GitHub, GitLab and Forgejo', 'Mails that become notes or tasks', 'Your own scripts as commands', 'Login with fingerprint, face or PIN', 'A shortcut for nearly everything'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
       $('docker').textContent = `mkdir topaz\ncd topaz\ncurl -fLO ${REPO.replace('github.com', 'raw.githubusercontent.com')}/main/examples/compose.yaml\ndocker compose up -d --wait\ndocker compose logs topaz`
       for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
         try {await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Copied'} catch {b.textContent = 'Select the text to copy it'}
