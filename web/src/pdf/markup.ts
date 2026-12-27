@@ -28,7 +28,7 @@ export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(8))
 
 // ---- Shapes ----
 
-const round = (n: number) => Math.round(n * 100) / 100
+export const round = (n: number) => Math.round(n * 100) / 100
 export function around(points: readonly number[], edge = 0): Rect {
   const r: Rect = [Infinity, Infinity, -Infinity, -Infinity]
   for (let i = 0; i + 1 < points.length; i += 2) {

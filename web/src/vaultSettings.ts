@@ -1,7 +1,5 @@
 import { t } from './i18n.ts'
 import { useEffect, useState } from 'react'
-import { COPIES } from './calendar/kept.ts'
-import { KEY as OUTBOX } from './calendar/outbox.ts'
 import type { Settings } from './settings/schema.ts'
 
 /** The settings of Obsidian that Topaz follows. See server/src/vaultSettings.ts. */
@@ -10,10 +8,6 @@ export interface VaultSettings {
   daily: { folder: string; format: string; template: string }
   templates: { folder: string; dateFormat: string; timeFormat: string }
 }
-
-/** With other names, what is stored on the devices would be lost. */
-const PREFIXES = [...COPIES, OUTBOX, 'topaz-cards:', 'topaz-vault:', 'topaz-coming:', 'topaz-recent:', 'topaz-last:', 'topaz-reviews:', 'topaz-secrets:', 'topaz-focus:', 'topaz-push:', 'topaz-exam:', 'topaz-folds:', 'topaz-tabs:', 'topaz-pdf:', 'topaz-listen:', 'topaz-decks:']
-export const forgetSettings = (dbName: string) => { for (const p of PREFIXES) { localStorage.removeItem(p + dbName); sessionStorage.removeItem(p + dbName) } }
 
 /** Settings from the vault, with a copy on this device for offline use. Null until they were loaded once. */
 export function useStoredSettings<T>(prefix: string, dbName: string, fetchRaw: () => Promise<unknown>, read: (raw: unknown) => T): { settings: T | null; error: string } {

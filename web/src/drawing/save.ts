@@ -18,7 +18,6 @@ export interface Draft {
 const db = (dbName: string) => smallDb<Draft>(dbName + '-drawing', 'drafts', 'id')
 export const keepDraft = (dbName: string, draft: Draft | null) => db(dbName).use('readwrite', s => { if (draft) s.put(draft); else s.delete('open') }).then(() => {}, () => { /* storage is blocked */ })
 export const keptDraft = async (dbName: string): Promise<Draft | null> => (await db(dbName).all().catch(() => []))[0] ?? null
-export const forgetDraft = (dbName: string) => db(dbName).drop().catch(() => {})
 
 type Files = Pick<Vault, 'files' | 'placeOf' | 'fileSaved' | 'fileUrl' | 'sync'>
 /**

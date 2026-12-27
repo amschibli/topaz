@@ -5,11 +5,14 @@ import { ConnectVault, Login, Setup } from './Forms.tsx'
 import { settings } from './settings/store.ts'
 import { LOGGED_IN } from './settings/useAction.ts'
 import { Crash } from './Crash.tsx'
+import { finishForgetting, forgetDevice, keepDevice } from './forget.ts'
 import { Workspace } from './Workspace.tsx'
 
 const message = (e: unknown) => (e instanceof Error ? e.message : t`Something went wrong`)
 
 const REMEMBERED = 'topaz-session'
+/** What belongs to a vault on this device is stored under this name. */
+const dbNameOf = (s: { username: string; vault: { url: string } }) => `topaz:${s.username}:${s.vault.url}`
 
 /** Remembers who was logged in, so the notes on this device open without a connection. */
 async function loadSession(): Promise<Session> {
@@ -29,17 +32,22 @@ export function App() {
   const [error, setError] = useState('')
   const [expired, setExpired] = useState(false)
   const [connecting, setConnecting] = useState(false)
-
+  /** After logging out: something is still on this device. */
+  const [left, setLeft] = useState(false)
+  const leaving = useRef(false)
   const load = useCallback(async () => {
     try {
-      setSession(await loadSession())
+      const s = await loadSession()
+      if (s.state !== 'ready') setLeft(!await finishForgetting())
+      else if (s.vault) keepDevice(dbNameOf({ username: s.username, vault: s.vault }))
+      setSession(s)
       setError('')
       setExpired(false)
       setConnecting(false)
     } catch (e) { setError(message(e)) }
   }, [])
   useEffect(() => {
-    setLoggedOutHandler(() => setExpired(true))
+    setLoggedOutHandler(() => { if (!leaving.current) setExpired(true) })
     void load()
   }, [load])
 
@@ -47,7 +55,7 @@ export function App() {
     return <main className="gate">{error && <div className="card"><p role="alert">{error}</p><button className="primary" onClick={load}>{t`Try again`}</button></div>}</main>
   }
   if (session.state !== 'ready') {
-    return <main className="gate">{session.state === 'setup' ? <Setup onDone={load} /> : <Login onDone={load} passkeys={session.passkeys} />}</main>
+    return <main className="gate">{session.state === 'setup' ? <Setup onDone={load} /> : <Login onDone={load} passkeys={session.passkeys} note={left ? t`You are logged out, but some of your notes are still on this device. Close all other tabs with Topaz and reload this page.` : undefined} />}</main>
   }
   if (!session.vault || connecting) {
     return (
@@ -62,13 +70,19 @@ export function App() {
         key={session.vault.url}
         username={session.username}
         address={session.vault.url}
-        dbName={`topaz:${session.username}:${session.vault.url}`}
+        dbName={dbNameOf({ username: session.username, vault: session.vault })}
         onChangeVault={session.vaultLocked ? undefined : () => setConnecting(true)}
-        onLogout={async () => {
+        onLogout={async close => {
+          const dbName = dbNameOf({ username: session.username, vault: session.vault! })
           await api.logout()
-          localStorage.removeItem(REMEMBERED)
-          settings.forget()
-          await load()
+          leaving.current = true
+          try {
+            localStorage.removeItem(REMEMBERED)
+            settings.forget()
+            await close()
+            await forgetDevice(dbName)
+            await load()
+          } finally { leaving.current = false }
         }}
       /></Crash>
       {/* On top of the workspace, so unsaved text survives an expired session. */}

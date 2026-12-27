@@ -162,12 +162,11 @@ export class Recorder {
   }
   /** For logging out. What belongs to somebody else on this device stays. */
   async erase(vault: string) {
-    try {
-      const i = await this.#store.info()
-      if (i && i.vault !== vault) return
-      await this.discard()
-      await this.#store.remove()
-    } catch { /* storage is blocked, so there is nothing */ }
+    let i: Info | undefined
+    try { i = await this.#store.info() } catch { return /* storage is blocked, so there is nothing */ }
+    if (i && i.vault !== vault) return
+    await this.discard()
+    await this.#store.remove()
   }
 }
 export const recorder = new Recorder()

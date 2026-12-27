@@ -516,6 +516,7 @@ nav .tag { display: flex; justify-content: space-between; gap: 8px; }
 /* A drawing is a page of writing, so all of it is shown. */
 :is(.md-media, .md) img[alt$='.svg' i] { max-height: none; }
 .drawing { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border-radius: 0; background: var(--side); overflow: hidden; }
+.drawing:focus { outline: none; }
 .drawing[open] { display: flex; flex-direction: column; }
 .drawing .pdf-tools { padding-top: max(4px, env(safe-area-inset-top)); background: var(--bg); }
 .drawing .pdf-tools select { width: auto; margin-left: 8px; }
@@ -529,6 +530,11 @@ nav .tag { display: flex; justify-content: space-between; gap: 8px; }
 }
 .drawing-stage { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .drawing-stage > svg { display: block; margin: 0 auto; background: #fff; touch-action: none; user-select: none; cursor: crosshair; }
+/* The paper is always white, so these colors do not follow the theme. */
+.drawing-stage .lasso { stroke: #2f5fd0; }
+.drawing-area { stroke: #2f5fd0; vector-effect: non-scaling-stroke; }
+.drawing-area rect { fill: #2f5fd010; cursor: move; vector-effect: non-scaling-stroke; }
+.drawing-area circle { fill: #fff; cursor: nwse-resize; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border-radius: 0; background: rgb(12 16 15 / .95); color: #fff; overflow: hidden; }
 .viewer::backdrop { background: none; }
 .viewer[open] { display: flex; flex-direction: column; }

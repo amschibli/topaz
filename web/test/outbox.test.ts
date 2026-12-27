@@ -5,7 +5,7 @@ import { isSame, KEY, Outbox } from '../src/calendar/outbox.ts'
 import { calendarsOf, copiesOf, copyOf, keepCopy } from '../src/calendar/kept.ts'
 import { fromCopies } from '../src/calendar/useCalendar.ts'
 import { differences } from '../src/calendar/differences.ts'
-import { forgetSettings } from '../src/vaultSettings.ts'
+import { forgetStored } from '../src/forget.ts'
 
 const ics = (title: string, more = '') => `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTART:20270104T090000Z\r\nDTEND:20270104T100000Z\r\nSUMMARY:${title}\r\n${more}END:VEVENT\r\nEND:VCALENDAR`
 /** A calendar that takes changes only for the version it has, as the server does. */
@@ -211,7 +211,7 @@ describe('changes to events', () => {
   it('are gone after a logout, also for the same user', async () => {
     online(false)
     await box.change(f.file('a'), ics('A2'))
-    forgetSettings('db' + db)
+    forgetStored('db' + db)
     box.close()
     box.open('db' + db)
     expect([box.get(), box.waiting]).toEqual([[], 0])
@@ -233,7 +233,7 @@ describe('changes to events', () => {
     localStorage.setItem(KEY + 'y', '{broken')
     const c = new Outbox(); c.open('y')
     expect(c.get()).toEqual([])
-    forgetSettings('x')
+    forgetStored('x')
     expect(localStorage.getItem(KEY + 'x')).toBeNull()
   })
 })

@@ -4,7 +4,7 @@ export { appendCapture } from '../../shared/daily.ts'
 export interface Draft { text: string; files: File[] }
 
 /** The service worker puts here what other apps share, see sw.js. It stays until it is saved or removed. */
-const SHARED = 'topaz-shared'
+export const SHARED = 'topaz-shared'
 // Many apps send the same address or title twice.
 const joined = (all: (string | null)[]) => {
   const parts = all.map(s => s?.trim() ?? '').filter(Boolean)

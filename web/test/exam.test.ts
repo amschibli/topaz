@@ -4,7 +4,7 @@ import { cardOf } from '../src/cards/deck.ts'
 import { drawExam, examOf, examOpen, setExam, type Exam } from '../src/cards/exam.ts'
 import { parseNote } from '../src/cards/parse.ts'
 import { DEFAULTS } from '../src/cards/settings.ts'
-import { forgetSettings } from '../src/vaultSettings.ts'
+import { forgetStored } from '../src/forget.ts'
 
 const TEXT = '#flashcards\n\nOne::1\n\nTwo::2\n\nThree::3\n\nFour::4\n\nLeft:::Right\n'
 const parse = (text: string) => parseNote('N.md', text, DEFAULTS)
@@ -61,7 +61,7 @@ describe('a practice exam', () => {
       expect(app.examOf(db, parse(TEXT)), bad).toBeNull()
     }
     start()
-    forgetSettings(db)
+    forgetStored(db)
     expect((await restart()).examOpen(db)).toBe(false)
   })
 })

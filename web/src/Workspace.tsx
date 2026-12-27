@@ -5,8 +5,7 @@ import { ArrowLeft, BookOpen, Columns2, Download, Ellipsis, FoldHorizontal, Mini
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { forgetChats } from './ai/chats.ts'
-import { forgetFileTexts, isPicture } from './fileTexts.ts'
-import { forgetMeaning } from './meaning.ts'
+import { isPicture } from './fileTexts.ts'
 import { useFileTexts } from './useFileTexts.ts'
 import { useMails } from './mail/useMails.ts'
 import { pending, usePendingMarks } from './pdf/pending.ts'
@@ -17,10 +16,9 @@ import { lastPaper } from './drawing/paper.ts'
 import { appendText } from './capture.ts'
 import { attachmentFolder } from './vaultSettings.ts'
 import { readDrawing, svgOf, withoutPicture, withPicture } from './drawing/drawing.ts'
-import { besideName, forgetDraft, keepDraft, keptDraft, replaced, type Draft } from './drawing/save.ts'
+import { besideName, keepDraft, keptDraft, replaced, type Draft } from './drawing/save.ts'
 import { useMeaning } from './useMeaning.ts'
 import { api } from './api.ts'
-import { forgetShared } from './capture.ts'
 import { DraftStore } from './QuickNote.tsx'
 import { forgetReviews, syncReviews } from './cards/log.ts'
 import { deckTree, questionsOf } from './cards/deck.ts'
@@ -96,7 +94,7 @@ import { FocusBar } from './learn/FocusBar.tsx'
 import { isReviewed, reviewOf } from './learn/notes.ts'
 import { explainMyself, lookBack, repeatLessons, testMe, type Ask as AiAsk } from './learn/prompts.ts'
 import { ReminderSync } from './reminders/ReminderSync.tsx'
-import { effectiveSettings, forgetSettings, useStoredSettings, type VaultSettings } from './vaultSettings.ts'
+import { effectiveSettings, useStoredSettings, type VaultSettings } from './vaultSettings.ts'
 import { isWaiting, Vault, type VaultNotice } from './vault.ts'
 import { dayName } from './when.ts'
 import type { LinkHost } from './wikilinks.ts'
@@ -155,7 +153,7 @@ const NARROW = matchMedia('(min-width: 721px) and (max-width: 1100px)')
 const onNarrow = (fn: () => void) => { NARROW.addEventListener('change', fn); return () => NARROW.removeEventListener('change', fn) }
 const readVaultSettings = (raw: unknown) => raw as VaultSettings
 
-interface Props { username: string; address: string; dbName: string; onLogout: () => Promise<void>; onChangeVault?: () => void }
+interface Props { username: string; address: string; dbName: string; /** `close` ends everything that uses the storage of this device. */ onLogout: (close: () => Promise<void>) => Promise<void>; onChangeVault?: () => void }
 
 export function Workspace(p: Props) {
   const [vault, setVault] = useState<Vault | null>(null)
@@ -669,24 +667,12 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     if (n && !confirm(n === 1 ? t`1 change is only on this device. Logging out deletes it. Log out anyway?` : t`${n} changes are only on this device. Logging out deletes them. Log out anyway?`)) return
     if (await recorder.unsaved(dbName) && !confirm(t`A recording is not saved yet and only on this device. Logging out deletes it. Log out anyway?`)) return
     try {
-      await onLogout()
-      await vault.erase()
-      await offlineFiles.erase()
-      await recorder.erase(dbName)
-      await forgetChats(dbName)
-      meaning?.close()
-      await forgetMeaning(dbName)
-      texts.close()
-      await forgetFileTexts(dbName)
-      await pending.erase()
-      forgetIssues()
-      forgetOwnTools()
-      await forgetDraft(dbName)
-      await forgetShared()
-      forgetSettings(dbName)
-      outbox.close()
-      forgetReviews(dbName)
-      history.replaceState(null, '', location.pathname)
+      await onLogout(async () => {
+        history.replaceState(null, '', location.pathname)
+        const ends = [() => vault.close(), () => offlineFiles.erase(), () => meaning?.close(), () => texts.close(), () => pending.erase(), () => outbox.close(), forgetIssues, forgetOwnTools, () => forgetReviews(dbName)]
+        // One that fails, for example because the storage is full, must not keep the others from ending. None may take forever.
+        await Promise.race([Promise.allSettled(ends.map(async end => { await end() })), new Promise(r => setTimeout(r, 5000))])
+      })
     } catch (e) { setNotice({ text: errorText(e) }) }
   }
 

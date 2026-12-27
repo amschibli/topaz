@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readNote, searchNotes } from '../src/ai/tools.ts'
 import { api, ApiError, type FileText } from '../src/api.ts'
-import { docOf, FileTexts, forgetFileTexts, matchTexts, pageOf, usesOf } from '../src/fileTexts.ts'
+import { forgetDevice } from '../src/forget.ts'
+import { docOf, FileTexts, matchTexts, pageOf, usesOf } from '../src/fileTexts.ts'
 import { find } from '../src/search.ts'
 
 /** What the made-up PDF files hold. Null is a scanned page, a missing file is a damaged one. */
@@ -87,6 +88,7 @@ describe('reading by itself', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     server = []; asked = []; seen = []; pdfs = {}
     const store: Record<string, string> = {}
+    vi.stubGlobal('sessionStorage', {})
     vi.stubGlobal('localStorage', { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v }, removeItem: (k: string) => { delete store[k] } })
     // As much of a browser as is needed to make a picture smaller.
     vi.stubGlobal('createImageBitmap', async (b: Blob) => { const name = await b.text(); if (name.includes('broken')) throw new Error('no picture'); return { width: 4000, height: 3000, name, close() {} } })
@@ -207,7 +209,7 @@ describe('reading by itself', () => {
     expect(await open()).toEqual(['x'])
     vi.mocked(api.fileTexts).mockRejectedValue(new ApiError(0, 'No connection to the server'))
     expect(await open()).toEqual(['x'])
-    await forgetFileTexts(name)
+    await forgetDevice(name)
     expect(await open()).toBeNull()
   })
   it('does not use mobile data', async () => {

@@ -106,7 +106,6 @@ export async function tryReading(ai: string, model: string, signal: AbortSignal)
 
 const dbOf = (dbName: string): SmallDb<FileText> => smallDb(dbName + '-texts', 'texts', 'rev')
 const GONE = 'topaz-texts-gone:'
-export async function forgetFileTexts(dbName: string) { localStorage.removeItem(GONE + dbName); await dbOf(dbName).drop() }
 /** Nobody wants to pay for this. */
 const onMobileData = () => { const c = (navigator as { connection?: { saveData?: boolean; type?: string } }).connection; return !!c?.saveData || c?.type === 'cellular' }
 const stopped = () => new DOMException('stopped', 'AbortError')
