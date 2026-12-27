@@ -17,7 +17,7 @@ export const TEXTS = [
   ['A free app you run yourself. Your notes stay plain files.', 'Kostenlos, quelloffen und auf deinem eigenen Gerät. Deine Notizen bleiben normale Dateien.'],
   ['<meta property="og:url" content="https://topaz-notes.app/">', '<meta property="og:url" content="https://topaz-notes.app/de/">'],
   ['https://topaz-notes.app/preview.png', 'https://topaz-notes.app/preview-de.png'],
-  ['The golden gem of Topaz next to the words: Your notes, with the flashcards already in them', 'Der goldene Edelstein von Topaz, daneben steht: Notizen, aus denen Karteikarten werden'],
+  ['The golden gem of Topaz next to the words: Your notes, with the flashcards already in them', 'Der goldene Edelstein von Topaz, daneben steht: Notizen schreiben und gleich damit lernen'],
   ['<link rel="canonical" href="https://topaz-notes.app/">', '<link rel="canonical" href="https://topaz-notes.app/de/">'],
   ['Marketing website for Topaz, a self-hosted app', 'German marketing website for Topaz, a self-hosted app'],
   // ---- Navigation ----
@@ -28,7 +28,7 @@ export const TEXTS = [
   ['<summary aria-label="Language">', '<summary aria-label="Sprache">'], ['<span>Language</span>', '<span>Sprache</span>'],
   ['<a href="./" hreflang="en" lang="en" aria-current="true">English</a><a href="de/" hreflang="de" lang="de">Deutsch</a>', '<a href="../" hreflang="en" lang="en">English</a><a href="./" hreflang="de" lang="de" aria-current="true">Deutsch</a>'],
   // ---- Start ----
-  ['Your notes, with the flashcards already in them</h1>', 'Notizen, aus denen Karteikarten werden</h1>'],
+  ['Your notes, with the flashcards already in them</h1>', 'Notizen schreiben und gleich damit lernen</h1>'],
   ['Topaz is a free app for notes, spaced repetition and your calendar. You run it yourself, and everything stays in plain files in a folder you own.', 'Topaz vereint Notizen, Karteikarten und Kalender in einer kostenlosen App. Sie läuft auf deinem eigenen Computer oder Server, und alles bleibt in normalen Dateien, die dir gehören.'],
   ['>Get Topaz</a>', '>Topaz installieren</a>'], ['See what it does</a>', 'Funktionen ansehen</a>'], ['View the code on GitHub</a>', 'Code auf GitHub ansehen</a>'],
   ['aria-pressed="false">Note</button>', 'aria-pressed="false">Notiz</button>'], ['aria-pressed="true">Card</button>', 'aria-pressed="true">Karteikarte</button>'],
