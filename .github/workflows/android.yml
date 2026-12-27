@@ -3,7 +3,8 @@ name: Android
 on:
   push:
     branches: ['**']
-    paths: ['android/**', '.github/workflows/android.yml', server/src/localVault.ts, web/src/desktop.ts]
+    # The app is made of all these parts.
+    paths: ['android/**', '.github/workflows/android.yml', 'server/**', 'web/**', 'shared/**']
   pull_request:
     paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
