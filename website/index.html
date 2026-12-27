@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topaz notes app</title>
+<meta name="claude:search" content="Marketing website for Topaz, a self-hosted app for Markdown notes, flashcards and calendar. Visitors try a flashcard on the face of a large golden gem, uncover labels on a drawing of a plant cell, look into example files, and copy the install commands. Landing page, product site, homepage.">
+<meta name="description" content="Topaz is a free, self-hosted app for Markdown notes, flashcards and your calendar. Everything stays in plain files in a folder you own.">
+<link rel="icon" href="logo.svg">
+<style>
+@font-face{font-family:"Atkinson Next";src:url(fonts/next.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Atkinson Mono";src:url(fonts/mono.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170b03);--ink:light-dark(#2a1303,#ffeccb);--dim:light-dark(#6a4a30,#cfae87);--gold:light-dark(#ffc445,#472104);--pale:light-dark(#ffe19a,#2b1404);--facet:light-dark(#ffd36e,#572a07);--line:light-dark(#e8d3b0,#4c2c12);--card:light-dark(#fff,#24120a);--green:light-dark(#12695a,#6ccab5);--on:light-dark(#fff,#0b211c);--field:light-dark(#0f5a4d,#0b3d34);--mark:light-dark(#ffd86f,#7a4a08);--ask:#b8410c;--mono:"Atkinson Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Next",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(48px,7vw,104px) max(5vw,18px)}
+.in{max-width:1200px;margin:0 auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:750;text-wrap:balance}
+h1{font-size:clamp(2.3rem,5.2vw,3.7rem);letter-spacing:-.02em}
+h2{font-size:clamp(1.8rem,3.6vw,2.75rem);letter-spacing:-.015em}
+h3{font-size:1.2rem;line-height:1.25}
+p{margin:14px 0 0;max-width:62ch}
+a{color:inherit;text-underline-offset:3px}
+code,pre,.mono{font-family:var(--mono);font-size:.92em}
+pre{margin:0;overflow-x:auto}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:2px solid var(--ink);border-radius:10px;background:none;font-weight:650;text-decoration:none}
+.btn.main{background:var(--green);border-color:var(--green);color:var(--on)}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+small,.small{font-size:.88rem;color:var(--dim)}
+
+.hero{position:relative;background:var(--gold);overflow:hidden;padding-top:0;padding-bottom:0}
+.rays{position:absolute;inset:0;width:100%;height:100%}
+nav{position:relative;display:flex;align-items:center;gap:4px clamp(12px,2.4vw,30px);flex-wrap:wrap;padding:16px 0}
+nav a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+nav a:hover{text-decoration:underline}
+nav .logo{font-weight:750;font-size:1.35rem;gap:10px;margin-right:auto}
+nav img{width:34px;height:34px}
+.hero .two{position:relative;grid-template-columns:minmax(0,1fr) minmax(0,560px);min-height:min(740px,88vh)}
+.hero p{font-size:1.2rem;line-height:1.45;max-width:36ch}
+.gem{position:relative;width:min(560px,132vw);aspect-ratio:48/64;margin:0 auto -9%}
+.gem>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.face{position:absolute;left:17.5%;right:17.5%;top:13.5%;bottom:13.5%;padding:9% 6% 6%;color:#2a1303;display:flex;flex-direction:column}
+.tabs{display:flex;justify-content:center;gap:6px}
+.tabs button{min-height:44px;padding:0 16px;border:0;border-radius:9px;background:none;font-weight:650;color:#6b3403}
+.tabs button[aria-pressed=true]{background:#6b3403;color:#fff3cf}
+.note{flex:1;padding-top:14px;font:15px/1.6 var(--mono);overflow-wrap:break-word}
+.note b{font-weight:750;font-size:1.15em}.note i{font-style:normal;color:#8a4306}
+.note mark{background:#ffd257;color:inherit;border-radius:3px}
+.study{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:14px}
+.study p{margin:0;font-size:1.3rem;line-height:1.3;font-weight:650;max-width:none}
+.study .a{border-top:1px solid #d99a3a;padding-top:14px;color:#0f5a4d}
+.rate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.rate button,.show{min-height:50px;border:0;border-radius:9px;background:#fffaf0;font-size:.95rem;font-weight:650;line-height:1.15;padding:4px 2px;color:#2a1303;box-shadow:0 1px 0 #c98528}
+.rate small{display:block;color:#6b4a2c;font-weight:400;font-size:.82rem}
+.show{background:#12695a;color:#fff;box-shadow:none;font-size:1rem}
+
+.pic{position:relative;border-radius:16px;overflow:hidden;background:light-dark(#dcefdc,#17301f)}
+.pic svg{display:block;width:100%;height:auto}
+.box{position:absolute;border:0;border-radius:5px;background:#5c6470;color:#fff;font-weight:750;font-size:1.05rem;padding:0}
+.box.ask{background:var(--ask)}
+.box.open{background:none;box-shadow:inset 0 0 0 3px #12695a;color:transparent}
+.box::after{content:"";position:absolute;inset:-6px}
+.src{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--pale);font-size:.9rem;white-space:pre}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:26px clamp(20px,3vw,44px);margin-top:clamp(32px,4vw,56px)}
+.facts p{margin-top:6px}
+
+.pale{background:var(--pale)}
+.day{display:grid;grid-template-columns:3.4em minmax(0,1fr);background:var(--card);border-radius:16px;padding:20px 18px 20px 14px;box-shadow:0 18px 40px rgb(74 34 0/.16)}
+.hours{position:relative;height:520px;font-size:.88rem;color:var(--dim)}
+.hours span{position:absolute;transform:translateY(-50%)}
+.slots{position:relative;height:520px}
+.slots hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:1px solid var(--line)}
+.ev{position:absolute;left:0;right:0;border-radius:8px;padding:3px 12px;overflow:hidden;font-size:1rem;line-height:1.3;color:#fff;background:var(--c)}
+.ev strong{display:block}
+.ev.free{background:repeating-linear-gradient(135deg,transparent 0 7px,light-dark(#12695a22,#6ccab522) 7px 9px);color:var(--green);border:1.5px dashed var(--green);display:grid;align-content:center}
+.next{display:inline-block;margin-top:20px;padding:10px 16px;border-radius:10px;background:var(--green);color:var(--on);font-weight:650}
+.list{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:16px}
+.list b{display:block}
+
+.files{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);margin-top:clamp(28px,4vw,48px);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
+.tree{background:var(--pale);padding:14px 10px;display:grid;align-content:start;gap:2px}
+.tree button{min-height:46px;border:0;border-radius:8px;background:none;text-align:left;padding:6px 12px;line-height:1.25}
+.tree button[aria-pressed=true]{background:var(--green);color:var(--on)}
+.tree small{display:block;color:inherit;opacity:.85}
+.view{padding:clamp(18px,3vw,34px);min-height:370px}
+.view h3{font-size:1.5rem}
+.view table{border-collapse:collapse;width:100%;margin-top:16px}
+.view :is(td,th){text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}
+.view mark,.said mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
+.view svg{width:100%;height:auto;display:block;margin-top:14px}
+.view ul{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px}
+.lnk{color:var(--green);text-decoration:underline}
+blockquote{margin:18px 0 0;padding:14px 18px;border-radius:10px;background:var(--pale)}
+
+.chat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,26px)}
+.said{padding:12px 16px;border-radius:12px;background:var(--pale);margin:0 0 14px;max-width:none}
+.diff{border:1px solid var(--line);border-radius:10px;overflow:hidden;font:15px/1.5 var(--mono)}
+.diff div{padding:7px 12px;overflow-wrap:break-word}
+.diff .add{background:light-dark(#d5f0df,#12402f)}.diff .del{background:light-dark(#fbdcd5,#54231a)}
+.chat .row{margin-top:14px;align-items:center}
+
+.own{background:var(--field);color:#fff}
+.own .way{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr) 56px minmax(0,1fr);align-items:center;margin-top:44px;text-align:center}
+.way div{border:2px solid #fff;border-radius:14px;padding:22px 14px;height:100%;display:grid;align-content:center}
+.way div:last-child{background:#ffc445;color:#2a1303;border-color:#ffc445}
+.way b{font-size:1.25rem}
+.way svg{width:100%;height:24px}
+.own .facts{border-top:1px solid #ffffff55;padding-top:34px}
+.own :focus-visible{outline-color:#ffc445}
+
+.term{background:#2a1303;color:#ffe9c2;border-radius:14px;padding:22px;line-height:1.75}
+.term i{font-style:normal;color:#e0b077}
+.all{columns:3 260px;column-gap:44px;margin:32px 0 0;padding:0;list-style:none}
+.all li{break-inside:avoid;padding:9px 0;border-bottom:1px solid var(--line)}
+.last{background:var(--gold)}
+.cmd{position:relative;margin-top:14px}
+.cmd .term{padding-right:22px}
+.copy{margin-top:10px;min-height:44px;border:2px solid var(--ink);background:none;border-radius:9px;padding:0 18px;font-weight:650}
+ol{margin:0;padding:0;list-style:none;display:grid;gap:26px}
+.know{background:var(--card);border-radius:16px;padding:clamp(20px,3vw,32px)}
+.know li{margin-top:12px}.know ul{margin:0;padding-left:1.1em}
+footer{background:#2a1303;color:#f3d5a3;padding:32px max(5vw,18px)}
+footer .in{display:flex;flex-wrap:wrap;gap:10px 32px;justify-content:space-between}
+footer p{margin:0;font-size:.95rem}
+@media(max-width:860px){
+.two,.hero .two,.files{grid-template-columns:minmax(0,1fr)}
+.hero .two{gap:20px;min-height:0;padding-top:20px}
+.gem{left:50%;transform:translateX(-50%);margin:0 0 -8%;width:min(520px,128vw)}
+.tree{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.view{min-height:430px}
+.own .way{grid-template-columns:minmax(0,1fr)}.own .way svg{height:44px;width:24px;margin:0 auto;transform:rotate(90deg)}
+}
+@media(max-width:520px){nav a:not(.logo):not(.keep){display:none}.note{font-size:14px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <svg class="rays" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="var(--facet)"><path d="M0 520 420 180 640 330 150 800H0Z" opacity=".75"/><path d="M700 0 1200 0 1200 260 880 420Z" opacity=".8"/><path d="M300 800 760 420 1010 800Z" opacity=".55"/><path d="M0 0 260 0 90 240 0 200Z" opacity=".6"/></svg>
+  <div class="in">
+    <nav aria-label="Main">
+      <a class="logo" href="#top"><img src="logo.svg" alt="">Topaz</a>
+      <a href="#learn">Learn</a><a href="#day">Your day</a><a href="#files">Files</a><a href="#own">Privacy</a><a class="keep" href="#install">Install</a>
+    </nav>
+    <div class="two" id="top">
+      <div>
+        <h1>Your notes, with the flashcards already in them</h1>
+        <p>Topaz is a free app for notes, spaced repetition and your calendar. You run it yourself, and everything stays in plain files in a folder you own.</p>
+        <div class="row"><a class="btn main" href="#install">Install Topaz</a><a class="btn" href="#learn">See what it does</a></div>
+      </div>
+      <div class="gem">
+        <svg viewBox="8 0 48 64" aria-hidden="true"><defs>
+          <linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff6dc"/><stop offset="1" stop-color="#ffd06a"/></linearGradient>
+          <linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ee9a2b"/><stop offset="1" stop-color="#cf6c12"/></linearGradient>
+          <linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffd980"/><stop offset="1" stop-color="#f2a030"/></linearGradient></defs>
+          <path d="M20 66 12 58 34 54 60 40 70 52 52 68Z" fill="#7a3a04" opacity=".22"/>
+          <path fill="#e8952a" d="M24 0H40L56 16V48L40 64H24L8 48V16Z"/>
+          <path fill="#ffe08d" d="M24 0H40L38 8H26Z"/><path fill="#fbb843" d="M40 0 56 16 48 18 38 8Z"/><path fill="url(#r)" d="M56 16V48L48 46V18Z"/>
+          <path fill="#a94e08" d="M56 48 40 64 38 56 48 46Z"/><path fill="#c2620e" d="M40 64H24L26 56H38Z"/><path fill="#dd7f1a" d="M24 64 8 48 16 46 26 56Z"/>
+          <path fill="url(#l)" d="M8 48V16L16 18V46Z"/><path fill="#fff0c2" d="M8 16 24 0 26 8 16 18Z"/>
+          <path fill="#fff" opacity=".28" d="M24 0H33L30 8H26ZM8 16 16 8 21 13 16 18ZM8 26 16 30V37L8 34Z"/><path fill="#7a3203" opacity=".22" d="M56 30 48 34V46L56 48ZM40 64H31L33 56H38Z"/>
+          <path fill="url(#f)" d="M26 8H38L48 18V46L38 56H26L16 46V18Z"/><path fill="none" stroke="#fffaf0" stroke-width=".3" d="M16 46V18L26 8H38"/>
+        </svg>
+        <div class="face"><div class="tabs"><button id="tNote" aria-pressed="false">Note</button><button id="tCard" aria-pressed="true">Card</button></div><div id="face" style="display:contents"></div></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="band" id="learn"><div class="in">
+  <div class="two">
+    <div>
+      <div class="pic" id="pic">
+        <svg viewBox="0 0 600 440" role="img" aria-label="Drawing of a plant cell with its parts named">
+          <path d="M70 70 300 38 535 78 562 350 320 412 52 364Z" fill="#5f9e4c" stroke="#3b7431" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M92 90 300 60 514 97 538 334 318 390 76 346Z" fill="#a8d67d"/><path d="M92 90 300 60 514 97 516 116 300 82 90 114Z" fill="#c4e79b"/>
+          <path d="M118 190C120 118 220 108 292 128 350 146 352 262 318 312 274 358 152 346 128 292 114 262 116 224 118 190Z" fill="#8fc9e6"/><path d="M134 196C138 142 214 130 268 140 206 148 162 172 152 250 140 238 132 220 134 196Z" fill="#c1e4f4"/>
+          <circle cx="430" cy="180" r="68" fill="#8a5a9e"/><path d="M374 142A68 68 0 0 1 470 125 78 78 0 0 0 374 142Z" fill="#b58ac6"/><circle cx="446" cy="222" r="17" fill="#643a78"/>
+          <g fill="#2f7d3a" stroke="#1d5a27" stroke-width="3"><ellipse cx="410" cy="298" rx="42" ry="20" transform="rotate(-12 410 298)"/><ellipse cx="498" cy="282" rx="28" ry="15" transform="rotate(60 498 282)"/><ellipse cx="352" cy="100" rx="32" ry="14" transform="rotate(8 352 100)"/></g>
+          <g stroke="#8ed06f" stroke-width="4" stroke-linecap="round"><path d="M388 304 390 294M404 302 406 290M420 299 422 287M338 102 339 94M354 104 355 96"/></g>
+          <g font-family="Atkinson Next,system-ui,sans-serif" font-size="27" font-weight="700" text-anchor="middle"><text x="224" y="244" fill="#12384c">Vacuole</text><text x="430" y="188" fill="#fff">Nucleus</text><text x="414" y="354" fill="#17391a">Chloroplast</text><path d="M108 40 124 66" stroke="#1f4a1c" stroke-width="3"/><text x="96" y="32" style="fill:light-dark(#17391a,#d6efc8)">Cell wall</text></g>
+        </svg>
+      </div>
+      <pre class="src" id="src" aria-live="polite"></pre>
+    </div>
+    <div>
+      <h2>Cover a label, and it becomes a question</h2>
+      <p>Draw boxes over any picture in your notes, such as a diagram or a photo of the blackboard. Each box is a flashcard of its own. Try it: click a box.</p>
+      <p>For everything else, a line with <code>::</code> between question and answer is enough. The card stays in the note where you learned it.</p>
+    </div>
+  </div>
+  <div class="facts">
+    <div><h3>Asked at the right time</h3><p>Cards you know come back later, hard ones sooner. Choose the newer FSRS schedule or the one from Obsidian’s plugin.</p></div>
+    <div><h3>Anki decks, both ways</h3><p>Import a deck with its due dates and pictures. Import it again to get changes, and export whenever you like.</p></div>
+    <div><h3>Ready for the exam</h3><p>Enter the date. Topaz says how many new cards to learn each day, so that all are known two days before.</p></div>
+    <div><h3>Chapter by chapter</h3><p>The headings of a note become subdecks, so you can study only React and leave HTML for tomorrow.</p></div>
+    <div><h3>Read aloud</h3><p>Listen to a deck on the way: the question, a pause to think, then the answer.</p></div>
+    <div><h3>For the whole class</h3><p>Share a note or a whole chapter with a link. Your classmates only read, and need no account.</p></div>
+  </div>
+</div></section>
+
+<section class="band pale" id="day"><div class="in two">
+  <div>
+    <h2>Lessons, free time and tasks on one page</h2>
+    <p>Topaz puts your calendars next to what is due, and shows the gaps in between.</p>
+    <span class="next">Next: Physics in 25 min, room 204</span>
+    <ul class="list">
+      <li><b>Your school’s calendar too</b>Nextcloud and other CalDAV accounts, or a published link from Outlook, Microsoft 365 or Google.</li>
+      <li><b>A note for each lesson</b>One click makes it, with subject, date, room and a link to the lesson before.</li>
+      <li><b>Tasks find their time</b>Drag one to a free hour. It stays in the note where you wrote it.</li>
+      <li><b>“Maths exam Friday 10:00 room 204”</b>One line is enough for a new event, in English or German.</li>
+    </ul>
+  </div>
+  <div><div class="day"><div class="hours" id="hours" aria-hidden="true"></div><div class="slots" id="slots"></div></div><p class="small">An example day.</p></div>
+</div></section>
+
+<section class="band" id="files"><div class="in">
+  <h2>Every note is a file you can open without Topaz</h2>
+  <p>Topaz writes the same format as Obsidian. You can use both on one folder, or never install Obsidian at all.</p>
+  <div class="files"><div class="tree" id="tree" role="group" aria-label="Example files"></div><div class="view" id="view" aria-live="polite"></div></div>
+</div></section>
+
+<section class="band pale"><div class="in two">
+  <div>
+    <h2>An AI that asks before it writes</h2>
+    <p>Connect Claude, Gemini, OpenAI or a model on your own server. It can search your notes, quiz you, draft cards and suggest changes. You see every line first, and nothing is written until you approve it.</p>
+    <p>Leave it off, and no text goes to an AI. If you use it, Topaz blacks out what looks like a password before sending. That can’t catch everything.</p>
+  </div>
+  <div class="chat">
+    <p class="said">Is anything missing in my note about photosynthesis?</p>
+    <p style="margin:0 0 14px">Your note names the Calvin cycle but doesn’t say where it happens. I suggest this change:</p>
+    <div class="diff"><div class="del">− The Calvin cycle makes sugar.</div><div class="add">+ The Calvin cycle makes sugar. It runs in the stroma, with energy from the light reactions.</div></div>
+    <div class="row" id="ask"></div>
+  </div>
+</div></section>
+
+<section class="band own" id="own"><div class="in">
+  <h2>Your server, your folder, your notes</h2>
+  <p>There is no Topaz company in the middle and nowhere to sign up. The app talks to your server, and your server to your folder.</p>
+  <div class="way"><div><b>Your devices</b>PC, tablet, phone</div><svg viewBox="0 0 56 24" aria-hidden="true"><path d="M6 12H48M40 5 48 12 40 19" fill="none" stroke="#fff" stroke-width="2.5"/></svg><div><b>Topaz</b>on your computer or server</div><svg viewBox="0 0 56 24" aria-hidden="true"><path d="M6 12H48M40 5 48 12 40 19" fill="none" stroke="#fff" stroke-width="2.5"/></svg><div><b>Your folder</b>on Nextcloud or WebDAV</div></div>
+  <div class="facts">
+    <div><h3>Works without a connection</h3><p>Every device keeps a copy of all notes. Write on the train, and Topaz syncs later.</p></div>
+    <div><h3>Never silently overwritten</h3><p>If two devices change the same line, both versions are kept. Older versions of a note can be brought back.</p></div>
+    <div><h3>Backed up every night</h3><p>Each copy is opened and checked. An encrypted one can go to a second place.</p></div>
+    <div><h3>No loading from strangers</h3><p>Pictures from the internet are not loaded in notes, so nobody learns when you read them.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <div class="two">
+    <div>
+      <h2>Also at home in the server room</h2>
+      <p>Runbooks with a start button and a log, commands with blanks to fill in, and a warning before a certificate runs out.</p>
+      <p>Scripts can add lines to today’s note, and AI tools such as Claude Code can search the folders you allow, over MCP.</p>
+    </div>
+    <pre class="term"><i># a line in today’s note</i>
+topaz add Disk replaced, rebuild runs
+<i># the output of a command</i>
+df -h | topaz add -c Disk space
+<i># a task with a date</i>
+topaz task -d 2027-01-10 Renew certificate</pre>
+  </div>
+  <ul class="all" id="all" aria-label="More features"></ul>
+</div></section>
+
+<section class="band last" id="install"><div class="in two" style="align-items:start">
+  <div>
+    <h2>Running in a few commands</h2>
+    <ol style="margin-top:26px">
+      <li><h3>Try it with made-up notes</h3><p>Needs Node 24. Run this in the Topaz folder, open localhost:18000 and log in with demo and demo-password.</p><div class="cmd"><pre class="term">npm install
+npm run demo</pre><button class="copy">Copy</button></div></li>
+      <li><h3>Or install it with Docker</h3><p>Then open localhost:18000, enter the setup code and connect your folder.</p><div class="cmd"><pre class="term" id="docker"></pre><button class="copy">Copy</button></div></li>
+    </ol>
+  </div>
+  <div class="know">
+    <h3>Good to know first</h3>
+    <ul>
+      <li>You need a computer or server that stays on, and a folder on Nextcloud or another WebDAV server.</li>
+      <li>To use it on your phone, Topaz needs a name with HTTPS. The guide has examples for nginx, Caddy and Traefik.</li>
+      <li>An AI is not included. Claude, Gemini and OpenAI need an API key, which costs money. A model of your own doesn’t.</li>
+      <li>Word, PowerPoint and canvas files can be read, but not edited, in Topaz.</li>
+      <li>The app speaks English and German.</li>
+      <li>It is free and open source, under the AGPL 3.0.</li>
+    </ul>
+  </div>
+</div></section>
+</main>
+<footer><div class="in"><p><strong>Topaz</strong> · Free software, AGPL-3.0</p><p>Not connected with Obsidian, Anki or Nextcloud. This page loads nothing from other websites.</p></div></footer>
+
+<script>
+{
+// Put the address of the public repository here.
+const REPO = 'ADDRESS-OF-THE-REPOSITORY'
+const $ = id => document.getElementById(id)
+
+// The face of the gem: the same text as a note and as cards.
+const CARDS = [['Where does photosynthesis take place?', 'In the chloroplasts'], ['The [...] holds the DNA of a cell.', 'The nucleus holds the DNA of a cell.']]
+const NOTE = `<div class="note"><b># Plant cells</b><br><i>#flashcards/biology</i><br><br>Where does photosynthesis take place?<i>::</i>In the chloroplasts<br><br>The <mark>==nucleus==</mark> holds the DNA of a cell.</div>`
+let at = 0, open = false
+const face = mode => {
+  $('tNote').setAttribute('aria-pressed', mode === 'note'); $('tCard').setAttribute('aria-pressed', mode === 'card')
+  if (mode === 'note') return void ($('face').innerHTML = NOTE)
+  const [q, a] = CARDS[at]
+  $('face').innerHTML = `<div class="study" aria-live="polite"><p>${q}</p>${open ? `<p class="a">${a}</p>` : ''}</div>` + (open
+    ? `<div class="rate">${[['Again', '1 min'], ['Hard', '6 min'], ['Good', '10 min'], ['Easy', '8 days']].map(([n, w]) => `<button>${n}<small>${w}</small></button>`).join('')}</div>`
+    : '<button class="show">Show answer</button>')
+}
+$('tNote').onclick = () => face('note')
+$('tCard').onclick = () => face('card')
+$('face').onclick = e => {
+  if (!e.target.closest('button')) return
+  if (open) at = (at + 1) % CARDS.length
+  open = !open
+  face('card')
+  $('face').querySelector('button').focus({ preventScroll: true })
+}
+face('card')
+
+// Boxes over the picture, in pixels of the drawing.
+const BOXES = [['Vacuole', 166, 212, 116, 44], ['Nucleus', 372, 158, 116, 42], ['Chloroplast', 332, 326, 164, 40], ['Cell wall', 32, 6, 130, 36]]
+const pct = (n, all) => Math.round(n / all * 1000) / 10
+const shown = new Set()
+const boxes = BOXES.map(([name, x, y, w, h], i) => {
+  const b = document.createElement('button')
+  b.style.cssText = `left:${pct(x, 600)}%;top:${pct(y, 440)}%;width:${pct(w, 600)}%;height:${pct(h, 440)}%`
+  b.onclick = () => { if (!shown.delete(i)) shown.add(i); paint(i) }
+  $('pic').append(b)
+  return b
+})
+const paint = last => {
+  const next = BOXES.findIndex((_, i) => !shown.has(i))
+  boxes.forEach((b, i) => {
+    b.className = 'box' + (shown.has(i) ? ' open' : i === next ? ' ask' : '')
+    b.textContent = i === next ? '?' : ''
+    b.setAttribute('aria-label', shown.has(i) ? `${BOXES[i][0]}. Cover it again` : `Hidden label ${i + 1}. Show it`)
+  })
+  const [name, x, y, w, h] = BOXES[last]
+  $('src').textContent = 'In your note:\n![[plant-cell.png]]\n' + (shown.has(last) ? `- ==${name}== %%box ${pct(x, 600)} ${pct(y, 440)} ${pct(w, 600)} ${pct(h, 440)}%%` : '- one line for each box')
+}
+paint(0)
+
+// The example day, from 8 to 16 o'clock.
+const FROM = 8, TO = 16
+const hour = s => { const [h, m] = s.split(':').map(Number); return h + m / 60 }
+const top = h => (h - FROM) / (TO - FROM) * 100
+const DAY = [['08:15', '09:45', 'Biology', 'Lab 2', '#12695a'], ['10:15', '11:45', 'Physics', 'Room 204', '#8a4306'], ['11:45', '13:00', 'Free until 13:00', '', ''], ['13:00', '14:00', 'Learn 24 biology cards', 'Planned from your tasks', '#6d4a86'], ['14:30', '15:15', 'Dentist', '', '#a5371b']]
+$('hours').innerHTML = Array.from({ length: TO - FROM + 1 }, (_, i) => `<span style="top:${top(FROM + i)}%">${FROM + i}:00</span>`).join('')
+$('slots').innerHTML = Array.from({ length: TO - FROM + 1 }, (_, i) => `<hr style="top:${top(FROM + i)}%">`).join('') + DAY.map(([a, b, name, where, c]) =>
+  `<div class="ev ${c ? '' : 'free'}" style="top:${top(hour(a))}%;height:${top(hour(b)) - top(hour(a))}%;--c:${c}"><strong>${name}</strong>${c ? `${a} – ${b}${where && ', ' + where}` : ''}</div>`).join('')
+
+// The files.
+const node = (x, y, w, t, c) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="8" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x + w / 2}" y="${y + 34}" text-anchor="middle" font-size="19" fill="var(--ink)">${t}</text>`
+const FILES = [
+  ['Photosynthesis.md', 'A note', `<h3>Photosynthesis</h3><p>Plants turn light, water and CO₂ into glucose and oxygen. This happens in the <mark>chloroplasts</mark>, see <span class="lnk">Plant cells</span>.</p><blockquote><b>For the exam</b><br>Know the two stages: light reactions and Calvin cycle.</blockquote><p class="small">Links, tags, tables, formulas, diagrams and code with colours. A graph shows how your notes connect.</p>`],
+  ['Biology.canvas', 'An Obsidian canvas', `<h3>Biology</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: Light leads to Light reactions, then to Calvin cycle, then to Sugar"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Light', '#e8952a')}${node(190, 20, 180, 'Light reactions', '#12695a')}${node(330, 143, 180, 'Calvin cycle', '#12695a')}${node(60, 143, 140, 'Sugar', '#a5371b')}</svg><p class="small">Cards, notes, pictures, groups and arrows. To look at, not to edit.</p>`],
+  ['Exams.base', 'A table made from notes', `<h3>Exams</h3><table><thead><tr><th>Note</th><th>Date</th><th>Room</th></tr></thead><tbody><tr><td class="lnk">Maths</td><td>15 Jan</td><td>204</td></tr><tr><td class="lnk">Biology</td><td>22 Jan</td><td>Lab 2</td></tr><tr><td class="lnk">Physics</td><td>5 Feb</td><td>204</td></tr></tbody></table><p class="small">It reads the properties of your notes and follows every change. Click a column to sort.</p>`],
+  ['Lecture 4.pdf', 'A PDF with your marks', `<h3>Lecture 4, page 12</h3><p>The light reactions take place in the thylakoid membrane. <mark>Water is split, and oxygen is released.</mark> The energy is stored in ATP and NADPH.</p><blockquote>“Water is split, and oxygen is released.”<br><span class="lnk">Lecture 4, page 12</span></blockquote><p class="small">Highlight, draw and write in PDFs. A quote goes into your note with a link back to its page, and the marks are saved in the PDF itself.</p>`],
+  ['Lab report.md', 'Tasks inside a note', `<h3>Lab report</h3><ul><li><label><input type="checkbox" id="k1" checked> Write down the results</label></li><li><label><input type="checkbox" id="k2"> Draw the diagram 📅 2027-01-11</label></li><li><label><input type="checkbox" id="k3"> Ana: Send the photos</label></li></ul><p class="small">All open tasks also appear on one page, sorted by date. Those of others are listed by name.</p>`],
+]
+const show = i => {
+  $('view').innerHTML = FILES[i][2]
+  ;[...$('tree').children].forEach((b, n) => b.setAttribute('aria-pressed', n === i))
+}
+$('tree').innerHTML = FILES.map(([n, what]) => `<button><b>${n}</b><small>${what}</small></button>`).join('')
+;[...$('tree').children].forEach((b, i) => { b.onclick = () => show(i) })
+show(0)
+
+// The suggestion of the AI.
+const ask = done => {
+  $('ask').innerHTML = done ? `<span role="status">${done}</span><button class="btn">Start again</button>` : '<button class="btn main">Approve</button><button class="btn">Discard</button>'
+  const [a, b] = $('ask').querySelectorAll('button')
+  a.onclick = () => ask(done ? '' : 'Written into the note.')
+  if (b) b.onclick = () => ask('Nothing was changed.')
+}
+ask('')
+
+$('all').innerHTML = ['Search that forgives typing mistakes', 'Search by meaning, with a model on your server', 'Boards in the format of Kanban', 'Voice notes, written out by an AI', 'Two notes side by side, and tabs', 'Templates and a daily note', 'Save web pages without the adverts', 'Word and PowerPoint files to read and quote', 'Reminders on your phone, with quiet times', 'A focus timer and a daily goal', 'Weekly review', 'Notes for meetings, with open tasks carried over', 'Spelling and grammar with your own LanguageTool', 'Issues from GitHub, GitLab and Forgejo', 'Mails that become notes or tasks', 'Your own scripts as commands', 'Login with fingerprint, face or PIN', 'A shortcut for nearly everything'].map(x => `<li>${x}</li>`).join('')
+$('docker').textContent = `git clone ${REPO} topaz\ncd topaz\ndocker compose up -d --build --wait\ndocker compose logs | grep 'Setup code'`
+for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
+  try { await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Copied' } catch { b.textContent = 'Select the text to copy it' }
+  setTimeout(() => { b.textContent = 'Copy' }, 2000)
+}
+}
+</script>
+</body>
+</html>
