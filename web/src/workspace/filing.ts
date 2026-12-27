@@ -1,4 +1,3 @@
-import { fileName } from '../capture.ts'
 import { tagMatches } from '../cards/parse.ts'
 import { formatDate } from '../../../shared/dates.ts'
 import { afterRename, allFolders, into, isInside, reversed, type FileActions } from '../files.ts'
@@ -15,6 +14,7 @@ import { scratchPath } from '../scratch.ts'
 import { isPhone } from '../screen.ts'
 import { settings } from '../settings/store.ts'
 import { close, existing } from '../tabs.ts'
+import { cleanPath, isHidden, noteText, pick, type Upload } from '../upload.ts'
 import { pathFromHash } from './address.ts'
 import { errorText, MAX_FILE, type Desk } from './desk.ts'
 
@@ -138,21 +138,50 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
         () => { for (const [path, { old, now }] of before) if (vault.notes.get(path)?.text === now) changeNote(path, () => old) })
     },
   })
-  /** Files that were dragged into the sidebar from outside. */
-  const addFiles = async (files: File[], folder: string) => {
-    let problem = ''
-    let added = 0
-    for (const f of files) {
-      const name = fileName(f.name, formatDate(new Date(), 'YYYYMMDDHHmmss'))
-      const path = [folder, name].filter(Boolean).join('/')
-      try {
-        if (f.size > MAX_FILE) throw new Error(t`“${name}” is larger than 200 MB.`)
-        if (/\.md$/i.test(name)) vault.create(path, await f.text())
-        else await vault.addFile(path, f)
-        added++
-      } catch (e) { problem = t`“${name}” was not added: ${errorText(e)}` }
+  /** Files and folders from this device. What is there already stays as it is. */
+  const addFiles = async ({ files, folders }: Upload, folder: string) => {
+    if (!files.length && !folders.length) return
+    const stamp = formatDate(new Date(), 'YYYYMMDDHHmmss')
+    const place = (path: string) => [folder, cleanPath(path, stamp)].filter(Boolean).join('/')
+    const whole = folders.length > 0 || files.some(f => f.path.includes('/'))
+    const wanted = files.filter(f => !whole || !isHidden(f.path))
+    let [added, there, hidden] = [0, 0, files.length - wanted.length]
+    const problems: string[] = []
+    const known = new Set([...vault.notes.keys(), ...vault.files.keys()].map(p => p.toLowerCase()))
+    const texts: [path: string, text: string][] = []
+    // Each of them redraws the list, so many notes come in groups.
+    const flush = () => {
+      for (const [path, text] of texts.splice(0)) try { vault.create(path, text); added++ } catch (e) { problems.push(t`“${nameOf(path)}” was not added: ${errorText(e)}`) }
+      if (files.length > 50) setNotice({ text: t`Adding files: ${added} of ${wanted.length}. Keep this page open.` })
     }
-    setNotice({ text: problem || (added === 1 ? t`Added “${files[0]!.name}” to “${shownFolder(folder)}”.` : t`Added ${added} files to “${shownFolder(folder)}”.`) })
+    for (const f of folders) if (!isHidden(f)) try { vault.createFolder(place(f)) } catch (e) { problems.push(t`“${f}” was not added: ${errorText(e)}`) }
+    for (const { path: from, file } of wanted) {
+      const path = place(from)
+      const name = path.split('/').at(-1)!
+      const note = /\.md$/i.test(name)
+      if (whole && known.has(path.toLowerCase())) { there++; continue }
+      known.add(path.toLowerCase())
+      try {
+        if (file.size > MAX_FILE) throw new Error(t`“${name}” is larger than 200 MB.`)
+        if (note) {
+          const text = await noteText(file)
+          if (text === null) throw new Error(t`This file is not valid UTF-8 text`)
+          texts.push([path, text])
+        } else if (!file.size) throw new Error(t`The file is empty`)
+        else { await vault.addFile(path, file); added++ }
+      } catch (e) { problems.push(t`“${name}” was not added: ${errorText(e)}`) }
+      if (texts.length >= 200) flush()
+    }
+    flush()
+    if (whole && added) setReveal(place((folders[0] ?? files.find(f => f.path.includes('/'))!.path).split('/')[0]!))
+    const single = files.length === 1 && !whole
+    setNotice({ text: [
+      single && problems.length ? '' : added === 1 && single ? t`Added “${files[0]!.file.name}” to “${shownFolder(folder)}”.` : t`Added ${added} files to “${shownFolder(folder)}”.`,
+      there > 0 && t`There already, and left as they are: ${there}.`,
+      hidden > 0 && t`Hidden files left out: ${hidden}.`,
+      problems.length > 1 && t`Not added: ${problems.length}. The first of them:`,
+      problems[0],
+    ].filter(Boolean).join(' ') })
   }
   const otherFolders = (without?: string) => allFolders(vault).filter(f => without === undefined || (f !== without && !isInside(f, without))).sort((a, b) => a.localeCompare(b))
   const fileActions: FileActions = {
@@ -166,7 +195,8 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
       title: t`Rename folder`, label: t`New name. Links are updated.`, value: folder, submit: t`Rename`, run: to => moveFolder(folder, to),
     }),
     newNote: folder => askNew(folder + '/'), newFolder,
-    add: (files, folder) => void addFiles(files, folder),
+    add: (upload, folder) => void addFiles(upload, folder).catch(e => setNotice({ text: errorText(e) })),
+    upload: (what, folder) => void pick(what).then(u => addFiles(u, folder)).catch(e => setNotice({ text: errorText(e) })),
     togglePin, isPinned: path => prefs.pins.includes(path),
     toggleOffline: folder => void offlineFiles.toggle(folder, vault),
     isOffline: folder => (OfflineFiles.possible() ? offlineFiles.folders.some(f => f === folder || isInside(folder, f)) : null),

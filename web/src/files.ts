@@ -1,3 +1,4 @@
+import type { Upload } from './upload.ts'
 import { folderOf } from './links.ts'
 import type { Vault } from './vault.ts'
 
@@ -32,8 +33,10 @@ export interface FileActions {
   shareFolder: (folder: string) => void
   newNote: (folder: string) => void
   newFolder: (folder: string) => void
-  /** Files from outside of the app. */
-  add: (files: File[], folder: string) => void
+  /** Files and folders from outside of the app. */
+  add: (upload: Upload, folder: string) => void
+  /** Lets someone choose them on this device. */
+  upload: (what: 'files' | 'folder', folder: string) => void
   togglePin: (path: string) => void
   isPinned: (path: string) => boolean
   toggleOffline: (folder: string) => void

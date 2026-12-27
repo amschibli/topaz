@@ -10,7 +10,7 @@ import { readMany } from './save.ts'
 import type { AccessToken, Store } from './store.ts'
 import { readVaultSettings } from './vaultSettings.ts'
 import type { Trees } from './trees.ts'
-import { DavError, PreconditionFailed, WebDav, type Entry, type RemoteFile } from './webdav.ts'
+import { DavError, PreconditionFailed, type Entry, type RemoteFile, type WebDav } from './webdav.ts'
 
 export class Refused extends Error {
   statusCode: number
@@ -107,7 +107,7 @@ export class Access {
   #dav(token: AccessToken): [WebDav, vault: string] {
     const vault = this.#store.getVault(token.userId)
     if (!vault) throw new Refused(409, 'No vault connected yet')
-    return [new WebDav(vault), vault.baseUrl]
+    return [this.#store.openVault(token.userId)!, vault.baseUrl]
   }
 
   async add(token: AccessToken, { text, as = 'line', title, due }: AddOptions): Promise<void> {

@@ -1,6 +1,6 @@
 # Installing Topaz
 
-You need a computer that stays on, and a folder on Nextcloud or another WebDAV server for the notes. To use Topaz on other devices
+You need a computer that stays on. The notes can be on it, too, or in a folder on Nextcloud or another WebDAV server. To use Topaz on other devices
 than that computer, you also need a name with HTTPS, see [HTTPS and the reverse proxy](#https-and-the-reverse-proxy).
 
 | Way | Good if |

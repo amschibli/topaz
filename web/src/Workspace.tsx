@@ -90,6 +90,7 @@ import { isWaiting, Vault, type VaultNotice } from './vault.ts'
 import { dayName } from './when.ts'
 import type { LinkHost } from './wikilinks.ts'
 import { adding } from './workspace/adding.ts'
+import { canPickFolders } from './upload.ts'
 import { cardsFromHash, eventFromHash, goToStart, graphFromHash, pageFromHash, pathFromHash, placeFromHash } from './workspace/address.ts'
 import { AskDialog } from './workspace/AskDialog.tsx'
 import { errorText, type Ask, type Desk, type Notice, type Picking, type Target } from './workspace/desk.ts'
@@ -781,6 +782,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'runbook', name: t`Start a runbook`, run: chooseRunbook },
     { id: 'run', name: t`Start a run of this note`, run: () => beginRun(openPath!), when: !!note && !run },
     { id: 'starters', name: t`Add templates for servers, runbooks, incidents, changes and decisions`, run: addStarters },
+    { id: 'upload-files', name: t`Upload files…`, run: () => fileActions.upload('files', '') },
+    { id: 'upload-folder', name: t`Upload a folder…`, run: () => fileActions.upload('folder', ''), when: canPickFolders() },
     { id: 'attach', name: t`Insert image or file`, run: () => filePicker.current!.click(), when: onNote },
     { id: 'picture-cards', name: t`Hide parts of a picture as flashcards`, run: () => setHiding(openPath), when: onNote },
     { id: 'draft-cards', name: t`Create flashcards with AI`, run: () => setDrafting({ path: openPath! }), when: onNote },

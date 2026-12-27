@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { AiError, chat, DEFAULT_MODEL, checkObjectives, draftCards, writeMinutes, writeSummary, improveCard, listModels, readPicture, readStyle, transcribe, tutorSystem, type AiConfig, type ChatMessage } from './ai.ts'
 import { ApkgError, exportName, readApkg, writeApkg, type ExportNote } from './apkg.ts'
+import { isLocal } from './localVault.ts'
 import { nextcloudHome, nextcloudLink } from './nextcloud.ts'
 import { CalDav, calendarHome, CalendarError, checkIcs, checkName } from './caldav.ts'
 import { CalendarLinks, linkOf, type CalendarLink } from './calendarLinks.ts'
@@ -90,6 +91,7 @@ export function vaultUrl(kind: unknown, url: string, username: string, folder: s
 export async function buildApp(opts: AppOptions) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 20 * 1024 * 1024, trustProxy: opts.trustProxy ?? false })
   const store = new Store(opts.dataDir)
+  store.tidyVaults()
   const reminders = new Reminders(store, opts.pushTo)
   const passkeys = new Passkeys(store)
   const keep = opts.backup?.keep ?? 7
@@ -140,9 +142,9 @@ export async function buildApp(opts: AppOptions) {
     return user
   }
   const requireDav = (req: FastifyRequest): WebDav => {
-    const vault = store.getVault(requireUser(req).id)
+    const vault = store.openVault(requireUser(req).id)
     if (!vault) throw new HttpError(409, 'No vault connected yet')
-    return new WebDav(vault)
+    return vault
   }
   /** Whose notes, and which vault. Versions of another vault must not mix in. */
   const vaultOf = (req: FastifyRequest): [user: number, vault: string] => {
@@ -330,6 +332,7 @@ export async function buildApp(opts: AppOptions) {
     let place: DavConfig
     const form: PlaceForm = { kind: b.kind === 'same' || b.kind === 'webdav' ? b.kind : 'nextcloud', url: b.kind === 'same' ? '' : String(b.url ?? '').trim(), folder }
     if (form.kind === 'same') {
+      if (isLocal(vault.baseUrl)) throw new HttpError(400, 'Your notes are on this server. The copy needs another one')
       // In Nextcloud from the top of the account, elsewhere next to the folder with the notes.
       const root = /^.*\/remote\.php\/(?:dav\/files\/[^/]+|webdav)\//.exec(vault.baseUrl)?.[0] ?? vault.baseUrl.replace(/([^/:])\/[^/]+\/$/, '$1/')
       place = { ...vault, baseUrl: vaultUrl('webdav', root, '', folder, true) }
@@ -408,6 +411,13 @@ export async function buildApp(opts: AppOptions) {
   app.put<{ Body: Body }>('/api/vault', async req => {
     const user = requireUser(req)
     if (opts.lockVault) throw new HttpError(403, 'Development mode only uses the test notes')
+    if (req.body?.kind === 'local') {
+      try { store.useLocalVault(user.id) } catch (e) {
+        req.log.error(e)
+        throw new DavError(502, 'The folder for the notes could not be made on the server')
+      }
+      return { ok: true }
+    }
     const username = text(req.body?.username, 'Username')
     const cfg = {
       baseUrl: vaultUrl(req.body?.kind, text(req.body?.url, 'Address', 2000).trim(), username, String(req.body?.folder ?? '').trim()),

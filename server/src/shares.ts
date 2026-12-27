@@ -8,7 +8,7 @@ import { mediaType } from './attachments.ts'
 import { checkPath } from './paths.ts'
 import type { Share, Store } from './store.ts'
 import type { Trees } from './trees.ts'
-import { DavError, WebDav, type Entry } from './webdav.ts'
+import { DavError, type Entry, type WebDav } from './webdav.ts'
 
 class NotShared extends Error { statusCode = 404 }
 const GONE = () => new NotShared('This link is no longer valid')
@@ -56,7 +56,7 @@ export function shareRoutes(app: FastifyInstance, { store, trees, vaultOf, davOf
     const cfg = share && store.getVault(share.userId)
     // Someone who has moved on to another vault does not want to share a note of the same name from there.
     if (!cfg || cfg.baseUrl !== share.vault) throw GONE()
-    return [share, new WebDav(cfg)]
+    return [share, store.openVault(share.userId)!]
   }
   /** The path of the note a visitor asks for. In a folder it has to be one of those that are listed. */
   const noteOf = async (share: Share, dav: WebDav, note: string | undefined): Promise<string> => {

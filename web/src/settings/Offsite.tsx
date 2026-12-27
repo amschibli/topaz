@@ -15,7 +15,7 @@ export function placeText(url: string): string {
 }
 
 /** An encrypted copy of each backup in another place. `onSaved` makes the first one at once. */
-export function Offsite({ status, username, onStatus, onSaved, busy }: { status: BackupStatus; username: string; onStatus: (b: BackupStatus) => void; onSaved: () => void; busy: boolean }) {
+export function Offsite({ status, local, username, onStatus, onSaved, busy }: { status: BackupStatus; local: boolean; username: string; onStatus: (b: BackupStatus) => void; onSaved: () => void; busy: boolean }) {
   const o = status.offsite
   const [form, setForm] = useState<OffsiteForm | null>(null)
   const [noted, setNoted] = useState(false)
@@ -24,7 +24,7 @@ export function Offsite({ status, username, onStatus, onSaved, busy }: { status:
   const begin = () => {
     action.setMessage(null)
     setNoted(false)
-    setForm({ kind: 'same', url: '', folder: 'Topaz-Backup', ...o?.form, username: o && o.form.kind !== 'same' ? o.username : '', password: '', passphrase: '', keep: o?.keep ?? 7, every: o?.every ?? 1, accountPassword: '' })
+    setForm({ kind: local ? 'nextcloud' : 'same', url: '', folder: 'Topaz-Backup', ...o?.form, username: o && o.form.kind !== 'same' ? o.username : '', password: '', passphrase: '', keep: o?.keep ?? 7, every: o?.every ?? 1, accountPassword: '' })
   }
   const save = () => action.run(async () => { onStatus(await api.setOffsite(form!)); setForm(null); onSaved() })
   const stop = () => {
@@ -35,6 +35,7 @@ export function Offsite({ status, username, onStatus, onSaved, busy }: { status:
     <section className="offsite">
       <h3>{t`Encrypted copy in another place`}</h3>
       <p className="muted">{t`The nightly backup is on the same disk as Topaz. A copy in another place also helps if that disk breaks. It is encrypted with a passphrase before it leaves your server.`}</p>
+      {local && !o && <p className="muted">{t`Your notes are on that disk, too. So this copy matters all the more.`}</p>}
       {o && !form && (
         <>
           <dl className="facts">
@@ -52,8 +53,8 @@ export function Offsite({ status, username, onStatus, onSaved, busy }: { status:
         <form className="ai-provider" onSubmit={e => { e.preventDefault(); void save() }}>
           <label>{t`Place`}
             <select value={form.kind} onChange={e => set({ kind: e.target.value as OffsiteForm['kind'] })}>
-              <option value="same">{t`The account with my notes`}</option>
-              <option value="nextcloud">{t`Another Nextcloud`}</option>
+              {!local && <option value="same">{t`The account with my notes`}</option>}
+              <option value="nextcloud">{local ? 'Nextcloud' : t`Another Nextcloud`}</option>
               <option value="webdav">{t`Another WebDAV server`}</option>
             </select>
             {form.kind === 'same' && <small>{t`Another server is safer: this one could be gone together with the notes.`}</small>}

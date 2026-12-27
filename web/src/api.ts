@@ -192,7 +192,7 @@ export const api = {
   removeOffsite: () => call<BackupStatus>('DELETE', '/backup/offsite'),
   preferences: () => call<unknown>('GET', '/preferences'),
   savePreferences: (changes: Record<string, unknown>) => call('PATCH', '/preferences', changes),
-  connectVault: (b: { kind: string; url: string; username: string; password: string; folder: string }) => call('PUT', '/vault', b),
+  connectVault: (b: { kind: string; url?: string; username?: string; password?: string; folder?: string }) => call('PUT', '/vault', b),
   tree: (full: boolean) => call<Entry[]>('GET', full ? '/tree?full=1' : '/tree'),
   read: (paths: string[]) => call<ReadResult[]>('POST', '/read', { paths }),
   save: (b: SaveRequest) => call<SaveResult>('PUT', '/file', b),

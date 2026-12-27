@@ -18,6 +18,7 @@ import { CalendarLinks } from './CalendarLinks.tsx'
 import { CalendarChoices } from './CalendarChoices.tsx'
 import { assign, comboOf, comboProblem, keyOf, type Command } from './keys.ts'
 import { OfflinePart } from './OfflineFiles.tsx'
+import { isLocal } from '../links.ts'
 import { placeText } from './Offsite.tsx'
 import { Devices } from './Devices.tsx'
 import { Passkeys } from './Passkeys.tsx'
@@ -121,7 +122,7 @@ export function SettingsWindow(p: Props) {
               {current.id === 'notes' && <ClipButton />}
               {current.id === 'calendar' && <><CalendarChoices /><CalendarAccounts /><CalendarLinks /></>}
               {current.id === 'reminders' && <Holidays />}
-              {current.id === 'sync' && s.backup !== 'off' && <Backup username={p.username} />}
+              {current.id === 'sync' && s.backup !== 'off' && <Backup username={p.username} local={isLocal(p.sync.address)} />}
               {current.id === 'keys' && <Shortcuts commands={p.commands} />}
               {current.id === 'account' && <Account {...p} />}
             </>
@@ -173,7 +174,7 @@ function SyncPart({ sync, onSyncNow, onDownloadAgain, onDeleted, onExport, onCle
       <h3>{t`Vault`}</h3>
       <dl className="facts">
         <dt>{t`Status`}</dt><dd className={sync.failed ? 'error' : ''}>{sync.status}</dd>
-        <dt>{t`Address`}</dt><dd>{sync.address}</dd>
+        {isLocal(sync.address) ? <><dt>{t`Place`}</dt><dd>{t`On this server`}</dd></> : <><dt>{t`Address`}</dt><dd>{sync.address}</dd></>}
         <dt>{t`On this device`}</dt><dd>{t`${sync.notes} notes. There are also ${sync.files} other files.`}</dd>
       </dl>
       <div className="setting-actions">

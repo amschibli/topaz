@@ -6,6 +6,7 @@ import { t } from './i18n.ts'
 import { folderOf, isBase, isCanvas, isEditable, isPage, isPdf, isSlides, nameOf } from './links.ts'
 import { howOf, isPhone, type How } from './screen.ts'
 import { useSettings } from './settings/store.ts'
+import { canPickFolders, dropped } from './upload.ts'
 import type { Vault } from './vault.ts'
 
 const order = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
@@ -37,6 +38,12 @@ export function MarkBox({ state }: { state: boolean | 'some' }) {
 }
 
 /** What can be done with a note or file, for the menu of the right mouse button or a long press. */
+/** To bring files from this device into a folder. */
+export const uploadMenu = (files: FileActions, folder: string): MenuItem[] => [
+  { name: t`Upload files…`, run: () => files.upload('files', folder) },
+  ...(canPickFolders() ? [{ name: t`Upload a folder…`, run: () => files.upload('folder', folder) }] : []),
+]
+
 export function fileMenu(path: string, files: FileActions, onOpen: Props['onOpen'], onStart: Marks['onStart']): MenuItem[] {
   const note = !isPage(path)
   return [
@@ -120,7 +127,7 @@ export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, o
       leave()
       const what = dragged
       dragged = null
-      if (!what) files.add([...e.dataTransfer.files], folder)
+      if (!what) void dropped(e.dataTransfer).then(u => files.add(u, folder), () => {})
       else if ('folder' in what) files.moveFolder(what.folder, folder)
       else files.move(what.paths, folder)
       if (folder) setShown(s => new Set(s).add(folder))
@@ -132,6 +139,7 @@ export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, o
     return [
       { name: t`New note here`, run: () => files.newNote(folder) },
       { name: t`New folder here`, run: () => files.newFolder(folder) },
+      ...uploadMenu(files, folder),
       { name: t`Rename`, run: () => files.askRenameFolder(folder) },
       { name: t`Move to folder…`, run: () => files.askMoveFolder(folder) },
       ...(within(folder).length ? [{ name: t`Select everything in it`, run: () => { onStart(); onMark(within(folder), true); setShown(s => new Set(s).add(folder)) } }] : []),

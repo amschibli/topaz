@@ -42,6 +42,12 @@ export function cleanEtag(etag: string): string {
   return etag.trim().replace(/-gzip"$/, '"')
 }
 
+/** The text of a note, exactly as it is. */
+export function textOf(bytes: ArrayBuffer | Uint8Array): string {
+  // ignoreBOM keeps a byte order mark in the text, so saving does not remove it.
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) } catch { throw new DavError(415, 'This file is not valid UTF-8 text') }
+}
+
 const encodePath = (p: string) => p.split('/').map(encodeURIComponent).join('/')
 const asArray = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v])
 
@@ -169,14 +175,8 @@ export class WebDav {
     const res = await this.request('GET', path)
     const etag = res.headers.get('etag')
     if (!etag) throw new DavError(502, 'The WebDAV server sends no ETags, so conflicts could not be detected')
-    let content: string
-    try {
-      // ignoreBOM keeps a byte order mark in the text, so saving does not remove it.
-      content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await res.arrayBuffer())
-    } catch {
-      throw new DavError(415, 'This file is not valid UTF-8 text')
-    }
-    return { content, etag: cleanEtag(etag) }
+    const bytes = await res.arrayBuffer().catch(() => { throw new DavError(0, 'Could not reach the WebDAV server') })
+    return { content: textOf(bytes), etag: cleanEtag(etag) }
   }
 
   /** The raw answer, for passing a file on without keeping it in memory. */

@@ -3,7 +3,7 @@
 # Topaz
 
 A self-hosted app for Markdown notes, flashcards and your day, in the browser, on the PC and on the phone. The notes are plain files in a folder
-on Nextcloud, or on another WebDAV server.
+on Topaz's own server, on Nextcloud, or on another WebDAV server.
 
 - **Notes** with links, tags, search, graph, tables, diagrams, templates and version history. They also work offline.
 - **Flashcards** with spaced repetition, written in the notes themselves, and exam plans. Anki decks can be imported and exported.
@@ -15,7 +15,7 @@ on Nextcloud, or on another WebDAV server.
 - **Your own tools:** scripts and services as commands, and MCP servers for the AI.
 - In English and German.
 
-**Obsidian is not needed.** Topaz talks to Nextcloud directly, and an empty folder is enough to begin. It only writes everything in the same
+**Neither Nextcloud nor Obsidian is needed.** Topaz can keep the notes itself, and you can start empty or upload a folder. It only writes everything in the same
 way as Obsidian, so that you *can* open the same folder there too, or move your notes there one day. Where this page mentions Obsidian or one
 of its plugins, it is about that format.
 
@@ -37,7 +37,28 @@ With Docker, on a PC or a server:
     docker compose up -d --build --wait
     docker compose logs | grep 'Setup code'
 
-Open `http://localhost:18000` on the same computer and enter the setup code. Then connect the folder with your notes; use a copy of it while you try Topaz out.
+Open `http://localhost:18000` on the same computer and enter the setup code. Then choose where your notes are:
+
+- **On this server**: Topaz keeps them itself, and nothing else is needed. Start empty, or upload your files and folders.
+- **Nextcloud** or **another WebDAV server**: connect the folder with your notes; use a copy of it while you try Topaz out.
+
+### Uploading files and folders
+
+The upload button at the top of the sidebar takes files or a whole folder with everything below it. So does the menu of a folder (right mouse button, or a
+long press), and on a PC you can drag files and folders into the sidebar. This works wherever your notes are.
+
+- Notes and files that are there already stay as they are. So you can upload the same folder again after an interruption.
+- Hidden files and folders such as `.git` and `.obsidian` are left out, and so are empty files, files over 200 MB and notes that are not UTF-8 text. Topaz says how many.
+- Signs that names cannot have in a vault, such as `:` or `#`, become `-`.
+- Some phones only offer single files.
+
+### Notes on this server
+
+They are plain files in `files/1` in the data folder of Topaz, which is `/data/files/1` in the Docker volume `topaz_data`. Programs on the server may change them there, too; Topaz
+notices it with the next sync. **`docker compose down -v` deletes this volume, and the notes with it.** The nightly backup contains them, but is in the same volume, so
+set up an [encrypted copy in another place](#encrypted-copy-in-another-place). Without Nextcloud, calendars come from a CalDAV account or a link (Settings → Calendar), and **Edit in Nextcloud** is not there.
+
+**Settings → Sync → Connect another vault** changes the place later. The notes do not move by themselves: download them as a ZIP before, unpack it, and upload the folder after.
 
 For other devices, Topaz needs a name with HTTPS. **[docs/install.md](docs/install.md)** has examples for nginx, Caddy, Traefik and Nginx Proxy Manager, and other
 ways to install it: on a server over SSH, without Docker, or only the image. It also describes updates and all settings of the server.
@@ -78,7 +99,7 @@ Whoever has these files can read all notes and use the stored passwords. Keep th
     docker compose start
 
 Everyone has to log in again. The tests run these two commands with made-up data (`server/test/restore.test.ts`). Without
-Docker, stop Topaz and do the same in the folder with the data. For lost notes, unpack `vault-1.zip` and copy what you need back into the folder in Nextcloud. For a single
+Docker, stop Topaz and do the same in the folder with the data. For lost notes, unpack `vault-1.zip` and copy what you need back into the folder in Nextcloud, or upload the unpacked folder in Topaz if the notes are on its server. For a single
 note, the version history is quicker.
 
 ### Encrypted copy in another place
@@ -787,6 +808,8 @@ is still listed:
 
 If the hourly look finds a change that its ETag did not show, Topaz lists every folder for one day and writes a warning to its log.
 A list that fails or is incomplete is never used, so notes cannot look deleted because of it.
+
+Notes on this server follow the same rules without WebDAV (`server/src/localVault.ts`): each is written to a new file first and then put in the place of the old one.
 
 Every write to WebDAV carries `If-Match` with the ETag the edit started from, or `If-None-Match: *` for new files.
 There is no unconditional write. If the server answers 412, Topaz fetches the current version and merges line by line.

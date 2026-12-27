@@ -70,22 +70,26 @@ export const Setup = (p: { onDone: () => void }) => (
 )
 
 export function ConnectVault(p: { onDone: () => void; onCancel?: () => void }) {
-  const [kind, setKind] = useState('nextcloud')
-  const nc = kind === 'nextcloud'
+  const [kind, setKind] = useState('local')
+  const [local, nc] = [kind === 'local', kind === 'nextcloud']
   return (
-    <Form title={t`Connect your vault`} intro={t`Choose the folder that holds your notes. Use a copy of your vault while you try Topaz out.`}
-      submit={t`Connect`} onDone={p.onDone} onCancel={p.onCancel}
-      onSubmit={f => api.connectVault({ kind, url: f.url!, username: f.username!, password: f.password!, folder: f.folder ?? '' })}>
+    <Form title={t`Where are your notes?`} intro={local ? t`Topaz keeps them as plain files on its own server. You need nothing else.` : t`Choose the folder that holds your notes. Use a copy of your vault while you try Topaz out.`}
+      submit={local ? t`Start` : t`Connect`} onDone={p.onDone} onCancel={p.onCancel}
+      onSubmit={f => api.connectVault(local ? { kind } : { kind, url: f.url!, username: f.username!, password: f.password!, folder: f.folder ?? '' })}>
       <fieldset>
-        <legend>{t`Server type`}</legend>
+        <legend>{t`Place`}</legend>
+        <label><input type="radio" name="kind" checked={local} onChange={() => setKind('local')} /> {t`On this server`}</label>
         <label><input type="radio" name="kind" checked={nc} onChange={() => setKind('nextcloud')} /> Nextcloud</label>
-        <label><input type="radio" name="kind" checked={!nc} onChange={() => setKind('webdav')} /> {t`Other WebDAV`}</label>
+        <label><input type="radio" name="kind" checked={kind === 'webdav'} onChange={() => setKind('webdav')} /> {t`Other WebDAV`}</label>
       </fieldset>
+      {local && <p><small>{p.onCancel ? t`The notes you have now stay where they are and do not come along. To take them with you, first choose “Download as ZIP” in Settings, Sync. Unpack it, and upload the folder here.` : t`Next, you can upload files and whole folders, or start with an empty page.`}</small></p>}
+      {!local && <>
       <Field label={nc ? t`Nextcloud address` : t`WebDAV address`} name="url" type="url" address hint={nc ? t`For example https://cloud.example.com` : undefined} />
       <Field label={t`Username`} name="username" hint={nc ? t`Your Nextcloud username, not your email address` : undefined} />
       <Field label={nc ? t`App password` : t`Password`} name="password" type="password"
         hint={nc ? t`Create one in Nextcloud under Personal settings, Security` : undefined} />
       <Field label={t`Vault folder`} name="folder" optional hint={t`For example Notes/Vault. Leave empty for the top folder.`} />
+      </>}
     </Form>
   )
 }

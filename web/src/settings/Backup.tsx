@@ -8,7 +8,7 @@ import { settings } from './store.ts'
 import { useAction, useLoad } from './useAction.ts'
 
 const NUMBER = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
-export function Backup({ username }: { username: string }) {
+export function Backup({ username, local }: { username: string; /** The notes are on this server, too. */ local: boolean }) {
   const [b, setB] = useState<BackupStatus | null>(null)
   const action = useAction()
   const { busy, message, run } = action
@@ -37,7 +37,7 @@ export function Backup({ username }: { username: string }) {
       )}
       <div className="setting-actions"><button type="button" disabled={busy || !b} onClick={() => void start()}>{busy ? t`Making a backup…` : t`Back up now`}</button></div>
       {message && <p className={message.error ? 'error' : 'muted'} role="status">{message.text}</p>}
-      {b && <Offsite status={b} username={username} onStatus={setB} onSaved={() => void start()} busy={busy} />}
+      {b && <Offsite status={b} local={local} username={username} onStatus={setB} onSaved={() => void start()} busy={busy} />}
     </section>
   )
 }

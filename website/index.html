@@ -350,7 +350,7 @@ footer p{margin:0;font-size:.95rem}
 <section class="band own" id="own"><div class="in">
   <h2>Your server, your folder, your notes</h2>
   <p>There is no Topaz company in the middle and nowhere to sign up. The app talks to your server, and your server to your folder.</p>
-  <div class="way"><div><svg class="ic" aria-hidden="true"><use href="#i-monitor-smartphone"/></svg><b>Your devices</b>PC, tablet, phone</div><svg viewBox="0 0 56 24" aria-hidden="true"><path d="M6 12H48M40 5 48 12 40 19" fill="none" stroke="#fff" stroke-width="2.5"/></svg><div><svg class="ic" aria-hidden="true"><use href="#i-server"/></svg><b>Topaz</b>on your computer or server</div><svg viewBox="0 0 56 24" aria-hidden="true"><path d="M6 12H48M40 5 48 12 40 19" fill="none" stroke="#fff" stroke-width="2.5"/></svg><div><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><b>Your folder</b>on Nextcloud or WebDAV</div></div>
+  <div class="way"><div><svg class="ic" aria-hidden="true"><use href="#i-monitor-smartphone"/></svg><b>Your devices</b>PC, tablet, phone</div><svg viewBox="0 0 56 24" aria-hidden="true"><path d="M6 12H48M40 5 48 12 40 19" fill="none" stroke="#fff" stroke-width="2.5"/></svg><div><svg class="ic" aria-hidden="true"><use href="#i-server"/></svg><b>Topaz</b>on your computer or server</div><svg viewBox="0 0 56 24" aria-hidden="true"><path d="M6 12H48M40 5 48 12 40 19" fill="none" stroke="#fff" stroke-width="2.5"/></svg><div><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><b>Your folder</b>there too, or on Nextcloud</div></div>
   <div class="facts">
     <div class="fact"><svg class="ic" aria-hidden="true"><use href="#i-wifi-off"/></svg><h3>Works without a connection</h3><p>Every device keeps a copy of all notes. Write on the train, and Topaz syncs later.</p></div>
     <div class="fact"><svg class="ic" aria-hidden="true"><use href="#i-git-merge"/></svg><h3>Never silently overwritten</h3><p>If two devices change the same line, both versions are kept. Older versions of a note can be brought back.</p></div>
@@ -382,13 +382,13 @@ topaz task -d 2027-01-10 Renew certificate</pre>
     <ol style="margin-top:26px">
       <li><h3>Try it with made-up notes</h3><p>Needs Node 24. Run this in the Topaz folder, open localhost:18000 and log in with demo and demo-password.</p><div class="cmd"><pre class="term">npm install
 npm run demo</pre><button class="copy">Copy</button></div></li>
-      <li><h3>Or install it with Docker</h3><p>Then open localhost:18000, enter the setup code and connect your folder.</p><div class="cmd"><pre class="term" id="docker"></pre><button class="copy">Copy</button></div></li>
+      <li><h3>Or install it with Docker</h3><p>Then open localhost:18000, enter the setup code, and upload your notes or start empty.</p><div class="cmd"><pre class="term" id="docker"></pre><button class="copy">Copy</button></div></li>
     </ol>
   </div>
   <div class="know">
     <h3>Good to know first</h3>
     <ul>
-      <li>You need a computer or server that stays on, and a folder on Nextcloud or another WebDAV server.</li>
+      <li>You need a computer or server that stays on. Your notes can live there, too, or on Nextcloud or another WebDAV server.</li>
       <li>To use it on your phone, Topaz needs a name with HTTPS. The guide has examples for nginx, Caddy and Traefik.</li>
       <li>An AI is not included. Claude, Gemini and OpenAI need an API key, which costs money. A model of your own doesn’t.</li>
       <li>Word, PowerPoint and canvas files can be read, but not edited, in Topaz.</li>

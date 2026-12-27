@@ -1,0 +1,181 @@
+/**
+ * Notes in a folder on the disk of this server, for people without Nextcloud or WebDAV.
+ * It keeps the same promises as `WebDav`, so saving, merging, backups and links work the same: every file has an ETag,
+ * and nothing is replaced or deleted that the caller has not seen.
+ */
+import { randomBytes } from 'node:crypto'
+import { createReadStream, mkdirSync, readdirSync, rmSync, statSync, type Stats } from 'node:fs'
+import { lstat, mkdir, open, readdir, rename, rm, rmdir, stat, unlink, type FileHandle } from 'node:fs/promises'
+import { join } from 'node:path'
+import { Readable } from 'node:stream'
+import { DavError, PreconditionFailed, textOf, WebDav, type Item, type Listing, type RemoteFile } from './webdav.ts'
+
+const SCHEME = 'local://'
+export const isLocal = (vaultUrl: string) => vaultUrl.startsWith(SCHEME)
+export const localUrl = (id: string) => `${SCHEME}${id}/`
+
+/** Files that are still being written. Hidden, so they are never among the notes. */
+const UNFINISHED = /^\.topaz-[0-9a-f]{16}\.tmp$/
+/** Every write is a new file, so the number of the file changes even if two follow each other within a moment. */
+const etagOf = (s: Pick<Stats, 'ino' | 'mtimeMs' | 'size'>) => `"${s.ino.toString(16)}-${s.mtimeMs.toString(16)}-${s.size.toString(16)}"`
+const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code ?? ''
+
+/** Looking at a file and replacing it must not be interrupted by another change. Only this process writes here. */
+const turns = new Map<string, Promise<unknown>>()
+
+export class LocalVault extends WebDav {
+  #root: string
+  constructor(url: string, root: string) { super({ baseUrl: url, username: '', password: '' }); this.#root = root }
+
+  /** Makes the folder. Only for someone who chooses to keep notes here: a missing one must never look like an empty one. */
+  static create(root: string) { mkdirSync(root, { recursive: true, mode: 0o700 }) }
+  /** Removes what was left over if the server stopped while it was writing. */
+  static tidy(root: string) {
+    try {
+      for (const n of readdirSync(root)) if (UNFINISHED.test(n) && Date.now() - statSync(join(root, n)).mtimeMs > 3600_000) rmSync(join(root, n))
+    } catch { /* it is only left over */ }
+  }
+
+  /** The routes have checked the path already. This is the last door before the disk. */
+  #at(path: string): string {
+    if (path === '') return this.#root
+    if (path.split('/').some(p => p === '' || p === '.' || p === '..') || /[\\\0]/.test(path)) throw new DavError(403, 'The server does not allow this name')
+    return join(this.#root, path)
+  }
+  async #do<T>(run: () => Promise<T>): Promise<T> {
+    try { return await run() } catch (e) {
+      const code = codeOf(e)
+      if (e instanceof DavError || !code) throw e
+      if (code === 'ENOENT') {
+        if (!await stat(this.#root).then(() => true, () => false)) throw new DavError(502, 'The folder with the notes is missing on the server. Nothing was changed on this device')
+        throw new DavError(404, 'Not found on the server')
+      }
+      if (code === 'ENOTDIR' || code === 'EISDIR') throw new DavError(409, 'There is a file or folder with this name already')
+      if (code === 'ENOTEMPTY') throw new DavError(409, 'The folder is not empty')
+      if (code === 'ENAMETOOLONG' || code === 'EINVAL') throw new DavError(403, 'The server does not allow this name')
+      if (code === 'ENOSPC' || code === 'EDQUOT') throw new DavError(502, 'There is not enough space on the server')
+      if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') throw new DavError(502, 'The server may not write into the folder with the notes')
+      throw new DavError(502, `The server could not use the disk (${code})`)
+    }
+  }
+  #alone<T>(run: () => Promise<T>): Promise<T> {
+    const turn = (turns.get(this.#root) ?? Promise.resolve()).then(run)
+    const settled = turn.catch(() => {}).finally(() => { if (turns.get(this.#root) === settled) turns.delete(this.#root) })
+    turns.set(this.#root, settled)
+    return turn
+  }
+
+  override request(): Promise<Response> { return Promise.reject(new DavError(502, 'The notes are not on a WebDAV server')) }
+
+  override look(folder: string, depth: 0 | 1): Promise<Listing> {
+    return this.#do(async () => {
+      const at = this.#at(folder)
+      const self = { etag: null, deep: false }
+      if (depth === 0) {
+        if (!(await stat(at)).isDirectory()) throw new DavError(409, 'That is not a folder')
+        return { self, items: [] }
+      }
+      const items = await Promise.all((await readdir(at, { withFileTypes: true })).map(async (d): Promise<Item | null> => {
+        const path = folder ? `${folder}/${d.name}` : d.name
+        if (d.isDirectory()) return { deep: false, entry: { path, type: 'folder', etag: null, size: 0 } }
+        // Links could lead out of the folder.
+        if (!d.isFile()) return null
+        // It may have been deleted since the list was made.
+        const s = await stat(join(at, d.name)).catch(e => { if (codeOf(e) === 'ENOENT') return null; throw e })
+        return s && { deep: false, entry: { path, type: 'file', etag: etagOf(s), size: s.size, modified: Math.round(s.mtimeMs) } }
+      }))
+      return { self, items: items.filter(i => i !== null) }
+    })
+  }
+
+  override read(path: string): Promise<RemoteFile> {
+    return this.#do(async () => {
+      const file = await open(this.#at(path))
+      try {
+        const s = await file.stat()
+        return { content: textOf(await file.readFile()), etag: etagOf(s) }
+      } finally { await file.close() }
+    })
+  }
+  override stream(path: string): Promise<Response> {
+    return this.#do(async () => {
+      const at = this.#at(path)
+      const s = await stat(at)
+      if (!s.isFile()) throw new DavError(409, 'That is not a file')
+      return new Response(Readable.toWeb(createReadStream(at)) as unknown as ConstructorParameters<typeof Response>[0], { headers: { ETag: etagOf(s), 'Content-Length': String(s.size) } })
+    })
+  }
+
+  /** The ETag of what is there now, or null. A folder counts as something that nobody has seen. */
+  async #etag(at: string): Promise<string | null> {
+    const s = await lstat(at).catch(e => { if (codeOf(e) === 'ENOENT') return null; throw e })
+    return s && (s.isFile() ? etagOf(s) : '')
+  }
+  /** Written beside it first and then put in its place, so that nobody ever finds half a file, not even after a power cut. */
+  override write(path: string, content: string | Buffer, ifMatch: string | null): Promise<string> {
+    return this.#do(async () => {
+      const at = this.#at(path)
+      const temp = join(this.#root, `.topaz-${randomBytes(8).toString('hex')}.tmp`)
+      try {
+        const file = await open(temp, 'wx')
+        let etag: string
+        try {
+          await file.writeFile(content)
+          await file.sync()
+          etag = etagOf(await file.stat())
+        } finally { await file.close() }
+        await this.#alone(async () => {
+          if (await this.#etag(at) !== ifMatch) throw new PreconditionFailed()
+          await rename(temp, at)
+          await syncFolder(join(at, '..'))
+        })
+        return etag
+      } catch (e) {
+        await rm(temp, { force: true }).catch(() => {})
+        throw e
+      }
+    })
+  }
+  override mkdir(path: string): Promise<void> {
+    return this.#do(async () => {
+      try { await mkdir(this.#at(path)) } catch (e) {
+        if (codeOf(e) === 'EEXIST') throw new DavError(405, 'This folder exists already')
+        throw e
+      }
+    })
+  }
+  override async move(from: string, to: string): Promise<void> {
+    if (to.includes('/')) await this.mkdirs(to.split('/').slice(0, -1).join('/'))
+    await this.#do(() => this.#alone(async () => {
+      const [a, b] = [this.#at(from), this.#at(to)]
+      const source = await lstat(a)
+      const taken = await lstat(b).catch(e => { if (codeOf(e) === 'ENOENT') return null; throw e })
+      // Where "note" and "Note" are the same file, it may get another spelling.
+      if (taken && !(taken.ino === source.ino && from.toLowerCase() === to.toLowerCase())) throw new PreconditionFailed()
+      await rename(a, b)
+      await syncFolder(join(b, '..'))
+    }))
+  }
+  override remove(path: string, ifMatch: string): Promise<void> {
+    return this.#do(() => this.#alone(async () => {
+      const at = this.#at(path)
+      const etag = await this.#etag(at)
+      if (etag === null) throw new DavError(404, 'Not found on the server')
+      if (etag !== ifMatch) throw new PreconditionFailed()
+      await unlink(at)
+    }))
+  }
+  /** Only an empty one. The app deletes what is in it first, file by file. */
+  override removeFolder(path: string): Promise<void> {
+    return this.#do(async () => {
+      if (!path) throw new DavError(403, 'The server does not allow this name')
+      await rmdir(this.#at(path))
+    })
+  }
+}
+
+/** After this the new name survives a power cut, too. Not every system can do it. */
+async function syncFolder(path: string) {
+  let folder: FileHandle | undefined
+  try { folder = await open(path); await folder.sync() } catch { /* the file itself is written */ } finally { await folder?.close().catch(() => {}) }
+}

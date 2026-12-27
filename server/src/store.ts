@@ -8,7 +8,8 @@ import type { CalendarAccount } from './calendarAccounts.ts'
 import type { Login, LoginFrom } from './logins.ts'
 import type { Reminder } from './reminders.ts'
 import type { Offsite, OffsiteState } from './offsite.ts'
-import type { DavConfig } from './webdav.ts'
+import { isLocal, localUrl, LocalVault } from './localVault.ts'
+import { WebDav, type DavConfig } from './webdav.ts'
 
 /** `id` is the provider, or "own-…" for one of several servers of the user, which all speak like OpenAI. */
 export interface SavedAi extends AiConfig { id: string; name: string }
@@ -532,6 +533,22 @@ export class Store {
   setVault(userId: number, v: DavConfig) {
     this.#db.prepare('INSERT OR REPLACE INTO vaults VALUES (?, ?, ?, ?)').run(userId, v.baseUrl, v.username, this.#encrypt(v.password))
   }
+  #localRoot(userId: number) { return join(this.#dir, 'files', String(userId)) }
+  /**
+   * Keeps the notes of this user on this server from now on. Those from an earlier time here are still there.
+   * The name depends on the key of this server: a browser that knew another, lost server must not take the empty folder for a cleared one.
+   */
+  useLocalVault(userId: number) {
+    LocalVault.create(this.#localRoot(userId))
+    this.setVault(userId, { baseUrl: localUrl(`${userId}-${createHmac('sha256', this.#key).update(`files ${userId}`).digest('hex').slice(0, 16)}`), username: '', password: '' })
+  }
+  /** The notes of this user, wherever they are. */
+  openVault(userId: number): WebDav | null {
+    const vault = this.getVault(userId)
+    if (!vault) return null
+    return isLocal(vault.baseUrl) ? new LocalVault(vault.baseUrl, this.#localRoot(userId)) : new WebDav(vault)
+  }
+  tidyVaults() { for (const id of this.vaultUsers()) LocalVault.tidy(this.#localRoot(id)) }
   getVault(userId: number): DavConfig | null {
     const row = this.#db.prepare('SELECT base_url, username, password_enc FROM vaults WHERE user_id = ?').get(userId) as
       { base_url: string; username: string; password_enc: Uint8Array } | undefined

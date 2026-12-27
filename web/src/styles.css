@@ -113,6 +113,8 @@ aside header { padding: 12px 12px 6px 6px; display: grid; gap: 6px; }
 .search > .lucide { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
 .search input[type=search] { padding-left: 36px; border-color: var(--line); background: var(--raised); }
 aside .new { display: flex; gap: 2px; }
+.empty-vault { display: grid; gap: 8px; padding: 8px 0 80px; }
+.empty-vault p { margin: 0; }
 aside footer { display: flex; align-items: center; gap: 4px; padding: 4px 12px 8px; font-size: 0.867rem; }
 aside footer span { margin-right: auto; }
 aside nav { flex: 1; overflow: auto; padding: 0 8px 12px 6px; }

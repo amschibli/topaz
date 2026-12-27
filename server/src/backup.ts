@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream/promises'
 import { crc32, createInflateRaw } from 'node:zlib'
 import { OffsiteError, sendCopy, type PlaceForm } from './offsite.ts'
 import { checkCopy, type Store } from './store.ts'
-import { DavError, WebDav, type Entry } from './webdav.ts'
+import { DavError, type Entry } from './webdav.ts'
 import { zipProblem, zipVault } from './zip.ts'
 
 export class BackupError extends Error {}
@@ -43,7 +43,7 @@ const isNote = (e: Entry) => /\.md$/i.test(e.path)
 const HOWTO = `A backup of Topaz, made and checked by itself.
 
 topaz.db and secret.key   accounts, settings and old versions of notes. They belong together.
-vault-N.zip               the notes and files of user N, as they were in the WebDAV folder.
+vault-N.zip               the notes and files of user N, as they were in the folder.
 
 This folder contains everything in readable form or together with its key. Keep it as private as the notes.
 How to restore it is in the README of Topaz, section Backup.
@@ -201,7 +201,7 @@ export class Backups {
       try { checkCopy(work) } catch { throw new BackupError('The backup could not be read back') }
       const users = this.#users()
       for (const id of users) {
-        const dav = new WebDav(this.#store.getVault(id)!)
+        const dav = this.#store.openVault(id)!
         const all = this.#store.getPreferences(id).backup !== 'notes'
         const files = (await dav.tree()).filter(f => f.type === 'file' && (all || isNote(f)))
         const problem = zipProblem(files)

@@ -1,12 +1,13 @@
 import { t } from './i18n.ts'
-import { Image, Bookmark, BookmarkX, CalendarPlus, CopyCheck, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, Settings, SlidersHorizontal, StickyNote, Tag, Trash2, Waypoints } from 'lucide-react'
+import { Image, Bookmark, BookmarkX, CalendarPlus, CopyCheck, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, Settings, SlidersHorizontal, StickyNote, Tag, Trash2, Upload, Waypoints } from 'lucide-react'
 import { useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { ContextMenu, menuAt, type MenuAt } from './ContextMenu.tsx'
 import { allFolders, type FileActions } from './files.ts'
 import { folderOf, isDocument, isPage, nameOf } from './links.ts'
 import { tagTree, type TagNode } from './meta.ts'
 import { filterOf, find, fold, readQuery, withFilter, type FilterKey, type Hit } from './search.ts'
-import { DocumentIcon, fileMenu, MarkBox, Tree, type Marks } from './Tree.tsx'
+import { DocumentIcon, fileMenu, MarkBox, Tree, uploadMenu, type Marks } from './Tree.tsx'
+import { canPickFolders, dropped } from './upload.ts'
 import type { Vault } from './vault.ts'
 import type { Meaning } from './meaning.ts'
 import { useNear } from './useMeaning.ts'
@@ -151,6 +152,7 @@ export function Sidebar(p: Props) {
         <div className="new">
           <button className="icon" onClick={p.onNewNote} aria-label={t`New note`} title={t`New note`}><FilePlus2 /></button>
           <button className="icon" onClick={p.onNewFolder} aria-label={t`New folder`} title={t`New folder`}><FolderPlus /></button>
+          <button className="icon" onClick={e => setMenu(menuAt(e, t`Upload`, uploadMenu(p.files, '')))} aria-label={t`Upload`} title={t`Upload files or a folder from this device`}><Upload /></button>
           <button className="icon" onClick={p.onToday} aria-label={t`Today's note`} title={t`Today's note`}><CalendarPlus /></button>
           <button className="icon" onClick={() => (marked ? setChosen(null) : marks.onStart())} aria-label={t`Select several`} title={t`Select several, to move, tag or delete them`} aria-pressed={!!marked}><CopyCheck /></button>
           <button className="icon phone-only" onClick={p.onScratch} aria-label={t`Scratchpad`}><StickyNote /></button>
@@ -221,7 +223,15 @@ export function Sidebar(p: Props) {
           </>
         ) : tags ? <Tags vault={p.vault} onPick={t => setQuery('tag:' + t)} />
           : p.vault.notes.size || p.vault.folders.length ? <Tree {...p} {...marks} />
-          : p.status === t`Synced` ? <p className="muted">{t`This vault is empty. Create the first note.`}</p> : null}
+          : p.status === t`Synced` ? (
+            <div className="empty-vault" onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={e => { e.preventDefault(); void dropped(e.dataTransfer).then(u => p.files.add(u, ''), () => {}) }}>
+              <p className="muted">{t`This vault is empty. Create the first note, or bring your notes with you.`}</p>
+              <button className="primary" onClick={p.onNewNote}>{t`New note`}</button>
+              {canPickFolders() && <button onClick={() => p.files.upload('folder', '')}>{t`Upload a folder…`}</button>}
+              <button onClick={() => p.files.upload('files', '')}>{t`Upload files…`}</button>
+              <p className="muted desktop-only">{t`You can also drag files and folders here.`}</p>
+            </div>
+          ) : null}
       </nav>
       {marked && (
         <div className="marked" role="group" aria-label={t`What to do with the selected ones`}>

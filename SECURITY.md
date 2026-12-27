@@ -7,7 +7,7 @@ Fixes go into the newest version only.
 
 ## What Topaz protects, and what it doesn't
 
-- **Whoever controls the server can read everything.** Passwords for Nextcloud and keys for AI services are encrypted in the database, but the key that
+- **Whoever controls the server can read everything.** Notes that Topaz keeps itself are plain files on its disk. Passwords for Nextcloud and keys for AI services are encrypted in the database, but the key that
   unlocks them lies next to it, because the server needs both. The same goes for the nightly backups. The encrypted copy in another place only opens with your passphrase.
 - **Notes are stored unencrypted in each browser**, so that they work offline. Logging out removes them. Use the disk encryption of your devices.
 - **Accounts are made for people who trust each other.** The addresses of notes, calendars, copies, AI servers and connections (grammar, issues, mail, own tools) are called from the server, so whoever is
