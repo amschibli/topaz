@@ -1524,6 +1524,7 @@ export const de: Record<string, string> = {
   'Thick': 'Dick',
   'Draw with the finger': 'Mit dem Finger zeichnen',
   'One finger draws, two fingers scroll': 'Ein Finger zeichnet, zwei Finger scrollen',
+  'One finger draws, two fingers scroll and zoom': 'Ein Finger zeichnet, zwei Finger scrollen und zoomen',
   'Fingers scroll, only the pen draws': 'Finger scrollen, nur der Stift zeichnet',
   'Somebody has signed this file. Other programs will show that it was changed after that.': 'Jemand hat diese Datei signiert. Andere Programme zeigen dann, dass sie danach geändert wurde.',
   'Smaller text': 'Kleinerer Text',

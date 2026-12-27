@@ -302,6 +302,7 @@ note goes on with it. The trash can there takes it out of the note; its file sta
   duplicate (Ctrl+D) or delete it (Del). The arrow keys move it a little, Ctrl+A takes everything.
 - **Pressure:** a pen that is pressed harder draws wider. A button next to the widths turns this off. It shows up once a pen was used.
 - As soon as a pen is used, fingers and the hand only scroll. The button with the hand changes that. While fingers draw, two of them scroll.
+- **Zoom:** move two fingers apart or together, or use the magnifying glasses. With a mouse, hold Ctrl and turn the wheel.
 - **Each drawing is an SVG file** next to your other pictures, so Obsidian and other programs show it, too. If one of them changes it, Topaz only shows it from then on.
 - Without a connection, new drawings wait on the device like other files. A changed one becomes a new file, and the note shows that one.
 - If the app is closed in the middle of a drawing, Topaz offers to go on with it the next time.

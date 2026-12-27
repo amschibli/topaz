@@ -1,5 +1,5 @@
 import { Circle, Copy, Eraser, Hand, Highlighter, Lasso, MoveUpRight, PenLine, Redo2, Shapes, Slash, Spline, Square, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { memo, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { t } from '../i18n.ts'
 import { HIGHLIGHTS, INKS, simple } from '../pdf/markup.ts'
 import { erased, forceOf, GAP, heightOf, PAPER_INK, paperPath, PAPERS, partsOf, simplePen, type Drawing, type Paper, type Stroke } from './drawing.ts'
@@ -24,6 +24,8 @@ const MARKERS = HIGHLIGHTS.map(hex)
 const WIDTHS = [2, 3.5, 6]
 const BROAD = 18
 const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3]
+/** Fingers that only scroll never stay exactly as far apart. */
+const APART = 16
 /** Below what is drawn there is always this much room. */
 const ROOM = 320
 
@@ -136,15 +138,80 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRem
 
   // ---- Drawing ----
   type Doing = 'draw' | 'erase' | 'shape' | 'lasso' | 'move' | 'size'
-  const now = useRef<{ id: number; points: number[]; force: number[] | null; before: Drawing; doing: Doing } | null>(null)
+  const now = useRef<{ id: number; points: number[]; force: number[] | null; before: Drawing; selected: ReadonlySet<Stroke>; doing: Doing } | null>(null)
   const fingers = useRef(new Map<number, [number, number]>())
   /** On a small screen all of it is there, on a large one it is not blown up. */
-  const scale = Math.min(1.25, Math.max(120, size.w) / drawing.width) * zoom
-  const height = Math.max(heightOf(drawing) + ROOM, size.h / scale)
+  const fit = Math.min(1.25, Math.max(120, size.w) / drawing.width)
+  const scale = fit * zoom
+  const tall = useMemo(() => heightOf(drawing), [drawing])
+  // Zooming in does not make the paper shorter. Otherwise it could not be moved to the place between the fingers.
+  const height = Math.max(tall + ROOM, size.h / Math.min(fit, scale))
   const placeOf = (e: { clientX: number; clientY: number }): [number, number] => {
     const r = sheet.current!.getBoundingClientRect()
     return [((e.clientX - r.left) / r.width) * drawing.width, ((e.clientY - r.top) / r.height) * height]
   }
+
+  // ---- Zoom ----
+  /** A place on the paper, and where on the screen it has to stay. */
+  const held = useRef<{ paper: [number, number]; x: number; y: number } | null>(null)
+  const pinch = useRef<{ apart: number; zoom: number; on: boolean } | null>(null)
+  const zoomed = useRef(1)
+  const hold = () => {
+    const h = held.current
+    if (!h) return
+    const off = () => { const r = sheet.current!.getBoundingClientRect(); const k = r.width / drawing.width; return { r, k, x: r.left + h.paper[0] * k - h.x, y: r.top + h.paper[1] * k - h.y } }
+    const { x, y } = off()
+    stage.current!.scrollBy(x, y)
+    // At the edge of the paper it cannot stay. Then the fingers hold another place from now on.
+    const { r, k, ...left } = off()
+    if (Math.hypot(left.x, left.y) > 1) h.paper = [(h.x - r.left) / k, (h.y - r.top) / k]
+  }
+  useLayoutEffect(hold, [zoom])
+  const zoomTo = (to: number) => {
+    const next = Math.min(ZOOMS.at(-1)!, Math.max(ZOOMS[0]!, to))
+    if (next === zoomed.current) return hold()
+    zoomed.current = next
+    setZoom(next)
+  }
+  const zoomAt = (to: number, x: number, y: number) => { held.current = { paper: placeOf({ clientX: x, clientY: y }), x, y }; zoomTo(to) }
+  const zoomBy = (to: number) => { const r = stage.current!.getBoundingClientRect(); zoomAt(to, r.left + r.width / 2, r.top + r.height / 2) }
+  /** The middle between two fingers, and how far they are apart. */
+  const between = () => {
+    const [a, b] = [...fingers.current.values()] as [[number, number], [number, number]]
+    return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, apart: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])) }
+  }
+  /** Whenever a finger comes or goes, the others start anew. */
+  const grip = () => {
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+    pinch.current = null
+    if (fingers.current.size !== 2) return
+    const { x, y, apart } = between()
+    pinch.current = { apart, zoom: zoomed.current, on: false }
+    held.current = { paper: placeOf({ clientX: x, clientY: y }), x, y }
+  }
+  /** Both fingers move at once but are told one after the other, so they are looked at together, once for each picture. */
+  const frame = useRef(0)
+  const pinched = () => {
+    cancelAnimationFrame(frame.current)
+    const p = pinch.current
+    if (!frame.current || !p || !sheet.current) return
+    frame.current = 0
+    const { x, y, apart } = between()
+    if (!p.on && Math.abs(apart - p.apart) > APART) { p.on = true; p.apart = apart }
+    Object.assign(held.current!, { x, y })
+    zoomTo(p.on ? p.zoom * apart / p.apart : zoomed.current)
+  }
+  // The mouse wheel with Ctrl, which is also what two fingers on a touchpad send. React cannot keep the browser from zooming.
+  const wheel = useRef<(e: WheelEvent) => void>(null)
+  wheel.current = e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (!now.current) zoomAt(zoomed.current * Math.exp(-e.deltaY / 300), e.clientX, e.clientY) } }
+  useEffect(() => {
+    const el = stage.current!
+    const turned = (e: WheelEvent) => wheel.current!(e)
+    el.addEventListener('wheel', turned, { passive: false })
+    return () => el.removeEventListener('wheel', turned)
+  }, [])
+
   const marker = tools.tool === 'marker'
   const look = marker ? { color: MARKERS[tools.light]!, width: BROAD, marker } : { color: PENS[tools.ink]!, width: WIDTHS[tools.width]!, marker }
   const rub = (e: { clientX: number; clientY: number; pointerType?: string }) => {
@@ -187,25 +254,29 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRem
     if (e.pointerType === 'pen' && !pen) setPen(true)
     if (e.pointerType === 'pen' && (tools.finger || !pen)) change({ finger: false, press: tools.press })
     if (e.pointerType === 'touch') {
+      // The hand comes down while the pen writes.
+      if (now.current && !fingers.current.has(now.current.id)) return
       fingers.current.set(e.pointerId, [e.clientX, e.clientY])
-      // Two fingers scroll, so what one of them has begun was not meant.
-      if (fingers.current.size > 1) { const d = stop(); if (d) show(d.before); return }
+      grip()
+      // Two fingers scroll and zoom, so what one of them has begun was not meant.
+      if (fingers.current.size > 1) { const d = stop(); if (d) { show(d.before); setSelected(d.selected) } return }
       if (!tools.finger) return
-    }
-    if (now.current) return
+    } else if (e.pointerType === 'pen') { fingers.current.clear(); grip() }
+    // Next to the paper, fingers can only scroll and zoom.
+    if (now.current || !sheet.current!.contains(e.target as Node)) return
     const at = placeOf(e)
     const doing = tools.tool === 'erase' || (e.pointerType === 'pen' && (e.buttons & 32) > 0) ? 'erase' : doingAt(...at)
-    const d = now.current = { id: e.pointerId, points: at, force: e.pointerType === 'pen' && tools.press && tools.tool === 'pen' ? [forceOf(e.pressure)] : null, before: newest.current, doing }
-    e.currentTarget.setPointerCapture(e.pointerId)
+    const d = now.current = { id: e.pointerId, points: at, force: e.pointerType === 'pen' && tools.press && tools.tool === 'pen' ? [forceOf(e.pressure)] : null, before: newest.current, selected, doing }
+    sheet.current!.setPointerCapture(e.pointerId)
     if (doing === 'lasso') setSelected(NONE)
     if (doing === 'erase') rub(e); else if (doing === 'draw') preview(d, false)
   }
   const move = (e: PointerEvent) => {
     const finger = fingers.current.get(e.pointerId)
     if (finger) {
-      const all = fingers.current.size
-      if (all === 2 || (all === 1 && !tools.finger)) stage.current!.scrollBy((finger[0] - e.clientX) / all, (finger[1] - e.clientY) / all)
       fingers.current.set(e.pointerId, [e.clientX, e.clientY])
+      if (pinch.current) frame.current ||= requestAnimationFrame(() => pinched())
+      else if (fingers.current.size === 1 && !tools.finger) stage.current!.scrollBy(finger[0] - e.clientX, finger[1] - e.clientY)
     }
     const d = now.current
     if (d?.id !== e.pointerId) return
@@ -221,7 +292,7 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRem
     if (d.doing !== 'erase') preview(d, e.shiftKey)
   }
   const up = (e: PointerEvent) => {
-    fingers.current.delete(e.pointerId)
+    if (fingers.current.has(e.pointerId)) { pinched(); fingers.current.delete(e.pointerId); grip() }
     if (now.current?.id !== e.pointerId) return
     const d = stop()!
     if (e.type === 'pointercancel') return show(d.before)
@@ -271,7 +342,7 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRem
   const shapeNames: Record<Shape, string> = { line: t`Line`, arrow: t`Arrow`, box: t`Rectangle`, round: t`Ellipse` }
   const lines = (some: readonly Stroke[]) => some.map((s, i) => <Line key={i} s={s} moved={shift && area && selected.has(s) ? transformOf(area, shift) : undefined} />)
   const paperNames: Record<Paper, string> = { blank: t`Blank`, lines: t`Lines`, squares: t`Squares` }
-  const near = (by: 1 | -1) => ZOOMS[ZOOMS.indexOf(zoom) + by]
+  const near = (by: 1 | -1) => (by > 0 ? ZOOMS.find(z => z > zoom + 0.01) : ZOOMS.findLast(z => z < zoom - 0.01))
   return (
     <dialog ref={ref} tabIndex={-1} className="drawing" aria-label={t`Drawing`} onKeyDown={key} onCancel={e => { e.preventDefault(); void save() }}>
       <div className="pdf-tools" role="toolbar" aria-label={t`Drawing`}>
@@ -292,10 +363,10 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRem
         {(tools.tool === 'pen' || tools.tool === 'shape') && <span className="pdf-widths" role="group" aria-label={t`Width`}>{WIDTHS.map((w, i) => { const name = [t`Thin`, t`Medium`, t`Thick`][i]!; return <button type="button" key={w} className="icon" aria-label={name} title={name} aria-pressed={i === tools.width} onClick={() => change({ width: i })}><i style={{ height: w }} /></button> })}</span>}
         {pen && tools.tool === 'pen' && <button type="button" className="icon" aria-label={t`Pressure`} title={t`Press harder to draw wider`} aria-pressed={tools.press} onClick={() => change({ press: !tools.press })}><Spline /></button>}
         {tools.tool !== 'select' && <select aria-label={t`Paper`} title={t`Paper`} value={drawing.paper} onChange={e => { const paper = e.target.value as Paper; change({ paper }); step({ ...newest.current, paper }) }}>{PAPERS.map(p => <option key={p} value={p}>{paperNames[p]}</option>)}</select>}
-        {touch && <button type="button" className="icon" aria-label={t`Draw with the finger`} title={tools.finger ? t`One finger draws, two fingers scroll` : t`Fingers scroll, only the pen draws`} aria-pressed={tools.finger} onClick={() => change({ finger: !tools.finger })}><Hand /></button>}
+        {touch && <button type="button" className="icon" aria-label={t`Draw with the finger`} title={tools.finger ? t`One finger draws, two fingers scroll and zoom` : t`Fingers scroll, only the pen draws`} aria-pressed={tools.finger} onClick={() => change({ finger: !tools.finger })}><Hand /></button>}
         <span className="pdf-widths">
-          <button type="button" className="icon" aria-label={t`Smaller`} title={t`Smaller`} disabled={!near(-1)} onClick={() => setZoom(near(-1)!)}><ZoomOut /></button>
-          <button type="button" className="icon" aria-label={t`Larger`} title={t`Larger`} disabled={!near(1)} onClick={() => setZoom(near(1)!)}><ZoomIn /></button>
+          <button type="button" className="icon" aria-label={t`Smaller`} title={t`Smaller`} disabled={!near(-1)} onClick={() => zoomBy(near(-1)!)}><ZoomOut /></button>
+          <button type="button" className="icon" aria-label={t`Larger`} title={t`Larger`} disabled={!near(1)} onClick={() => zoomBy(near(1)!)}><ZoomIn /></button>
         </span>
         <span className="pdf-widths">
           <button type="button" className="icon" aria-label={t`Undo`} title={`${t`Undo`} (Ctrl+Z)`} disabled={!past.current.length} onClick={() => travel(past, future)}><Undo2 /></button>
@@ -309,8 +380,8 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRem
         </span>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
-      <div ref={stage} className="drawing-stage">
-        <svg ref={sheet} className={tools.tool} viewBox={`0 0 ${drawing.width} ${height}`} style={{ width: drawing.width * scale, height: height * scale }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div ref={stage} className="drawing-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <svg ref={sheet} className={tools.tool} viewBox={`0 0 ${drawing.width} ${height}`} style={{ width: drawing.width * scale, height: height * scale }}>
           {drawing.paper !== 'blank' && <><pattern id="drawing-paper" width={GAP[drawing.paper]} height={GAP[drawing.paper]} patternUnits="userSpaceOnUse"><path d={paperPath(drawing.paper)} fill="none" stroke={PAPER_INK} /></pattern><rect width="100%" height="100%" fill="url(#drawing-paper)" /></>}
           <g fill="none" strokeLinecap="round" strokeLinejoin="round">
             {lines(drawing.strokes.filter(s => s.marker))}
