@@ -528,7 +528,7 @@ nav .tag { display: flex; justify-content: space-between; gap: 8px; }
   .drawing .pdf-tools :is(.pdf-colors, .pdf-widths) { gap: 2px; padding-left: 4px; margin-left: 2px; }
   .drawing .pdf-tools select { margin-left: 4px; }
 }
-.drawing-stage { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.drawing-stage { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: none; }
 .drawing-stage > svg { display: block; margin: 0 auto; background: #fff; touch-action: none; user-select: none; cursor: crosshair; }
 /* The paper is always white, so these colors do not follow the theme. */
 .drawing-stage .lasso { stroke: #2f5fd0; }
