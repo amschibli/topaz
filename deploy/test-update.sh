@@ -40,7 +40,7 @@ runs two; login update
 ok "update keeps the account"
 
 next broken
-sed -i '1i import { rmSync } from "node:fs"; rmSync("/data/topaz.db"); throw new Error("made to fail")' app.new/server/src/main.ts
+sed -i '1i import { rmSync } from "node:fs"; rmSync("/data/topaz.db", { force: true }); throw new Error("made to fail")' app.new/server/src/main.ts
 if update; then fail "a version that does not start counts as good"; fi
 grep -q 'made to fail' log.txt || { cat log.txt; fail "the reason is not shown"; }
 runs two; login "a broken update"
