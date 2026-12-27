@@ -1,5 +1,5 @@
 import { cardsText, notesText, t } from '../i18n.ts'
-import { Headphones, Sparkles } from 'lucide-react'
+import { ChevronRight, Headphones, Sparkles } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { api } from '../api.ts'
 import type { Vault } from '../vault.ts'
@@ -20,6 +20,12 @@ import type { CardConfig } from './useCardSettings.ts'
 const IMPORTING = t`Importing…`
 const EXPORTING = t`Exporting…`
 
+const OPEN = 'topaz-decks:'
+/** Decks whose subdecks this device shows or hides other than at first. */
+const readToggled = (dbName: string): Set<string> => {
+  try { const list: unknown = JSON.parse(localStorage.getItem(OPEN + dbName) ?? '[]'); return new Set(Array.isArray(list) ? list.filter(x => typeof x === 'string') : []) } catch { return new Set() }
+}
+
 export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { vault: Vault; dbName: string; config: CardConfig; day: string; onAiSettings: () => void; onOpen: (path: string, at: { from: number; to: number }) => void }) {
   const counts = useReviewCounts(dbName)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -27,6 +33,13 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
   const [improving, setImproving] = useState<Item | null>(null)
   const [improved, setImproved] = useState<{ text: string; undo?: () => void } | null>(null)
   const [busy, setBusy] = useState('')
+  const [toggled, setToggled] = useState(() => readToggled(dbName))
+  const toggle = (path: string) => {
+    const next = new Set(toggled)
+    if (!next.delete(path)) next.add(path)
+    setToggled(next)
+    try { localStorage.setItem(OPEN + dbName, JSON.stringify([...next])) } catch { /* no space; they are closed again next time */ }
+  }
   const file = useRef<HTMLInputElement>(null)
   const { settings, problem } = config
   const outdated = useOutdated(vault, problem ? null : settings)
@@ -81,7 +94,7 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
             </div>
             <table>
               <thead><tr><th>{t`Deck`}</th><th>{t`Due`}</th><th>{t`New`}</th><th>{t`Total`}</th></tr></thead>
-              <tbody>{root.children.map(d => <Row key={d.path} deck={d} depth={0} locked={!!problem} />)}</tbody>
+              <tbody>{root.children.map(d => <Row key={d.path} deck={d} depth={0} locked={!!problem} toggled={toggled} onToggle={toggle} />)}</tbody>
             </table>
           </>
         ) : (
@@ -121,19 +134,26 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
   )
 }
 
-function Row({ deck, depth, locked }: { deck: Deck; depth: number; locked: boolean }) {
+function Row({ deck, depth, locked, toggled, onToggle }: { deck: Deck; depth: number; locked: boolean; toggled: Set<string>; onToggle: (path: string) => void }) {
   const ready = !locked && deck.due + deck.fresh > 0
+  // At first only the top level is open. It is often just the tag, with all decks below it.
+  const open = (depth === 0) !== toggled.has(deck.path)
   return (
     <>
       <tr>
         <td style={{ paddingLeft: depth * 18 }}>
-          <button disabled={!ready} onClick={() => { location.hash = '#review/' + encodeURIComponent(deck.path) }}>{deck.name}</button>
+          <div className="deck-name">
+            {deck.children.length > 0
+              ? <button className="icon" aria-label={t`Subdecks of “${deck.name}”`} aria-expanded={open} onClick={() => onToggle(deck.path)}><ChevronRight /></button>
+              : <span className="no-subdecks" />}
+            <button disabled={!ready} onClick={() => { location.hash = '#review/' + encodeURIComponent(deck.path) }}>{deck.name}</button>
+          </div>
         </td>
         <td className={deck.due ? 'due' : 'muted'}>{deck.due}</td>
         <td className={deck.fresh ? '' : 'muted'}>{deck.fresh}</td>
         <td className="muted">{deck.total}</td>
       </tr>
-      {deck.children.map(d => <Row key={d.path} deck={d} depth={depth + 1} locked={locked} />)}
+      {open && deck.children.map(d => <Row key={d.path} deck={d} depth={depth + 1} locked={locked} toggled={toggled} onToggle={onToggle} />)}
     </>
   )
 }

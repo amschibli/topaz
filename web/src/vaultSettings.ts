@@ -12,7 +12,7 @@ export interface VaultSettings {
 }
 
 /** With other names, what is stored on the devices would be lost. */
-const PREFIXES = [...COPIES, OUTBOX, 'topaz-cards:', 'topaz-vault:', 'topaz-coming:', 'topaz-recent:', 'topaz-last:', 'topaz-reviews:', 'topaz-secrets:', 'topaz-focus:', 'topaz-push:', 'topaz-exam:', 'topaz-folds:', 'topaz-tabs:', 'topaz-pdf:', 'topaz-listen:']
+const PREFIXES = [...COPIES, OUTBOX, 'topaz-cards:', 'topaz-vault:', 'topaz-coming:', 'topaz-recent:', 'topaz-last:', 'topaz-reviews:', 'topaz-secrets:', 'topaz-focus:', 'topaz-push:', 'topaz-exam:', 'topaz-folds:', 'topaz-tabs:', 'topaz-pdf:', 'topaz-listen:', 'topaz-decks:']
 export const forgetSettings = (dbName: string) => { for (const p of PREFIXES) { localStorage.removeItem(p + dbName); sessionStorage.removeItem(p + dbName) } }
 
 /** Settings from the vault, with a copy on this device for offline use. Null until they were loaded once. */

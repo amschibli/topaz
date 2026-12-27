@@ -1745,6 +1745,7 @@ export const de: Record<string, string> = {
   'Import Anki deck': 'Anki-Stapel importieren',
   'Export all to Anki': 'Alle für Anki exportieren',
   'Difficult cards': 'Schwierige Karten',
+  'Subdecks of “{0}”': 'Unterstapel von «{0}»',
   'You often answered these with Again or Hard. Simpler wording, or two cards instead of one, usually helps.': 'Diese hast du oft mit Nochmal oder Schwer beantwortet. Meist hilft eine einfachere Formulierung, oder zwei Karten statt einer.',
   'Practice the hardest 50': 'Die 50 schwierigsten üben',
   'Practice them': 'Diese üben',

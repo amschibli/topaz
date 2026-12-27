@@ -457,7 +457,7 @@ does (checked against version 1.15.4), so you can review the same cards in both.
     A longer answer
 
 If a note has a tag with a topic, such as `#flashcards/biology`, and cards below two or more headings, each heading is a subdeck that you can
-review by itself. Only the highest level of headings counts. The note stays as it is, and the plugin shows one deck.
+review by itself. Only the highest level of headings counts. The arrow in front of a deck shows its subdecks, and each device remembers which are open. The note stays as it is, and the plugin shows one deck.
 
 Reviewing is turned off if the plugin uses FSRS or stores schedules outside the notes. Single cards with a schedule
 Topaz does not know, and clozes inside formulas, are skipped and left as they are. If the same card was reviewed on two devices before

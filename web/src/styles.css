@@ -257,6 +257,10 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; backgr
 .decks td { border-top: 1px solid var(--line); padding: 4px 8px; text-align: right; font-variant-numeric: tabular-nums; }
 .decks td:first-child { text-align: left; }
 .decks td button { font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.deck-name { display: flex; align-items: center; }
+.no-subdecks { flex: none; width: 34px; }
+.deck-name .icon { flex: none; text-align: center; }
+.deck-name .icon[aria-expanded=true] > .lucide { rotate: 90deg; }
 .decks td button:disabled { font-weight: 400; opacity: 1; }
 .decks td button:disabled:hover { background: none; }
 .decks .due { color: var(--accent); font-weight: 700; }
