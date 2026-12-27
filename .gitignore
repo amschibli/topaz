@@ -9,3 +9,7 @@ dist/
 /deploy/deploy.conf
 /compose.override.yaml
 *.apkg
+# Screenshots dropped into the main folder. Pictures of Topaz are in subfolders
+/*.png
+/*.jpg
+/*.jpeg
