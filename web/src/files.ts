@@ -29,6 +29,7 @@ export interface FileActions {
   askTag: (paths: string[], done?: () => void) => void
   remove: (paths: string[], done?: () => void) => void
   removeFolder: (folder: string) => void
+  shareFolder: (folder: string) => void
   newNote: (folder: string) => void
   newFolder: (folder: string) => void
   /** Files from outside of the app. */

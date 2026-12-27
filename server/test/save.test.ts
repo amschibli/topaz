@@ -192,6 +192,10 @@ describe('content stays exact', () => {
       .toBe(c('<!--SR:!2027-01-05,8,250-->').replace('Q::A', 'Q::Answer'))
     expect(merge('Q::A\n', 'Q::A1\n', 'Q::A2\n')).toBeNull()
     // Unknown formats are never guessed at.
+    // Schedules of FSRS, also next to the older ones.
+    const f = (at: string) => `<!--SR:!fsrs,${at}T10:00:00.000Z,3,3.17,5.3,2,2,0,0,2026-12-20T10:00:00.000Z-->`
+    expect(merge(c('<!--SR:!2026-12-01,3,250-->'), c(f('2027-01-05')), c(f('2027-01-02')))).toBe(c(f('2027-01-02')))
+    expect(merge(c('<!--SR:!2026-12-01,3,250-->'), c(f('2027-01-05')), c('<!--SR:!2027-01-04,3,250-->'))).toBe(c('<!--SR:!2027-01-04,3,250-->'))
     expect(merge(c('<!--SR:!fsrs,x-->'), c('<!--SR:!fsrs,y-->'), c('<!--SR:!fsrs,z-->'))).toBeNull()
   })
   it('keeps CRLF and a byte order mark', async () => {

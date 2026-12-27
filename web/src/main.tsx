@@ -16,8 +16,8 @@ startLook()
 onColors(redrawDiagrams)
 startViewer()
 
-/** Someone with a link to one note. The secret is behind the "#", which browsers never send to a server. */
-const shared = () => /^#shared\/([\w-]{43})$/.exec(location.hash)?.[1]
+/** Someone with a link to one note or folder. The secret is behind the "#", which browsers never send to a server. A note of a folder follows it. */
+const shared = () => /^#shared\/([\w-]{43})(?:\/|$)/.exec(location.hash)?.[1]
 const secret = shared()
 const root = createRoot(document.getElementById('root')!)
 if (secret) {

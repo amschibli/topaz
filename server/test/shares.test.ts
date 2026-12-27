@@ -117,6 +117,46 @@ describe('a shared note', () => {
     }
     expect(await list()).toEqual([])
   })
+  describe('a shared folder', () => {
+    const note = (secret: string, path: string, target?: string) => call('GET', `/api/shared${target === undefined ? '' : '/file'}?note=${encodeURIComponent(path)}${target === undefined ? '' : '&target=' + encodeURIComponent(target)}`, undefined, { authorization: 'Bearer ' + secret }, {})
+    beforeEach(() => {
+      mock.put('Work/Deep/Router.md', '---\nx: 1\n---\nhello %%hidden%%')
+      mock.put('Work/plan.txt', 'no note')
+      mock.put('Workshop/Other.md', 'not in the folder')
+    })
+    it('lists its notes and shows each, as it is now', async () => {
+      const { secret } = await share('Work')
+      expect((await visit(secret)).body).toMatchObject({ title: 'Work', notes: ['Deep/Router.md', 'Network.md'], text: '', files: [] })
+      expect((await note(secret, 'Deep/Router.md')).body).toMatchObject({ title: 'Router', text: 'hello ' })
+      expect((await note(secret, 'Network.md')).body.text).toBe(publicText(NOTE))
+      expect((await note(secret, 'Network.md', 'plan.png')).body.toString()).toBe('the plan')
+      mock.put('Work/New.md', 'later')
+      expect((await visit(secret)).body.notes).toContain('New.md')
+      // Notes within it are no further visits.
+      expect((await list())[0]).toMatchObject({ path: 'Work', opened: 2 })
+    })
+    it('shows nothing else', async () => {
+      const { secret } = await share('Work')
+      for (const path of ['../Diary.md', 'Diary.md', 'Work/Network.md', 'Deep/../../Diary.md', 'plan.txt', 'Deep', '/Network.md', 'shop/Other.md']) expect((await note(secret, path)).status, path).toBe(404)
+      for (const [path, target] of [['Network.md', 'hidden.png'], ['Network.md', 'Diary'], ['Deep/Router.md', 'plan.png'], ['../Diary.md', 'plan.png'], ['', 'plan.png']]) expect((await note(secret, path!, target)).status, path + target!).toBe(404)
+      expect((await visit(secret, 'plan.png')).status).toBe(404)
+      const single = await share('Work/Network.md')
+      expect((await note(single.secret, 'Deep/Router.md')).status).toBe(404)
+      expect((await note(single.secret, 'Deep/Router.md', 'plan.png')).status).toBe(404)
+    })
+    it('goes along when it is renamed, and forgets a note that was moved out at once', async () => {
+      const { secret } = await share('Work')
+      expect((await note(secret, 'Network.md', 'plan.png')).status).toBe(200)
+      await call('POST', '/api/move-folder', { from: 'Work', to: 'School/Job' })
+      expect((await list())[0]!.path).toBe('School/Job')
+      expect((await visit(secret)).body).toMatchObject({ title: 'Job', notes: ['Deep/Router.md', 'Network.md'] })
+      await call('POST', '/api/move', { from: 'School/Job/Network.md', to: 'Network.md' })
+      expect((await note(secret, 'Network.md')).status).toBe(404)
+    })
+    it('needs notes in it', async () => {
+      for (const path of ['Files', 'Nowhere', 'Files/plan.png', '', '..', 'Work/']) expect((await call('POST', '/api/shares', { path, days: 7 })).status, path).toBe(400)
+    })
+  })
   it('says honestly when Nextcloud cannot be reached, instead of that the link ended', async () => {
     const { secret } = await share('Work/Network.md')
     mock.before = () => 503

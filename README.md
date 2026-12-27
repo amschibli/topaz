@@ -212,8 +212,10 @@ Delete `topaz.tar` afterwards: it is not encrypted.
           groupBy: { property: system, direction: ASC }
       ```
 
-  Topaz knows the usual functions and says so if it does not know one. It shows the first view, always as a table. Files that end with
-  `.base` do not open.
+  Topaz knows the usual functions and says so if it does not know one. If there are several views, you choose one above the table; cards and lists are also shown
+  as a table. Files that end with `.base` open like notes, to look at. **Change table** is only for blocks in notes, and for their first view.
+- **Canvas:** the `.canvas` files of Obsidian open too, with their cards, notes, pictures, groups and arrows. Drag to move, Ctrl and the mouse wheel to zoom. They can
+  only be looked at. Web pages in them are shown as a link. If you rename a note in Topaz, a canvas that shows it still has the old name.
 - **Save web pages** as clean notes: pull the button **Save to Topaz** (Settings, Notes) into the bookmarks bar. On any page, a click opens
   the article as a note, without menus and advertising, with its code, tables and formulas, and with address, author and date as
   properties. If text is selected, only that is taken. Nothing is saved before you choose Save. Pictures stay links to the web. The page goes
@@ -347,7 +349,11 @@ come with their notes. A link leads to the slide or part: `[[Lecture.pptx#page=3
 - **More calendars**, for example from school or work: Settings, Calendar and tasks, **Add calendar account**. Enter the address of the
   server, your username and password; Topaz looks for the calendars over CalDAV. If it finds none, use the CalDAV address from the
   help of that server. The password is stored encrypted, and is never sent to another server than the one you entered. Adding the same
-  account again replaces its password. Exchange and Microsoft 365 have no CalDAV, so they do not work.
+  account again replaces its password. Exchange and Microsoft 365 have no CalDAV; use a link for them.
+- **Calendars by link:** for Outlook, Microsoft 365, Google and schools that publish a calendar under a link ending in `.ics`. Settings, Calendar and
+  tasks, **Add calendar by link**. Its events count like all others, for the day, your free times, reminders and lesson notes, but cannot be changed. Topaz fetches
+  the link at most every ten minutes, and Outlook itself often updates it only after hours. The link is a secret: it is stored encrypted and never sent to the browser.
+  If it redirects, Topaz never follows it into your own network. Some schools do not allow publishing a calendar.
 - **Lesson notes:** the button with the pencil next to an event makes its note, such as `Lessons/Maths/2027-01-11 Maths.md`, with the subject, date, place and a link
   to the lesson before. If the note exists, it opens. Settings → Calendar and tasks sets the folder and a template, which can use `{{subject}}`, `{{date}}`,
   `{{place}}`, `{{previous}}` and `{{about}}`.
@@ -438,7 +444,7 @@ Topaz calls these addresses from its server and never runs code of yours itself.
 - **Minutes with the AI:** in the menu of such a note. The AI reads what you wrote and the transcript of a recording, and suggests a summary,
   decisions and tasks. You change and choose them, and only then they go into the note. The text goes to your AI service, with passwords
   and keys blacked out. **Record a meeting only if everyone in it agrees.** In many countries, anything else is against the law.
-- Topaz can only see calendars that speak CalDAV. Meetings in Outlook or Teams do not show up.
+- Topaz sees calendars that speak CalDAV, and those with a link. Meetings in Outlook or Teams show up if you publish that calendar under a link.
 
 ## Flashcards
 
@@ -459,15 +465,34 @@ does (checked against version 1.15.4), so you can review the same cards in both.
 If a note has a tag with a topic, such as `#flashcards/biology`, and cards below two or more headings, each heading is a subdeck that you can
 review by itself. Only the highest level of headings counts. The arrow in front of a deck shows its subdecks, and each device remembers which are open. The note stays as it is, and the plugin shows one deck.
 
-Reviewing is turned off if the plugin uses FSRS or stores schedules outside the notes. Single cards with a schedule
+**Pictures with hidden parts:** "Hide parts of a picture as flashcards" in the menu of a note. Draw boxes over a picture of the note and write what is below them.
+Each box is a card of its own: it asks for one, and the others stay covered. The same place changes them later, and boxes that stay keep their dates. In the note this is
+
+    ![[heart.png]]
+    - ==Aorta== %%box 12 30 20 8%%
+    - ==Left ventricle== %%box 40 55 15 10%%
+
+which are the edges and the size in percent. Obsidian shows the picture with the list, and the plugin asks for the same cards and shares their dates, but
+does not cover the picture. In an Anki package, each box becomes a plain card with the covered picture. Importing Anki's own "Image Occlusion" cards does not bring their boxes along.
+
+**FSRS** is a newer way to calculate the intervals. Topaz uses it if the plugin does, or if you choose it in Settings → Flashcards. It is the same library with
+the same settings as in the plugin (1.15.4 and 1.16.0), and is written into the notes in the same form, as `<!--SR:!fsrs,…-->`. Cards change over one by one when you answer them,
+and what was learned before counts. New cards come two or three times on their first day. If you review in Obsidian too, choose FSRS there as well: a plugin set to SM-2 changes
+each card back, and versions without FSRS cannot read these schedules. Topaz shows cards from the start of the day on which they are due, the plugin from the exact time.
+
+Reviewing is turned off if the plugin stores schedules outside the notes. Single cards with a schedule
 Topaz does not know, and clozes inside formulas, are skipped and left as they are. If the same card was reviewed on two devices before
 they synced, the earlier due date wins.
 
-**Anki:** decks are imported as one note per deck in the folder `Flashcards`, with due dates. Importing again only adds new cards.
+**Anki:** decks are imported as one note per deck in the folder `Flashcards`, with due dates. Each card gets an id at its end, such as
+`^anki-1a2b3c-4d5e6f`, which reading mode, reviews and Obsidian hide. If you import the deck again, new cards are added, and cards that were changed in Anki
+get their new text here and keep the due dates they have in Topaz. Cards that you changed in Topaz as well are never overwritten, only counted.
+Cards that were imported before there were ids get one the next time, if their text is still the same in both.
+Text below a sentence with clozes is not updated, and neither are cards that end with code or a table, because an id has no place there.
 Subdecks stay subdecks. If the plugin is set to take folders as decks, each one gets a folder of its own.
 Decks that were imported before, all into one folder, are also shown as subdecks in Topaz.
-Images and audio are stored in `Flashcards/media`. The export contains all cards with their due dates, images and audio;
-each cloze becomes a basic card.
+Images and audio are stored in `Flashcards/media`. The export contains all cards with their due dates, images and audio.
+Clozes become a cloze note, with one card for each number. In older exports each was a basic card, which you can delete in Anki.
 
 **Statistics** below the decks show the cards due in the next 30 days, your answers per day, days in a row and how much you
 remembered. "Learned well" means an interval of three weeks or more. Answers are counted from now on and only in Topaz, because
@@ -745,7 +770,9 @@ is kept on the device every few seconds, so it is offered again after a crash. I
 stay free. Nothing goes into the calendar until you choose it there. The times are in Settings → Flashcards.
 
 **Sharing a note:** "Share by link" in the menu of a note. Whoever has the link can read the current version with its pictures until the day you choose,
-without an account, and nothing else. Properties, comments and what looks like a password never leave the server. The list
+without an account, and nothing else. Properties, comments and what looks like a password never leave the server.
+The same is in the menu of a folder in the sidebar (right mouse button, or a long press): the link then shows a list of all notes in it and below, also of those
+that you add later, and links between them work. Files that no note shows, such as a PDF next to them, are not part of it. The list
 of links, and the way to end them, is in Settings → Account. The link only works where Topaz can be reached.
 
 **Looking for changes** costs Nextcloud one request when there are none. Nextcloud gives a folder a new ETag when anything below it changes,

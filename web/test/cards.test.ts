@@ -14,6 +14,9 @@ const notes = (files: Record<string, string>) => ({
   notes: new Map<string, Note>(Object.entries(files).map(([path, text]) => [path, { path, text, base: null, rev: 1, seen: 0 }])),
 })
 
+const none = { questions: [], textOf: () => undefined }
+const there = (files: Record<string, string>, s = S) => ({ questions: Object.entries(files).flatMap(([p, t]) => parseNote(p, t, s)), textOf: (p: string) => files[p] })
+
 describe('finding cards', () => {
   it('needs a flashcard tag', () => {
     expect(parse('A::B')).toEqual([])
@@ -122,7 +125,9 @@ describe('reviewing', () => {
   it('reads settings defensively and refuses unknown schedulers', () => {
     expect(readSettings({ baseEase: 'x', easyBonus: 2, flashcardTags: ['#k'] })).toEqual({ ...S, easyBonus: 2, flashcardTags: ['#k'] })
     expect(unsupported(S)).toBeNull()
-    expect(unsupported({ ...S, algorithm: 'FSRS' })).toMatch(/FSRS/)
+    expect(unsupported({ ...S, algorithm: 'FSRS' })).toBeNull()
+    expect(unsupported({ ...S, algorithm: 'SM-20' })).toMatch(/SM-20/)
+    for (const bad of [0, 7, -1]) expect(readSettings({ fsrsDesiredRetention: bad }).fsrsDesiredRetention).toBe(0.9)
     expect(unsupported({ ...S, dataStore: 'PLUGIN_DATA' })).toBeTruthy()
   })
 })
@@ -170,19 +175,70 @@ describe('Anki', () => {
       anki({ kind: 'cloze', front: 'The {{c1::sun::star}}, {{c3::two<br>lines}}', back: 'extra::info', schedules: [null, null, next] }),
       anki({ kind: 'cloze', front: '{{c1::a {{c2::b}}}}' }), anki({ front: '' }),
     ]
-    const plan = planImport(deck, new Set(), p => p === 'Flashcards/Top/Sub deck-x.md', S)
+    const plan = planImport(deck, none, p => p === 'Flashcards/Top/Sub deck-x.md', S)
     expect(plan).toMatchObject({ cards: 5, known: 0, skipped: 2, files: [{ path: 'Flashcards/Top/Sub deck-x 2.md' }] })
     const q = parseNote(plan.files[0]!.path, plan.files[0]!.text, S)
     expect(q.map(x => [x.type, x.cards.map(c => c.schedule?.due ?? null)])).toEqual([
       ['basic', ['2027-01-05']], ['reversed', [null, '2027-01-05']], ['cloze', [null, '2027-01-05']],
     ])
     expect(q[0]!.decks).toEqual(['flashcards/Top/Sub-deck-x'])
-    expect(planImport(deck, new Set(q.map(x => x.key)), () => false, S)).toMatchObject({ files: [], known: 5, skipped: 2 })
+    expect(planImport(deck, there({ [plan.files[0]!.path]: plan.files[0]!.text }), () => false, S)).toMatchObject({ files: [], changes: [], known: 5, skipped: 2 })
+  })
+  describe('importing again', () => {
+    const PATH = 'Flashcards/Top/Sub deck-x.md'
+    const deck = [
+      anki({ guid: 'g::1', front: 'one', back: 'eins', schedules: [next] }), anki({ guid: 'g::2', front: 'two', back: 'zwei<br>line' }),
+      anki({ guid: 'g::3', kind: 'cloze', front: 'The {{c1::sun}} and {{c2::moon}}', back: 'extra', schedules: [null, next] }), anki({ guid: 'g::4', front: 'code', back: '<pre>x</pre>' }),
+    ]
+    const first = planImport(deck, none, () => false, S).files[0]!.text
+    const again = (notes: AnkiNote[], text: string, s = S) => planImport(notes, there({ [PATH]: text }, s), () => true, s)
+    it('knows the cards by an id at their end', () => {
+      expect(first).toMatch(/^one::eins \^anki-[a-z0-9]+-[a-z0-9]+\n<!--SR:!2027-01-05,11,270-->$/m)
+      expect(parseNote(PATH, first, S).map(q => q.cards.map(c => c.back.replace(/[\uE000-\uE003]/g, '')))).toEqual([['eins'], ['zwei\nline'], ['The sun and moon', 'The sun and moon'], ['```\nx\n```']])
+      expect(again(deck, first)).toMatchObject({ files: [], changes: [], cards: 0, updated: 0, known: 5 })
+    })
+    it('takes over what was changed in Anki, and keeps the schedule of Topaz', () => {
+      const learned = first.replace('!2027-01-05,11,270-->\n\ntwo', '!2027-03-03,40,290-->\n\ntwo')
+      const plan = again([{ ...deck[0]!, back: 'EINS', schedules: [{ due: '2026-01-01', interval: 1, ease: 130 }] }, deck[1]!, { ...deck[2]!, front: 'A {{c1::sun}} and a {{c2::moon}}' }], learned)
+      expect(plan).toMatchObject({ files: [], cards: 0, updated: 3, known: 1, both: 0 })
+      const text = plan.changes[0]!.text
+      expect(text).toMatch(/^one::EINS \^anki-\S+\n<!--SR:!2027-03-03,40,290-->$/m)
+      expect(text).toMatch(/^A ==1;;sun== and a ==2;;moon== \^anki-\S+\n<!--SR:!2000-01-01,1,250!2027-01-05,11,270-->\n\nextra$/m)
+      expect(again([{ ...deck[0]!, back: 'EINS' }], text)).toMatchObject({ changes: [], known: 1 })
+    })
+    it('never overwrites what was changed here', () => {
+      const mine = first.replace('one::eins', 'one::my own words')
+      expect(again(deck, mine)).toMatchObject({ files: [], changes: [], known: 5, both: 0 })
+      expect(again([{ ...deck[0]!, back: 'EINS' }], mine)).toMatchObject({ files: [], changes: [], updated: 0, both: 1 })
+    })
+    it('gives cards from before an id, and only once', () => {
+      const old = '#flashcards/x\r\n\r\n- a\r\n\r\none::eins\r\n<!--SR:!2027-01-05,11,270,suspended-->\r\n\r\none::eins'
+      const plan = again(deck.slice(0, 1), old)
+      expect(plan).toMatchObject({ files: [], cards: 0, updated: 0, known: 1 })
+      expect(plan.changes[0]!.text).toMatch(/^#flashcards\/x\r\n\r\n- a\r\n\r\none::eins \^anki-\S+\r\n<!--SR:!2027-01-05,11,270,suspended-->\r\n\r\none::eins$/)
+      expect(again(deck.slice(0, 1), plan.changes[0]!.text)).toMatchObject({ files: [], changes: [] })
+    })
+    it('leaves alone what has something else in between, or another id', () => {
+      const odd = '#flashcards\n\ntwo\n<!-- my remark -->\n?\nzwei\nline\n\none::eins ^mine'
+      expect(again(deck.slice(0, 2), odd)).toMatchObject({ files: [], changes: [], known: 2 })
+    })
+    it.each([['on the same line', { cardCommentOnSameLine: true }], ['in a box', { useCalloutsForSchedulingComments: true }], ['with an end marker', { multilineCardEndMarker: '+++' }]])('works with schedules %s', (_, more) => {
+      const s = { ...S, ...more }
+      let text = planImport(deck, none, () => false, s).files[0]!.text
+      const q = parseNote(PATH, text, s)[1]!
+      text = writeSchedule(text, q, 0, next, s)
+      expect(again(deck, text, s)).toMatchObject({ files: [], changes: [], known: 5 })
+      const plan = again([{ ...deck[1]!, back: 'ZWEI' }], text, s)
+      expect(plan).toMatchObject({ updated: 1, both: 0 })
+      const after = parseNote(PATH, plan.changes[0]!.text, s)
+      expect(after.map(x => x.cards[0]!.schedule)).toEqual(parseNote(PATH, text, s).map(x => x.cards[0]!.schedule))
+      expect(after[1]!.cards[0]!.back).toBe('ZWEI')
+    })
   })
   it('keeps subdecks apart if folders are decks', () => {
     const s = { ...S, convertFoldersToDecks: true }
     const deck = [anki({ deck: 'Web' }), anki({ deck: 'Web::HTML & CSS', front: 'b' }), anki({ deck: 'Web::React', front: 'c' })]
-    const plan = planImport(deck, new Set(), () => false, s)
+    const plan = planImport(deck, none, () => false, s)
     expect(plan.files.map(f => f.path)).toEqual(['Flashcards/Web/Web.md', 'Flashcards/Web/HTML & CSS/HTML & CSS.md', 'Flashcards/Web/React/React.md'])
     const web = deckTree(plan.files.flatMap(f => parseNote(f.path, f.text, s)), '2026-12-27').children[0]!.children[0]!
     expect([web.name, web.total, web.children.map(d => [d.name, d.total])]).toEqual(['Web', 3, [['HTML & CSS', 1], ['React', 1]]])
@@ -199,20 +255,36 @@ describe('Anki', () => {
   })
   it('keeps images and audio in both directions', () => {
     const media = { 'my%20sun.png': 'Flashcards/media/my sun.png', 'a.mp3': 'Flashcards/media/a.mp3' }
-    const plan = planImport([anki({ front: '<img src="my%20sun.png">', back: 'x [sound:a.mp3] <img src="gone.png">' })], new Set(), () => false, S, media)
+    const plan = planImport([anki({ front: '<img src="my%20sun.png">', back: 'x [sound:a.mp3] <img src="gone.png">' })], none, () => false, S, media)
     expect(plan.files[0]!.text).toContain('![[Flashcards/media/my sun.png]]::x ![[Flashcards/media/a.mp3]] [image: gone.png]')
     const q = parse('#flashcards\n\n![[a/p.png|80]] ![x](b/p.png)::![[s.mp3]] ![](https://x.example/i.png)')
-    const out = exportNotes(q, t => (t.startsWith('http') ? null : t))
+    const out = exportNotes(q, S, t => (t.startsWith('http') ? null : t))
     expect(out.media).toEqual([{ name: 'p.png', path: 'a/p.png' }, { name: 'p-2.png', path: 'b/p.png' }, { name: 's.mp3', path: 's.mp3' }])
     expect(out.notes[0]).toMatchObject({ front: '<img src="p.png" alt="p.png" width="80"> <img src="p-2.png" alt="p.png">', back: '[sound:s.mp3] <a href="https://x.example/i.png" target="_blank" rel="noopener noreferrer">[image]</a>' })
     expect(render(q[0]!.cards[0]!.front, { file: t => '/api/attachment?path=' + t })).toContain('<img src="/api/attachment?path=a/p.png" alt="p.png" width="80">')
   })
   it('exports questions as Anki HTML', () => {
-    const out = exportNotes(parse('#flashcards/x\n\n**Q** $a<b$::A\n<!--SR:!2027-01-05,11,270-->\n\nThe ==sun=='))
+    const out = exportNotes(parse('#flashcards/x\n\n**Q** $a<b$::A\n<!--SR:!2027-01-05,11,270-->\n\nThe ==sun=='), S)
     expect(out.notes).toMatchObject([
       { deck: 'flashcards::x', kind: 'basic', front: '<strong>Q</strong> \\(a&lt;b\\)', back: 'A', schedules: [next] },
-      { front: 'The <span style="font-weight:bold">[...]</span>', schedules: [null] },
+      { kind: 'cloze', front: 'The {{c1::sun}}', back: '', schedules: [null] },
     ])
+  })
+  it('exports clozes as one note that reads back the same', () => {
+    const text = '#flashcards\n\nThe ==3;;**sun**;;star== and ==1;;$a_{b_{c}}$==, ==3;;std::map== {{x}}\n<!--SR:!2027-01-05,11,270-->'
+    const other = { ...S, singleLineCardSeparator: '>>', singleLineReversedCardSeparator: '>>>' }
+    const [n, ...more] = exportNotes(parse(text, other), other).notes
+    expect(more).toEqual([])
+    expect(n).toMatchObject({ kind: 'cloze', front: 'The {{c2::<strong>sun</strong>::star}} and {{c1::\\(a_{b_{c}&#125;\\)}}, {{c2::std:&#58;map}} {&#123;x}}', schedules: [next, null] })
+    const back = planImport([n!], none, () => false, other).files[0]!.text
+    expect(back).toContain('The ==2;;**sun**;;star== and ==1;;$a_{b_{c}}$==, ==2;;std::map== {{x}}')
+    // Clozes that overlap have no counterpart, so each card is one of its own.
+    expect(exportNotes(parse('#flashcards\n\nA ==a;;b== ==ash;;c=='), S).notes.map(x => x.kind)).toEqual(['basic', 'basic', 'basic'])
+  })
+  it('exports the same ids as before, also for cards with an id of Anki', () => {
+    const id = (text: string) => exportNotes(parse(text), S).notes[0]!.id
+    expect(id('#flashcards\n\nA::B ^anki-1-2')).toBe('Folder/Note.md\nA\n0')
+    expect(id('#flashcards\n\nA::B')).toBe('Folder/Note.md\nA\n0')
   })
 })
 

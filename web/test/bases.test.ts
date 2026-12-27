@@ -145,6 +145,25 @@ describe('on the screen', () => {
     expect(draw().querySelector('img')).toBeNull()
     list.pop()
   })
+  it('switches between the views, each with its own filter, columns and order', () => {
+    const views = 'filters: file.hasTag("server")\nviews:\n  - { type: table, name: All, order: [file.name] }\n  - { type: cards, name: Big, filters: "cores > 5", order: [file.name, cores] }\n  - { type: table, name: All, limit: 1 }'
+    const el = draw(views)
+    const pick = (n: number) => { const s = el.querySelector('select')!; s.value = String(n); s.dispatchEvent(new Event('change')) }
+    expect([...el.querySelectorAll('option')].map(o => o.textContent)).toEqual(['All', 'Big', 'All'])
+    expect(rows(el)).toHaveLength(3)
+    el.querySelector<HTMLElement>('thead button')!.click()
+    pick(1)
+    expect(rows(el)).toEqual([['web9', '16']])
+    // The dialog would change the first view.
+    expect(el.textContent).not.toContain('Change table')
+    // The editor draws a table again whenever its note changes.
+    expect(rows(draw(views))).toEqual([['web9', '16']])
+    pick(2)
+    expect(rows(el)).toHaveLength(1)
+    pick(0)
+    expect(el.textContent).toContain('Change table')
+    expect(draw().querySelector('select')).toBeNull()
+  })
   it('opens the dialog for the table in its note', () => {
     ;[...draw().querySelectorAll('button')].find(b => b.textContent === 'Change table')!.click()
     expect(edit).toHaveBeenCalledWith('list.md', code)

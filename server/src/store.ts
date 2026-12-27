@@ -325,6 +325,8 @@ export class Store {
     for (const table of ['versions', 'shares']) this.#db.prepare(`UPDATE ${table} SET path = ? WHERE user_id = ? AND vault = ? AND path = ?`).run(to, userId, vault, from)
   }
   moveFolderVersions(userId: number, vault: string, from: string, to: string) {
+    // A folder itself can be shared as well.
+    this.#db.prepare('UPDATE shares SET path = ? WHERE user_id = ? AND vault = ? AND path = ?').run(to, userId, vault, from)
     for (const table of ['versions', 'shares']) this.#db.prepare(`UPDATE ${table} SET path = ? || substr(path, length(?) + 1) WHERE user_id = ? AND vault = ? AND substr(path, 1, length(?) + 1) = ? || '/'`).run(to, from, userId, vault, from, from)
   }
   listVersions(userId: number, vault: string, path: string) {
@@ -382,7 +384,7 @@ export class Store {
   usedPasskey(id: string, counter: number, now = Date.now()) { this.#db.prepare('UPDATE passkeys SET counter = ?, used = ? WHERE id = ?').run(counter, now, id) }
   removePasskey(userId: number, id: string) { this.#db.prepare('DELETE FROM passkeys WHERE user_id = ? AND id = ?').run(userId, id) }
 
-  // ---- Links to single notes. The secret is kept, encrypted, so that the owner can copy the link again. ----
+  // ---- Links to single notes, and to folders, whose path does not end in ".md". The secret is kept, encrypted, so that the owner can copy the link again. ----
   addShare(userId: number, vault: string, path: string, expires: number, now = Date.now()) {
     const secret = randomBytes(32).toString('base64url')
     const { lastInsertRowid } = this.#db.prepare('INSERT INTO shares (hash, secret_enc, user_id, vault, path, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?)').run(hashToken(secret), this.#encrypt(secret), userId, vault, path, now, expires)

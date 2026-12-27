@@ -9,6 +9,7 @@ import { AiError, chat, DEFAULT_MODEL, checkObjectives, draftCards, writeMinutes
 import { ApkgError, exportName, readApkg, writeApkg, type ExportNote } from './apkg.ts'
 import { nextcloudHome, nextcloudLink } from './nextcloud.ts'
 import { CalDav, calendarHome, CalendarError, checkIcs, checkName } from './caldav.ts'
+import { CalendarLinks, linkOf, type CalendarLink } from './calendarLinks.ts'
 import { findCalendars, loadAccount, loadCalendars, serverUrl, splitId, type Loaded } from './calendarAccounts.ts'
 import { checkOwnTools, checkTurns, respond } from './assistant.ts'
 import { Access, accessRoutes, isTokenName, isZone } from './access.ts'
@@ -540,8 +541,19 @@ export async function buildApp(opts: AppOptions) {
     const baseUrl = calendarHome(vault.baseUrl, vault.username)
     return baseUrl ? new CalDav({ ...vault, baseUrl }) : null
   }
+  const links = new CalendarLinks(opts.lockCalendars)
+  const linksOf = (userId: number) => store.connections<Omit<CalendarLink, 'id'>>(userId, 'ics')
+  /** The link behind a calendar, or null if it is one of a CalDAV server. */
+  const linkFor = (userId: number, calendar: unknown): CalendarLink | null => {
+    const id = linkOf(calendar)
+    if (id === null) return null
+    const link = linksOf(userId).find(l => l.id === id)
+    if (!link) throw new HttpError(404, 'This calendar link no longer exists')
+    return link
+  }
   /** The server of a calendar, and its name there. */
   const calendarOf = (user: Pick<User, 'id'>, id: unknown, write: boolean): [CalDav, string] => {
+    if (linkFor(user.id, id)) throw new HttpError(403, 'The events of a calendar link can only be read')
     const { account, calendar } = splitId(id)
     const name = checkName(calendar)
     if (account === null) {
@@ -555,25 +567,34 @@ export async function buildApp(opts: AppOptions) {
     return [new CalDav(a, write ? undefined : 8000), name]
   }
   const findCalendar = (req: FastifyRequest, id: unknown) => calendarOf(requireUser(req), id, true)
-  reminders.look = async (userId, calendar, id) => { const [dav, name] = calendarOf({ id: userId }, calendar, false); return dav.version(name, checkName(id)) }
+  reminders.look = async (userId, calendar, id) => {
+    const link = linkFor(userId, calendar)
+    if (link) return (await links.read(link, id))?.etag ?? null
+    const [dav, name] = calendarOf({ id: userId }, calendar, false);
+    return dav.version(name, checkName(id))
+  }
   app.get<{ Querystring: { from?: string; to?: string } }>('/api/calendar', async req => {
     const [from, to] = [new Date(req.query.from ?? ''), new Date(req.query.to ?? '')]
     if (!(to > from) || to.getTime() - from.getTime() > 400 * 86_400_000) throw new HttpError(400, 'The time range is invalid')
     const user = requireUser(req)
     const own = vaultCalendars(user)
     const accounts = store.calendarAccounts(user.id)
-    if (!own && !accounts.length) return { calendars: null, events: [], failed: [] }
+    const linked = linksOf(user.id)
+    if (!own && !accounts.length && !linked.length) return { calendars: null, events: [], failed: [] }
     const all = await Promise.all([
       own ? loadCalendars(own, from, to).catch((e: unknown): Loaded => {
-        if (!accounts.length) throw e
+        if (!accounts.length && !linked.length) throw e
         return { calendars: [], events: [], failed: ['Nextcloud'] }
       }) : [],
       ...accounts.map(a => loadAccount(a, from, to)),
+      ...linked.map(l => links.load(l, from, to)),
     ].flat())
     return { calendars: all.flatMap(r => r.calendars), events: all.flatMap(r => r.events), failed: all.flatMap(r => r.failed) }
   })
   /** One event as it is now, for a change that waited on a device. */
   app.get<{ Querystring: { calendar?: string; id?: string } }>('/api/calendar/event', async req => {
+    const link = linkFor(requireUser(req).id, req.query.calendar)
+    if (link) return { event: await links.read(link, req.query.id) }
     const [dav, name] = calendarOf(requireUser(req), req.query.calendar, false)
     return { event: await dav.read(name, checkName(req.query.id)) }
   })
@@ -610,6 +631,28 @@ export async function buildApp(opts: AppOptions) {
   })
   app.delete<{ Querystring: { id?: string } }>('/api/calendar-accounts', async req => {
     store.removeCalendarAccount(requireUser(req).id, Number(req.query.id) || 0)
+    return { ok: true }
+  })
+  // The link is a secret, so the browser only gets the name of its server.
+  app.get('/api/calendar-links', async req => linksOf(requireUser(req).id).map(l => ({ id: l.id, name: l.name, host: new URL(l.url).host })))
+  app.post<{ Body: Body }>('/api/calendar-links', strict, async req => {
+    const user = requireUser(req)
+    const b = req.body ?? {}
+    const wanted = b.name === '' || b.name === undefined ? '' : text(b.name, 'Name', 60).trim()
+    const { url, name: own } = await links.look(text(b.url, 'Address', 4000))
+    const known = linksOf(user.id)
+    const same = known.find(l => l.url === url)
+    if (!same && known.length >= 20) throw new HttpError(400, 'There are too many calendar links')
+    const name = wanted || own || new URL(url).hostname
+    store.saveConnection(user.id, 'ics', { name, url }, same?.id)
+    return { name }
+  })
+  app.delete<{ Querystring: { id?: string } }>('/api/calendar-links', async req => {
+    const user = requireUser(req)
+    const id = Number(req.query.id) || 0
+    const link = linksOf(user.id).find(l => l.id === id)
+    if (link) links.forget(link.url)
+    store.removeConnection(user.id, 'ics', id)
     return { ok: true }
   })
 
@@ -730,8 +773,10 @@ export async function buildApp(opts: AppOptions) {
     const isText = (v: unknown) => typeof v === 'string'
     const isSchedule = (s: any) => s === null || (/^\d{4}-\d\d-\d\d$/.test(s?.due) && !Number.isNaN(Date.parse(s.due)) && Number.isFinite(s.interval) && Number.isInteger(s.ease))
     const valid = Array.isArray(notes) && notes.length > 0 && notes.every(n =>
-      isText(n?.deck) && isText(n.id) && isText(n.front) && isText(n.back) && ['basic', 'reversed'].includes(n.kind)
-      && Array.isArray(n.schedules) && n.schedules.every(isSchedule))
+      isText(n?.deck) && isText(n.id) && isText(n.front) && isText(n.back) && ['basic', 'reversed', 'cloze'].includes(n.kind)
+      && Array.isArray(n.schedules) && n.schedules.every(isSchedule)
+      // Anki has one card for each number, and refuses one without its gap.
+      && (n.kind !== 'cloze' || (n.schedules.length > 0 && n.schedules.length <= 500 && n.schedules.every((_: unknown, i: number) => n.front.includes(`{{c${i + 1}::`)))))
     if (!valid || !Array.isArray(media) || !media.every(m => isText(m?.name))) throw new HttpError(400, 'There are no valid cards to export')
     const files: { name: string; data: Buffer }[] = []
     if (media.length) {

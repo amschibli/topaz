@@ -88,6 +88,7 @@ export interface Settings {
   ignoreTaskFolders: string
   newCards: 'all' | '5' | '10' | '20' | '50'
   dueOrder: 'random' | 'oldest'
+  cardSchedule: 'plugin' | 'fsrs'
   shuffleNew: boolean
   showIntervals: boolean
   typeAnswers: boolean
@@ -170,7 +171,7 @@ export const DEFAULTS: Settings = {
   weekStart: 'auto', timeFormat: 'auto', weekNumbers: false, calendarTasks: true, eventLength: '60', tomorrowFrom: '18:00', freeFrom: '08:00', freeTo: '18:00', freeWeekend: false,
   meetingFolder: 'Meetings', meetingTemplate: '', carryTasks: true, myNames: '', noNotesFor: '', lessonsDone: [], reviewFolder: 'Reviews', reviewDay: 'sunday', eventReminders: {}, noteKinds: {},
   doneDate: 'auto', undatedTasks: true, boardTasks: true, ignoreTaskFolders: '',
-  newCards: 'all', dueOrder: 'random', shuffleNew: false, showIntervals: true, typeAnswers: false, cardSize: 20,
+  newCards: 'all', dueOrder: 'random', cardSchedule: 'plugin', shuffleNew: false, showIntervals: true, typeAnswers: false, cardSize: 20,
   goalKind: 'cards', goalCards: '20', goalMinutes: '20',
   remindTime: '07:30', remindEvening: 'off', remindCards: true, remindExams: true, remindTasks: true, remindEvents: true, remindLessons: true, remindFocus: true, remindBackup: true, remindExpiry: true, expiryDays: '30',
   quietFrom: '22:00', quietTo: '06:00', quietDays: 'none',
@@ -320,6 +321,7 @@ export const SECTIONS: Section[] = [
       { key: 'newCards', label: t`New cards per session`, type: 'select', options: [['all', t`All`], ['5', '5'], ['10', '10'], ['20', '20'], ['50', '50']] },
       { key: 'dueOrder', label: t`Order of due cards`, type: 'select', options: [['random', t`Random`], ['oldest', t`Longest overdue first`]] },
       { key: 'shuffleNew', label: t`Shuffle new cards`, type: 'toggle' },
+      { key: 'cardSchedule', label: t`Calculation of intervals`, hint: t`FSRS is newer and needs fewer reviews for the same result. Each card changes over at its next answer, and its schedule so far counts. If you also review in Obsidian, choose FSRS in the plugin too. It needs version 1.15.4 or newer; older ones cannot read these schedules.`, type: 'select', options: [['plugin', t`As in the Obsidian plugin`], ['fsrs', 'FSRS']] },
       { key: 'showIntervals', label: t`Show the next interval on the buttons`, type: 'toggle' },
       { key: 'typeAnswers', label: t`Type the answers`, hint: t`Shows what differs from the answer on the card. You still rate it yourself.`, type: 'toggle' },
       { key: 'cardSize', label: t`Text size of cards`, type: 'range', min: 15, max: 32, unit: 'px', device: true },

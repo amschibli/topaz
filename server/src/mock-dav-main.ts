@@ -26,6 +26,7 @@ dav.calendars.put('personal', 'dentist.ics', event('dentist', `DTSTART;TZID=Euro
 dav.calendars.put('garden', 'meeting.ics', event('meeting', `DTSTART;TZID=Europe/Berlin:${day(-13)}T190000`, `DTEND;TZID=Europe/Berlin:${day(-13)}T203000`, 'RRULE:FREQ=WEEKLY', 'SUMMARY:Garden club', 'ATTENDEE;CN=Ana:mailto:ana@example.com'))
 dav.calendars.put('garden', 'show.ics', event('show', `DTSTART;VALUE=DATE:${day(2)}`, `DTEND;VALUE=DATE:${day(5)}`, 'SUMMARY:Flower show'))
 dav.calendars.put('contact_birthdays', 'ana.ics', event('ana', `DTSTART;VALUE=DATE:1990${day(1).slice(4).replace('0229', '0228')}`, 'RRULE:FREQ=YEARLY', 'TRANSP:TRANSPARENT', 'SUMMARY:Ana (*1990)'))
+const linked = event('lecture', `DTSTART;TZID=Europe/Berlin:${day(1)}T081500`, `DTEND;TZID=Europe/Berlin:${day(1)}T100000`, 'SUMMARY:Lecture', 'LOCATION:Hall 3').replace('PRODID', 'X-WR-CALNAME:University\r\nPRODID')
 // Another port lets two browser checks run at the same time, each with its own notes. The school and the push service are next to it.
 const port = Number(process.env.TOPAZ_DEV_DAV ?? 18001)
 await dav.listen(port)
@@ -34,8 +35,9 @@ school.calendars.add('lessons', 'Lessons', '#b3541e', false)
 school.calendars.add('exams', 'Exams', '#7a3fb0')
 school.calendars.put('lessons', 'physics.ics', event('physics', `DTSTART;TZID=Europe/Berlin:${day(-7)}T080000`, `DTEND;TZID=Europe/Berlin:${day(-7)}T094500`, 'RRULE:FREQ=WEEKLY', 'SUMMARY:Physics', 'LOCATION:Room 12'))
 school.calendars.put('exams', 'maths.ics', event('maths', `DTSTART;TZID=Europe/Berlin:${day(1)}T100000`, `DTEND;TZID=Europe/Berlin:${day(1)}T113000`, 'SUMMARY:Maths exam'))
+school.feed = linked
 await school.listen(port + 2)
-console.log(`Mock school calendar: ${school.origin} (${school.username} / ${school.password})`)
+console.log(`Mock school calendar: ${school.origin} (${school.username} / ${school.password}), and by link ${school.origin}/published/calendar.ics?key=made-up`)
 const mail = new MockImap()
 mail.put('INBOX', 'From: Shop <shop@mail.example>\nSubject: Not for the notes\n\nBuy now!')
 mail.put('Topaz', `From: Ben Keller <ben@mail.example>

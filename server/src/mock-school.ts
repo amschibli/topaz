@@ -12,6 +12,10 @@ export class MockSchool {
   start = '/groupware/'
   home = HOME
   log: string[] = []
+  /** The calendar behind the link /published/calendar.ics?key=made-up. */
+  feed = ''
+  /** Where the link /moved leads to. */
+  moved = '/published/calendar.ics?key=made-up'
   #server = createServer(async (req, res) => {
     const chunks: Buffer[] = []
     for await (const c of req) chunks.push(c as Buffer)
@@ -20,6 +24,8 @@ export class MockSchool {
     const path = decodeURIComponent(pathname)
     this.log.push(`${req.method} ${path}`)
     if (path === '/.well-known/caldav') return send(301, '', { Location: this.start })
+    if (path === '/moved') return send(302, '', { Location: this.moved })
+    if (path === '/published/calendar.ics') return req.url!.endsWith('?key=made-up') && this.feed ? send(200, this.feed, { 'Content-Type': 'text/calendar' }) : send(404)
     if (req.headers.authorization !== 'Basic ' + Buffer.from(`${this.username}:${this.password}`).toString('base64')) return send(401)
     const tell = (prop: string) => send(207, `<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><response><href>${pathname}</href><propstat><prop><resourcetype><collection/></resourcetype>${prop}</prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>`)
     if (req.method === 'PROPFIND' && path === '/groupware/') return tell('<current-user-principal><href>/groupware/people/anna/</href></current-user-principal>')

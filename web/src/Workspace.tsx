@@ -35,7 +35,7 @@ import { formatDate } from '../../shared/dates.ts'
 import { Home } from './Home.tsx'
 import { editing, loadEditor } from './editing.ts'
 import { later, loadRest, PageLoads } from './later.tsx'
-import { folderOf, hashOf as hashFor, isAttachment, isDocument, isEditable, isPdf, nameOf, nextcloudLink } from './links.ts'
+import { folderOf, hashOf as hashFor, isAttachment, isBase, isCanvas, isDocument, isEditable, isPage, isPdf, nameOf, nextcloudLink } from './links.ts'
 import { countWords, outlineOf } from './outline.ts'
 import { Palette } from './Palette.tsx'
 import { Pick, PickFolder } from './Pick.tsx'
@@ -112,6 +112,7 @@ const Calendar = later(async () => (await import('./calendar/Calendar.tsx')).Cal
 const Assistant = later(async () => (await import('./ai/Assistant.tsx')).Assistant)
 const SettingsWindow = later(async () => (await import('./settings/SettingsWindow.tsx')).SettingsWindow)
 const LinkPreview = later(async () => (await import('./LinkPreview.tsx')).LinkPreview)
+const OcclusionDialog = later(async () => (await import('./cards/OcclusionDialog.tsx')).OcclusionDialog)
 const DraftCards = later(async () => (await import('./cards/DraftCards.tsx')).DraftCards)
 const Graph = later(async () => (await import('./Graph.tsx')).Graph, <PageLoads />)
 const Cleanup = later(async () => (await import('./Cleanup.tsx')).Cleanup, <PageLoads />)
@@ -134,6 +135,7 @@ const MinutesDialog = later(async () => (await import('./recording/MinutesDialog
 const TranscribeDialog = later(async () => (await import('./recording/TranscribeDialog.tsx')).TranscribeDialog)
 const PdfPane = later(async () => (await import('./pdf/PdfPane.tsx')).PdfPane, PaneLoads)
 const OfficePane = later(async () => (await import('./office/OfficePane.tsx')).OfficePane, PaneLoads)
+const FilePane = later(async () => (await import('./FilePane.tsx')).FilePane, PaneLoads)
 /** Long enough for the home page to be there and the first sync to have begun. */
 const CALM = 2500
 const NARROW = matchMedia('(min-width: 721px) and (max-width: 1100px)')
@@ -203,6 +205,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const [palette, setPalette] = useState<How | null>(null)
   const [versionsOf, setVersionsOf] = useState<string | null>(null)
   const [sharing, setSharing] = useState<string | null>(null)
+  const [hiding, setHiding] = useState<string | null>(null)
   const [deletedOpen, setDeletedOpen] = useState(false)
   const [summary, setSummary] = useState<SummaryStart | null>(null)
   const [objectives, setObjectives] = useState<SummaryStart | null>(null)
@@ -244,7 +247,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
 
   // ---- Tabs and the two halves of the window ----
   const phone = useSyncExternalStore(onPhone, isPhone)
-  const exists = useCallback((path: string) => vault.notes.has(path) || (isDocument(path) && vault.files.has(path)), [vault])
+  const exists = useCallback((path: string) => vault.notes.has(path) || (isPage(path) && vault.files.has(path)), [vault])
   /** What the window is about: a note or a PDF file. Null on other pages. */
   const shown = hashPath && exists(hashPath) ? hashPath : null
   const tabs = useRef<Tabs>(null!)
@@ -413,7 +416,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { addTasks, addFiles, scratched, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus } = adding(desk, setWriteOut, setMinutes)
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
-  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud })
+  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing })
   const followNow = useRef(follow)
   followNow.current = follow
   const actions = useRef({ attach, insert, tickStep })
@@ -443,7 +446,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       if (path) open(path, { heading }, how)
       else if (isAttachment(target)) {
         const file = vault.findFile(target, source)
-        if (file && isDocument(file)) open(file, { place: readPlace(heading) ?? undefined }, how)
+        if (file && isPage(file)) open(file, { place: readPlace(heading) ?? undefined }, how)
         else if (file) window.open(inNextcloud && isEditable(file) ? nextcloudLink(file) : vault.fileUrl(file), '_blank', 'noopener')
         else setNotice({ text: t`There is no file “${target}” in this vault.` })
       }
@@ -779,6 +782,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'run', name: t`Start a run of this note`, run: () => beginRun(openPath!), when: !!note && !run },
     { id: 'starters', name: t`Add templates for servers, runbooks, incidents, changes and decisions`, run: addStarters },
     { id: 'attach', name: t`Insert image or file`, run: () => filePicker.current!.click(), when: onNote },
+    { id: 'picture-cards', name: t`Hide parts of a picture as flashcards`, run: () => setHiding(openPath), when: onNote },
     { id: 'draft-cards', name: t`Create flashcards with AI`, run: () => setDrafting({ path: openPath! }), when: onNote },
     { id: 'test-me', name: t`Test me on this note`, run: () => askAi(testMe(openPath!)), when: onNote },
     { id: 'explain', name: t`I explain this note, the AI checks`, run: () => askAi(explainMyself(openPath!)), when: onNote },
@@ -889,6 +893,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   {isRunbook(note) && <button onClick={() => beginRun(openPath)}>{t`Start a run of this note`}</button>}
                   <button onClick={showGraph}>{t`Show in graph`}</button>
                   <button onClick={() => setDrafting({ path: openPath })}>{t`Create flashcards with AI`}</button>
+                  <button onClick={() => setHiding(openPath)}>{t`Hide parts of a picture as flashcards`}</button>
                   {(isMeeting(note.text) || recordingsIn(openPath).length > 0) && <button onClick={() => setMinutes(openPath)}>{t`Minutes with the AI`}</button>}
                   <button onClick={() => setVersionsOf(openPath)}>{t`Version history`}</button>
                   <button onClick={compare}>{t`Compare with…`}</button>
@@ -962,6 +967,10 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                     <PdfPane vault={vault} texts={texts} onText={page => setShowText({ path, page })} dbName={dbName} path={path} active={path === shown} half={halves.length > 1} target={pdfPlace?.path === path ? pdfPlace : null} quoteInto={nameOf(noteFor(path))}
                       onActivate={() => activate(path)} onClose={() => closeHalf(path)} onQuote={(text, place) => quotePdf(path, text, place)} onCopy={place => void copyPdfLink(path, place)}
                       onAsk={(text, page) => askAboutPdf(path, text, page)} onCards={list => cardsFromPdf(path, list)} onMark={(m: Mark) => open(m.note, { at: { from: m.from, to: m.to } }, 'beside')} />
+                  </Crash>
+                ) : isBase(path) || isCanvas(path) ? (
+                  <Crash key={path} on={path}>
+                    <FilePane vault={vault} path={path} active={path === shown} half={halves.length > 1} onActivate={() => activate(path)} onClose={() => closeHalf(path)} />
                   </Crash>
                 ) : isDocument(path) ? (
                   <Crash key={path} on={path}>
@@ -1051,7 +1060,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {snippets && <Snippets vault={vault} onOpen={(path, at) => open(path, { at })} onClose={() => setSnippets(false)} />}
       {comparing && <Compare vault={vault} start={comparing} onPick={pickNote} onClose={() => setComparing(null)} />}
       {deletedOpen && <DeletedNotes vault={vault} onRestore={restoreDeleted} onClose={() => setDeletedOpen(false)} />}
-      {palette && <Palette how={palette} commands={commands} paths={[...vault.notes.keys(), ...[...vault.files.keys()].filter(isDocument)]} aliases={[...vault.notes.values()].flatMap(n => aliasesOf(n).map((a): [string, string] => [a, n.path]))} recent={recent} onOpen={(path, how) => open(path, {}, how)} onClose={() => setPalette(null)} />}
+      {palette && <Palette how={palette} commands={commands} paths={[...vault.notes.keys(), ...[...vault.files.keys()].filter(isPage)]} aliases={[...vault.notes.values()].flatMap(n => aliasesOf(n).map((a): [string, string] => [a, n.path]))} recent={recent} onOpen={(path, how) => open(path, {}, how)} onClose={() => setPalette(null)} />}
+      {hiding && <OcclusionDialog vault={vault} path={hiding} config={cardSettings} onClose={() => setHiding(null)} onSaved={n => setNotice({ text: n === 1 ? t`The picture has 1 flashcard now.` : t`The picture has ${n} flashcards now.` })} />}
       {drafting && <DraftCards vault={vault} {...drafting} config={cardSettings} onClose={() => setDrafting(null)}
         onAiSettings={() => { setDrafting(null); setSettingsAt('ai') }}
         onAdded={n => setNotice({ text: n === 1 ? t`Added 1 flashcard at the end of “${nameOf(drafting.path)}”.` : t`Added ${n} flashcards at the end of “${nameOf(drafting.path)}”.`, ...(!halves.includes(drafting.path) && { action: { label: t`Open`, run: () => open(drafting.path, {}, phone ? 'here' : 'beside') } }) })} />}

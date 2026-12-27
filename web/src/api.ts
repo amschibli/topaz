@@ -131,6 +131,8 @@ export interface GoalCheck { state: 'covered' | 'partly' | 'missing'; missing: s
 export interface Minutes { summary: string[]; decisions: string[]; tasks: { text: string; who: string; due: string }[] }
 export interface CalendarInfo { id: string; name: string; color: string; writable: boolean; account?: string }
 export interface CalendarAccount { id: number; name: string; url: string; username: string; readOnly: boolean }
+/** A calendar behind a link. The link itself stays on the server. */
+export interface CalendarLink { id: number; name: string; host: string }
 export interface EventFile { calendar: string; id: string; etag: string; ics: string; /** Not in the calendar yet, only on this device. */ waiting?: boolean }
 /** `calendars` is null if the vault is not in Nextcloud and there is no other account. */
 export interface CalendarData { calendars: CalendarInfo[] | null; events: EventFile[]; failed: string[] }
@@ -270,6 +272,9 @@ export const api = {
   calendarAccounts: () => call<CalendarAccount[]>('GET', '/calendar-accounts'),
   addCalendarAccount: (a: Omit<CalendarAccount, 'id'> & { password: string }) => call<{ calendars: string[] }>('POST', '/calendar-accounts', a),
   removeCalendarAccount: (id: number) => call<object>('DELETE', `/calendar-accounts?id=${id}`),
+  calendarLinks: () => call<CalendarLink[]>('GET', '/calendar-links'),
+  addCalendarLink: (l: { name: string; url: string }) => call<{ name: string }>('POST', '/calendar-links', l),
+  removeCalendarLink: (id: number) => call<object>('DELETE', `/calendar-links?id=${id}`),
   /** Null if it is gone. */
   event: (calendar: string, id: string) => call<{ event: { etag: string; ics: string } | null }>('GET', `/calendar/event?${new URLSearchParams({ calendar, id })}`),
   /** Answers with the new version, if the server says it. */

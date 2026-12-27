@@ -1,5 +1,6 @@
 import type { Note, Vault } from '../vault.ts'
 import { locate, noteEase, parseNote, writeSchedule, type Card, type Question } from './parse.ts'
+import { nextFsrs, usesFsrs } from './fsrs.ts'
 import { addDays, calculate, daysBetween, initialEase, type Histogram, type Rating, type Schedule } from './schedule.ts'
 import type { CardSettings } from './settings.ts'
 
@@ -99,11 +100,15 @@ export interface Turn { q: Question; card: Card; next: Record<Rating, Schedule> 
  * The card as it is in the note now, and what each answer would lead to.
  * Null if there is nothing left to review, e.g. because it was just answered on another device.
  */
-export function turnFor(vault: Pick<Vault, 'notes'>, item: Item, s: CardSettings, day: string): Turn | null {
+export function turnFor(vault: Pick<Vault, 'notes'>, item: Item, s: CardSettings, day: string, now = new Date()): Turn | null {
   const text = vault.notes.get(item.q.path)?.text
   const q = text === undefined ? null : locate(text, item.q, s)
   const card = q?.cards[item.index]
   if (!q || !card || card.locked || (card.schedule && card.schedule.due > day)) return null
+  if (usesFsrs(s)) {
+    const make = (r: Rating) => nextFsrs(r, card.schedule, s, now)
+    return { q, card, next: { again: make('again'), hard: make('hard'), good: make('good'), easy: make('easy') } }
+  }
   const all = questionsOf(vault, s)
   const h = histogram(all, day)
   const interval = card.schedule?.interval ?? 1

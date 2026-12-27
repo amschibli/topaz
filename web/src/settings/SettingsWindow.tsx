@@ -14,6 +14,7 @@ import { Shares } from '../share/Shares.tsx'
 import { AccessTokens } from './AccessTokens.tsx'
 import { Backup } from './Backup.tsx'
 import { CalendarAccounts } from './CalendarAccounts.tsx'
+import { CalendarLinks } from './CalendarLinks.tsx'
 import { CalendarChoices } from './CalendarChoices.tsx'
 import { assign, comboOf, comboProblem, keyOf, type Command } from './keys.ts'
 import { OfflinePart } from './OfflineFiles.tsx'
@@ -118,7 +119,7 @@ export function SettingsWindow(p: Props) {
               {current.id === 'connect' && <><GrammarPart s={s} /><NextcloudTasks /><IssueAccounts /><MailAccounts /></>}
               {current.id === 'tools' && <><OwnTools /><McpServers /></>}
               {current.id === 'notes' && <ClipButton />}
-              {current.id === 'calendar' && <><CalendarChoices /><CalendarAccounts /></>}
+              {current.id === 'calendar' && <><CalendarChoices /><CalendarAccounts /><CalendarLinks /></>}
               {current.id === 'reminders' && <Holidays />}
               {current.id === 'sync' && s.backup !== 'off' && <Backup username={p.username} />}
               {current.id === 'keys' && <Shortcuts commands={p.commands} />}

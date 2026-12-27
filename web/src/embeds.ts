@@ -1,5 +1,5 @@
 import type { Links } from './cards/markdown.ts'
-import { hashOf, isDocument, nameOf } from './links.ts'
+import { hashOf, isPage, nameOf } from './links.ts'
 import { sectionOf } from './outline.ts'
 import { placeText, readPlace } from './pdf/place.ts'
 import { readingHtml } from './Reading.tsx'
@@ -13,7 +13,7 @@ export function linksFor(vault: Pick<Vault, 'links' | 'findFile' | 'fileUrl' | '
   return {
     note: (t, heading) => {
       const note = vault.links.resolve(t, source)
-      const pdf = !note && isDocument(t) ? vault.findFile(t, source) : null
+      const pdf = !note && isPage(t) ? vault.findFile(t, source) : null
       const place = pdf && readPlace(heading)
       return note ? hashOf(note) : pdf && hashOf(pdf) + (place ? '?' + placeText(place) : '')
     },

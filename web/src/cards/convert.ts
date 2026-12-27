@@ -1,13 +1,14 @@
 import { t } from '../i18n.ts'
 import { mediaKind, nameOf } from '../links.ts'
 import { renderForAnki } from './markdown.ts'
-import { deckTag, parseNote, type Question } from './parse.ts'
+import { readOcclusion } from './occlusion.ts'
+import { blockId, deckTag, markClozes, parseNote, rewriteQuestions, withoutId, type Question } from './parse.ts'
 import type { Schedule } from './schedule.ts'
 import type { CardSettings } from './settings.ts'
 
 type Kind = 'basic' | 'reversed' | 'cloze'
-export interface AnkiNote { deck: string; kind: Kind; front: string; back: string; schedules: (Schedule | null)[] }
-export interface ExportNote extends AnkiNote { id: string }
+export interface AnkiNote { guid?: string; deck: string; kind: Kind; front: string; back: string; schedules: (Schedule | null)[] }
+export interface ExportNote extends Omit<AnkiNote, 'guid'> { id: string }
 
 const entity = (c: string) => `&#${c.codePointAt(0)};`
 
@@ -157,6 +158,26 @@ function clozeToMarkdown(html: string, media: MediaPaths): string | null {
   })
 }
 
+/** A short number for a text, with letters and digits only. */
+function short(text: string): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57]
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    a = Math.imul(a ^ c, 2654435761)
+    b = Math.imul(b ^ c, 1597334677)
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36)
+}
+/**
+ * An imported card ends with a block id such as "^anki-1a2b3c-4d5e6f". The first part names the note in Anki, and the second one is
+ * the text as it was imported. So the next import knows the card, and whether it was changed there or here since then.
+ */
+const ANKI_ID = /^anki-([a-z0-9]+)-([a-z0-9]+)$/
+/** Below code or a table, an id would be taken for a part of it. */
+const withId = (body: string, guid: string | undefined) => (guid && !/(?:^|\n)[ \t]*(?:```|~~~|\||\$\$)[^\n]*$/.test(body) ? `${body} ^anki-${short(guid)}-${short(body)}` : body)
+
 /** Closes gaps in cloze numbers (c1, c3), which would become empty cards. */
 function renumber(n: AnkiNote): AnkiNote {
   const used = [...new Set([...n.front.matchAll(/\{\{c(\d+)::/g)].map(m => Number(m[1])))].sort((a, b) => a - b)
@@ -166,13 +187,40 @@ function renumber(n: AnkiNote): AnkiNote {
   }
 }
 
-export interface ImportPlan { files: { path: string; text: string }[]; cards: number; known: number; skipped: number }
+export interface ImportPlan {
+  /** New notes. */
+  files: { path: string; text: string }[]
+  /** Notes in which cards were changed, or got the id of Anki. */
+  changes: { path: string; text: string }[]
+  /** How many cards are new, were changed in Anki, were there already, were changed in Anki and here, and cannot be converted. */
+  cards: number; updated: number; known: number; both: number; skipped: number
+}
+/** The cards that are there already, and the text of their notes. */
+export interface Existing { questions: Question[]; textOf: (path: string) => string | undefined }
 
-/** Turns an Anki deck into notes, one per deck. */
-export function planImport(notes: AnkiNote[], existing: Set<string>, taken: (path: string) => boolean, s: CardSettings, media: MediaPaths = {}): ImportPlan {
+/** Turns an Anki deck into notes, one per deck. Cards that are there already get the new text of Anki, and keep their schedules. */
+export function planImport(notes: AnkiNote[], existing: Existing, taken: (path: string) => boolean, s: CardSettings, media: MediaPaths = {}): ImportPlan {
   const decks = new Map<string, string[]>()
-  const known = new Set(existing)
-  const plan: ImportPlan = { files: [], cards: 0, known: 0, skipped: 0 }
+  const known = new Set<string>()
+  const byText = new Map<string, Question[]>()
+  const byId = new Map<string, Question>()
+  for (const q of existing.questions) {
+    const id = ANKI_ID.exec(blockId(q.key))?.[1]
+    if (id && !byId.has(id)) byId.set(id, q)
+    const text = withoutId(q.key)
+    known.add(text)
+    if (blockId(q.key)) continue
+    const same = byText.get(text)
+    if (same) same.push(q)
+    else byText.set(text, [q])
+  }
+  const plan: ImportPlan = { files: [], changes: [], cards: 0, updated: 0, known: 0, both: 0, skipped: 0 }
+  const changes = new Map<string, { q: Question; body: string; count: number }[]>()
+  const change = (q: Question, body: string, count: number) => {
+    const list = changes.get(q.path)
+    if (list) list.push({ q, body, count })
+    else changes.set(q.path, [{ q, body, count }])
+  }
   for (const raw of notes) {
     const n = raw.kind === 'cloze' ? renumber(raw) : raw
     const front = n.kind === 'cloze' ? clozeToMarkdown(n.front, media) : htmlToMarkdown(n.front, media)
@@ -180,13 +228,47 @@ export function planImport(notes: AnkiNote[], existing: Set<string>, taken: (pat
     const text = front === null ? null : cardText(n.kind, front, back, n.schedules, s)
     if (!text) { plan.skipped++; continue }
     const key = text.replace(/\n<!--SR:.*?-->/, '')
+    // What follows a cloze after an empty line is a text of its own.
+    let body = n.kind === 'cloze' ? key.split('\n\n')[0]! : key
+    const end = '\n' + s.multilineCardEndMarker
+    if (s.multilineCardEndMarker && body.endsWith(end)) body = body.slice(0, -end.length)
     const count = n.kind === 'reversed' ? 2 : n.kind === 'cloze' ? n.schedules.length : 1
-    if (known.has(key.split('\n\n')[0]!) || known.has(key)) { plan.known += count; continue }
-    known.add(key)
+    const mine = n.guid ? byId.get(short(n.guid)) : undefined
+    if (mine) {
+      const then = ANKI_ID.exec(blockId(mine.key))![2]
+      const now = withoutId(mine.key)
+      if (short(body) === then || now === body) plan.known += count
+      // It was changed here as well. Whoever wrote that would not want it to be gone.
+      else if (short(now) !== then) plan.both += count
+      else change(mine, withId(body, n.guid), count)
+      continue
+    }
+    if (known.has(body)) {
+      plan.known += count
+      const q = byText.get(body)?.shift()
+      const id = withId(body, n.guid)
+      if (q && id !== body) change(q, id, 0)
+      continue
+    }
+    known.add(body)
     plan.cards += count
     const list = decks.get(n.deck)
-    if (list) list.push(text)
-    else decks.set(n.deck, [text])
+    const added = text.startsWith(body) ? withId(body, n.guid) + text.slice(body.length) : text
+    if (list) list.push(added)
+    else decks.set(n.deck, [added])
+  }
+  for (const [path, list] of changes) {
+    const text = existing.textOf(path)
+    let next = text === undefined ? null : rewriteQuestions(path, text, list, s)
+    let done = list
+    // One card that cannot be changed must not stop the others of its note.
+    if (next === null && text !== undefined) {
+      done = list.filter(c => rewriteQuestions(path, text, [c], s) !== null)
+      next = rewriteQuestions(path, text, done, s)
+    }
+    if (next === null) done = []
+    for (const c of list) if (done.includes(c)) plan.updated += c.count; else plan.both += c.count
+    if (next !== null && next !== text) plan.changes.push({ path, text: next })
   }
   const used = new Set<string>()
   for (const [deck, cards] of decks) {
@@ -208,8 +290,23 @@ export function planImport(notes: AnkiNote[], existing: Set<string>, taken: (pat
 
 export interface AnkiExport { notes: ExportNote[]; media: { name: string; path: string }[] }
 
-/** Cards for an Anki deck, with the files they show. Each cloze becomes a card of its own. */
-export function exportNotes(questions: Question[], findFile: (target: string, source: string) => string | null = () => null): AnkiExport {
+const [BLANK, BLANK_TEXT, BLANK_HINT, BLANK_END] = ['\uE024', '\uE025', '\uE026', '\uE027']
+/** The sentence with Anki's {{c1::...}}, and which cards it has. Null if Anki has nothing like it. */
+function clozeForAnki(q: Question, s: CardSettings, file: (target: string) => string | null): { front: string; numbers: number[] } | null {
+  const marked = markClozes(q.key, s, (n, answer, hint) => `${BLANK}${n}${BLANK_TEXT}${answer}${hint && BLANK_HINT + hint}${BLANK_END}`)
+  if (!marked) return null
+  // Two colons or braces would end the answer.
+  const safe = (html: string) => html.replaceAll('::', ':&#58;').replaceAll('}}', '}&#125;')
+  const front = renderForAnki(marked.text, file).replaceAll('{{', '{&#123;')
+    .replace(new RegExp(`${BLANK}(\\d+)${BLANK_TEXT}([^${BLANK_END}]*)${BLANK_END}`, 'g'), (_, n, body: string) => {
+      const [answer = '', hint] = body.split(BLANK_HINT)
+      return `{{c${n}::${safe(answer)}${hint ? '::' + safe(hint) : ''}}}`
+    })
+  return new RegExp(`[${BLANK}-${BLANK_END}]`).test(front) ? null : { front, numbers: marked.numbers }
+}
+
+/** Cards for an Anki deck, with the files they show. */
+export function exportNotes(questions: Question[], s: CardSettings, findFile: (target: string, source: string) => string | null = () => null): AnkiExport {
   const out: ExportNote[] = []
   const names = new Map<string, string>()
   const used = new Set<string>()
@@ -231,13 +328,19 @@ export function exportNotes(questions: Question[], findFile: (target: string, so
     const deck = q.decks[0]!.split('/').join('::')
     const schedule = (i: number) => {
       const c = q.cards[i]
-      return c?.schedule && !c.locked ? c.schedule : null
+      if (!c?.schedule || c.locked) return null
+      const { due, interval, ease } = c.schedule
+      return { due, interval, ease }
     }
     const add = (kind: 'basic' | 'reversed', i: number, schedules: (Schedule | null)[]) => {
       const c = q.cards[i]!
       out.push({ deck, kind, id: `${q.path}\n${c.front}\n${q.nth}`, front: renderForAnki(c.front, fileFor(q.path)), back: renderForAnki(c.back, fileFor(q.path)), schedules })
     }
-    if (q.type.endsWith('reversed')) add('reversed', 0, [schedule(0), schedule(1)])
+    // A sentence with blanks would show the whole picture, with all answers.
+    const picture = q.type === 'cloze' && q.cards.length > 0 && !!readOcclusion(q.cards[0]!.front)
+    const cloze = q.type === 'cloze' && q.cards.length && !picture ? clozeForAnki(q, s, fileFor(q.path)) : null
+    if (cloze) out.push({ deck, kind: 'cloze', id: `${q.path}\n${withoutId(q.key)}\n${q.nth}\ncloze`, front: cloze.front, back: '', schedules: cloze.numbers.map(n => schedule(n - 1)) })
+    else if (q.type.endsWith('reversed')) add('reversed', 0, [schedule(0), schedule(1)])
     else q.cards.forEach((_, i) => add('basic', i, [schedule(i)]))
   }
   return { notes: out, media: [...names].map(([path, name]) => ({ name, path })) }

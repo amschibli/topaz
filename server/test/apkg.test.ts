@@ -18,10 +18,16 @@ it('exports decks that it reads back unchanged', () => {
   ]))
   expect(r.media.size).toBe(0)
   expect(r.notes).toEqual([
-    { deck: 'a::b', kind: 'basic', front: 'Ünï <b>x</b>', back: 'A', schedules: [due] },
-    { deck: 'a::b', kind: 'basic', front: 'Q', back: 'A', schedules: [null] },
-    { deck: 'c', kind: 'reversed', front: 'Q', back: 'A', schedules: [past, null] },
+    { guid: expect.stringMatching(/^.{12}$/), deck: 'a::b', kind: 'basic', front: 'Ünï <b>x</b>', back: 'A', schedules: [due] },
+    { guid: expect.any(String), deck: 'a::b', kind: 'basic', front: 'Q', back: 'A', schedules: [null] },
+    { guid: expect.any(String), deck: 'c', kind: 'reversed', front: 'Q', back: 'A', schedules: [past, null] },
   ])
+  expect(new Set(r.notes.map(n => n.guid)).size).toBe(3)
+})
+it('keeps cloze notes as cloze notes, with a card for each number', () => {
+  const due = { due: '2027-01-04', interval: 10, ease: 270 }
+  const front = 'The {{c1::sun::star}} and {{c2::moon}}, {{c1::again}}'
+  expect(readApkg(writeApkg([note({ kind: 'cloze', front, back: '', schedules: [null, due] })])).notes).toMatchObject([{ kind: 'cloze', front, back: '', schedules: [null, due] }])
 })
 
 /** Builds the current package format from Anki's published database layout. */
@@ -31,7 +37,7 @@ function modernApkg(): Uint8Array {
   const db = new DatabaseSync(path, { defensive: false })
   const pb = (field: number, v: string) => Buffer.concat([Buffer.from([field * 8 + 2, Buffer.byteLength(v)]), Buffer.from(v)])
   db.exec(`CREATE TABLE col (id integer primary key, crt integer, ver integer, models text, decks text);
-    CREATE TABLE notes (id integer primary key, mid integer, flds text);
+    CREATE TABLE notes (id integer primary key, guid text, mid integer, flds text);
     CREATE TABLE cards (id integer primary key, nid integer, did integer, odid integer, ord integer, type integer, due integer, odue integer, ivl integer, factor integer);
     CREATE TABLE fields (ntid integer NOT NULL, ord integer NOT NULL, name text NOT NULL, config blob NOT NULL, PRIMARY KEY (ntid, ord)) without rowid;
     CREATE TABLE templates (ntid integer NOT NULL, ord integer NOT NULL, name text NOT NULL, config blob NOT NULL, PRIMARY KEY (ntid, ord)) without rowid;
@@ -39,8 +45,8 @@ function modernApkg(): Uint8Array {
     CREATE TABLE decks (id integer PRIMARY KEY, name text NOT NULL);
     INSERT INTO col VALUES (1, ${Date.parse('2026-01-01T04:00:00Z') / 1000}, 18, '', '');
     INSERT INTO decks VALUES (5, 'Top' || char(31) || 'Sub'), (6, 'Filtered');
-    INSERT INTO notes VALUES (1, 10, 'word' || char(31) || 'meaning'), (2, 20, 'The {{c1::sun::star}} and {{c2::moon}}' || char(31) || 'extra<img src=my%20sun.png>'),
-      (3, 30, 'Topic' || char(31) || 'Question' || char(31) || 'Answer'), (4, 40, 'word' || char(31) || 'typed');
+    INSERT INTO notes VALUES (1, 'a1', 10, 'word' || char(31) || 'meaning'), (2, 'a2', 20, 'The {{c1::sun::star}} and {{c2::moon}}' || char(31) || 'extra<img src=my%20sun.png>'),
+      (3, 'a3', 30, 'Topic' || char(31) || 'Question' || char(31) || 'Answer'), (4, 'a4', 40, 'word' || char(31) || 'typed');
     INSERT INTO cards VALUES (1, 1, 5, 0, 0, 2, 9, 0, 4, 2350), (2, 1, 6, 5, 1, 2, 0, 19, 8, 0), (3, 2, 5, 0, 0, 0, 1, 0, 0, 0), (4, 2, 5, 0, 1, 2, 3, 0, 2, 2500), (5, 3, 5, 0, 0, 0, 1, 0, 0, 0), (6, 4, 5, 0, 0, 0, 1, 0, 0, 0);`)
   const add = (sql: string, ...v: any[]) => db.prepare(sql).run(...v)
   add('INSERT INTO notetypes VALUES (10, ?, ?)', 'Reversed', Buffer.alloc(0))
@@ -74,7 +80,7 @@ it('reads the current format with reversed and cloze notes', () => {
   expect([...r.files(['my sun.png'])].map(f => [f.name, [...f.data]])).toEqual([['my sun.png', [7, 7]]])
   expect(r).toMatchObject({
     notes: [
-      { deck: 'Top::Sub', kind: 'reversed', front: 'word', back: 'meaning', schedules: [{ due: '2026-01-10', interval: 4, ease: 235 }, { due: '2026-01-20', interval: 8, ease: 250 }] },
+      { guid: 'a1', deck: 'Top::Sub', kind: 'reversed', front: 'word', back: 'meaning', schedules: [{ due: '2026-01-10', interval: 4, ease: 235 }, { due: '2026-01-20', interval: 8, ease: 250 }] },
       { deck: 'Top::Sub', kind: 'cloze', front: 'The {{c1::sun::star}} and {{c2::moon}}', back: 'extra<img src=my%20sun.png>', schedules: [null, { due: '2026-01-04', interval: 2, ease: 250 }] },
       { deck: 'Top::Sub', kind: 'basic', front: 'Topic<br>Question', back: 'Answer', schedules: [null] },
       { deck: 'Top::Sub', kind: 'basic', front: 'word', back: 'typed', schedules: [null] },

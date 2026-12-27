@@ -22,6 +22,8 @@ export interface CardSettings {
   baseEase: number
   lapsesIntervalChange: number
   easyBonus: number
+  /** How likely a card should still be known when it is due, for FSRS. */
+  fsrsDesiredRetention: number
   loadBalance: boolean
   maximumInterval: number
   startOfDay: string
@@ -46,6 +48,7 @@ export const DEFAULTS: CardSettings = {
   baseEase: 250,
   lapsesIntervalChange: 0.5,
   easyBonus: 1.3,
+  fsrsDesiredRetention: 0.9,
   loadBalance: true,
   maximumInterval: 36525,
   startOfDay: '00:00:00',
@@ -60,12 +63,15 @@ export function readSettings(raw: unknown): CardSettings {
       if (Array.isArray(fallback) ? Array.isArray(v) && v.every(x => typeof x === 'string') : typeof v === typeof fallback && !Number.isNaN(v)) out[key] = v
     }
   }
-  return out as unknown as CardSettings
+  const s = out as unknown as CardSettings
+  // The calculation refuses anything else.
+  if (!(s.fsrsDesiredRetention > 0 && s.fsrsDesiredRetention <= 1)) s.fsrsDesiredRetention = DEFAULTS.fsrsDesiredRetention
+  return s
 }
 
 /** Why Topaz must not schedule cards with these plugin settings, or null. */
 export function unsupported(s: CardSettings): string | null {
-  if (/fsrs/i.test(s.algorithm)) return t`Your Spaced Repetition plugin uses FSRS. Topaz only supports its SM-2 scheduling, so reviewing is turned off to protect your schedules.`
+  if (!['SM-2-OSR', 'FSRS'].includes(s.algorithm)) return t`Your Spaced Repetition plugin calculates in a way that Topaz does not know (${s.algorithm}), so reviewing is turned off to protect your schedules.`
   if (s.dataStore !== 'NOTES') return t`Your Spaced Repetition plugin stores schedules outside the notes. Topaz only supports schedules in notes, so reviewing is turned off.`
   return null
 }

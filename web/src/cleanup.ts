@@ -16,7 +16,7 @@ export interface Findings {
   conflicts: string[]
   /** Pictures and similar files that no note mentions. */
   unused: string[]
-  /** Such files may be used in a canvas, which Topaz cannot read. */
+  /** Such files may be used in a canvas, which is only read when it is opened. */
   canvas: boolean
 }
 

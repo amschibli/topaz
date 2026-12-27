@@ -48,6 +48,11 @@ export const isPdf = (path: string) => /\.pdf$/i.test(path)
 export const isSlides = (path: string) => /\.pptx$/i.test(path)
 export const isOffice = (path: string) => /\.(docx|pptx)$/i.test(path)
 export const isDocument = (path: string) => isPdf(path) || isOffice(path)
+/** Tables and canvases of Obsidian. */
+export const isBase = (path: string) => /\.base$/i.test(path)
+export const isCanvas = (path: string) => /\.canvas$/i.test(path)
+/** Everything that opens inside the app without being a note. */
+export const isPage = (path: string) => isDocument(path) || isBase(path) || isCanvas(path)
 /** The address of a note within the app. */
 /** What an office program in Nextcloud can change. Topaz itself shows some of them. */
 export const isEditable = (path: string) => /\.(?:docx?|xlsx?|pptx?|od[tsp]|rtf|csv)$/i.test(path)

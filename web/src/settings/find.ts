@@ -4,7 +4,7 @@ import { SECTIONS, type Item } from './schema.ts'
 
 /** Words to find the sections that are not made of simple settings. */
 const EXTRA: Record<string, string> = {
-  calendar: t`calendar account school work CalDAV reminder before events minutes`,
+  calendar: t`calendar account school work CalDAV link ICS Outlook reminder before events minutes`,
   notes: t`web page clipper bookmark button save article`, reminders: t`quiet night weekend holidays notifications push`,
   connect: t`languagetool grammar spelling style dictionary nextcloud onlyoffice office issues github gitlab forgejo gitea mail imap tasks caldav`,
   tools: t`script webhook service n8n command mcp server tools for the ai`,

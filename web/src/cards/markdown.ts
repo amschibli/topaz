@@ -2,8 +2,9 @@ import { t } from '../i18n.ts'
 import MarkdownIt from 'markdown-it'
 import footnotes from 'markdown-it-footnote'
 import { calloutOf } from '../callouts.ts'
+import { readOcclusion } from './occlusion.ts'
 import { CLOZE } from './parse.ts'
-import { isAttachment, isDocument, mediaKind } from '../links.ts'
+import { isAttachment, isPage, mediaKind } from '../links.ts'
 import { findMathSpans } from './math.ts'
 
 /** Raw HTML in notes and AI answers is shown as text, never run. */
@@ -63,7 +64,7 @@ md.inline.ruler.before('link', 'wikilink', (state, silent) => {
       return true
     }
     const [name = '', ...heading] = target.split('#')
-    const link = !(m[0].startsWith('!') && isAttachment(name) && !isDocument(name)) && env.note?.(name.trim(), heading.join('#'))
+    const link = !(m[0].startsWith('!') && isAttachment(name) && !isPage(name)) && env.note?.(name.trim(), heading.join('#'))
     if (link) state.push('link_open', 'a', 1).attrs = [['href', link]]
     state.push('text', '', 0).content = m[0].startsWith('!') && !link ? `[${target}]` : alias ?? target
     if (link) state.push('link_close', 'a', -1)
@@ -143,6 +144,17 @@ function mediaHtml(url: string, target: string, width: number): string | null {
   return kind && `<${kind} controls preload="metadata" src="${escape(url)}"${size}></${kind}>`
 }
 
+/** A picture with boxes over it. The answer takes away one of them, and the others stay. */
+function occlusionHtml(text: string, img: (target: string) => string | null, inner: (text: string) => string, style: (state: 'ask' | 'answer' | 'other') => string): string | null {
+  const o = readOcclusion(text)
+  const picture = o?.boxes.some(b => b.state !== 'other') && img(o.target)
+  if (!o || !picture) return null
+  const boxes = o.boxes.map(b => `<span ${style(b.state)}left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%">${b.state === 'ask' ? '?' : ''}</span>`).join('')
+  // A hint stands in the place of the hidden word. Without one there is nothing to say.
+  const said = o.boxes.filter(b => b.state === 'answer' || (b.state === 'ask' && !b.text.includes('[...]'))).map(b => inner(b.text)).join('')
+  return `${o.before && inner(o.before)}<div class="occlusion" style="position:relative;display:inline-block;max-width:100%">${picture}${boxes}</div>${said}`
+}
+
 const clozeHtml = (html: string, spans: Record<'ask' | 'answer' | 'hidden', string>) => html
   .replaceAll(CLOZE.ask, spans.ask).replaceAll(CLOZE.answer, spans.answer).replaceAll(CLOZE.hidden, spans.hidden).replaceAll(CLOZE.end, '</span>')
 
@@ -157,7 +169,8 @@ export function render(text: string, links: Links = {}): string {
     const tex = escape(display ? s.slice(2, -2) : s.slice(1, -1))
     return `<span class="math" data-tex="${tex}"${display ? ' data-display' : ''}>${tex}</span>`
   }
-  return clozeHtml(renderWithMath(text, { note: links.note, embedNote: links.embedNote, embed }, math),
+  const inner = (x: string) => renderWithMath(x, { note: links.note, embedNote: links.embedNote, embed }, math)
+  return clozeHtml(occlusionHtml(text, target => embed(target, 0), inner, state => `class="box ${state}" style="`) ?? inner(text),
     { ask: '<span class="cloze ask">', answer: '<span class="cloze answer">', hidden: '<span class="cloze">' })
 }
 
@@ -168,7 +181,10 @@ export function renderForAnki(text: string, file: (target: string) => string | n
     if (!name) return null
     return mediaKind(target) === 'image' ? mediaHtml(encodeURIComponent(name), target, width) : `[sound:${escape(name)}]`
   }
-  const html = renderWithMath(text, { embed }, s => escape(s.startsWith('$$') ? `\\[${s.slice(2, -2)}\\]` : `\\(${s.slice(1, -1)}\\)`))
+  const inner = (x: string) => renderWithMath(x, { embed }, s => escape(s.startsWith('$$') ? `\\[${s.slice(2, -2)}\\]` : `\\(${s.slice(1, -1)}\\)`))
+  // Anki has none of the styles of Topaz.
+  const colors = { ask: 'background:#e5533d;color:#fff;', answer: 'border:2px solid #2e9e5b;', other: 'background:#8a8f98;' }
+  const html = occlusionHtml(text, target => embed(target, 0), inner, state => `style="position:absolute;box-sizing:border-box;overflow:hidden;font-weight:bold;${colors[state]}`) ?? inner(text)
   const bold = '<span style="font-weight:bold">'
   return clozeHtml(html, { ask: bold, answer: bold, hidden: '<span>' }).trim().replace(/^<p>((?:(?!<p>)[\s\S])*)<\/p>$/, '$1')
 }

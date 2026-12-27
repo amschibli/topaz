@@ -11,6 +11,8 @@ export class ApkgError extends Error {}
 
 export interface AnkiSchedule { due: string; interval: number; ease: number }
 export interface ImportedNote {
+  /** Anki's own id of the note. It stays the same when the note is changed there. */
+  guid: string
   deck: string
   kind: 'basic' | 'reversed' | 'cloze'
   /** Anki's HTML. For cloze notes, `front` holds the text with {{c1::...}}. */
@@ -21,7 +23,8 @@ export interface ImportedNote {
 }
 export interface ExportNote {
   deck: string
-  kind: 'basic' | 'reversed'
+  /** For cloze notes, `front` holds the text with {{c1::...}}, and there is one schedule for each number. */
+  kind: 'basic' | 'reversed' | 'cloze'
   /** Stays the same between exports, so Anki updates the note instead of adding it twice. */
   id: string
   front: string
@@ -243,7 +246,8 @@ function readCollection(sql: DatabaseSync): ImportedNote[] {
   }
 
   const out: ImportedNote[] = []
-  for (const n of all<{ id: number; mid: number; flds: string }>('SELECT id, mid, flds FROM notes ORDER BY id')) {
+  for (const n of all<{ id: number; guid: string; mid: number; flds: string }>('SELECT id, guid, mid, flds FROM notes ORDER BY id')) {
+    const guid = String(n.guid ?? '')
     const type = types.get(n.mid)
     const own = (cards.get(n.id) ?? []).sort((a, b) => a.ord - b.ord)
     if (!type || !own.length) continue
@@ -255,7 +259,7 @@ function readCollection(sql: DatabaseSync): ImportedNote[] {
       if (at < 0) continue
       const count = Math.max(...own.map(c => c.ord)) + 1
       out.push({
-        deck, kind: 'cloze', front: fields[at]!, back: fields.filter((f, i) => i !== at && f.trim()).join('<br>'),
+        guid, deck, kind: 'cloze', front: fields[at]!, back: fields.filter((f, i) => i !== at && f.trim()).join('<br>'),
         schedules: Array.from({ length: Math.min(count, 500) }, (_, i) => byOrd(i)),
       })
       continue
@@ -277,7 +281,7 @@ function readCollection(sql: DatabaseSync): ImportedNote[] {
     const second = own.length === 2 ? asked(template(own[1]!.ord)) : []
     const reversed = first.length === 1 && second.length === 1 && rest.length === 1 && rest[0]!.i === second[0]
     out.push({
-      deck, kind: reversed ? 'reversed' : 'basic', front: first.map(i => fields[i] ?? '').join('<br>'), back: rest.map(x => x.f).join('<br>'),
+      guid, deck, kind: reversed ? 'reversed' : 'basic', front: first.map(i => fields[i] ?? '').join('<br>'), back: rest.map(x => x.f).join('<br>'),
       schedules: (reversed ? own : own.slice(0, 1)).map(schedule),
     })
   }
@@ -318,7 +322,13 @@ export function writeApkg(notes: ExportNote[], media: MediaFile[] = [], now = ne
     })),
     req: (both ? [0, 1] : [0]).map(ord => [ord, 'all', [ord]]),
   })
-  const models = { basic: model(1_702_000_000_001, 'Topaz Basic', false), reversed: model(1_702_000_000_002, 'Topaz Basic (and reversed)', true) }
+  const { req: _, ...plainModel } = model(1_702_000_000_003, 'Topaz Cloze', false)
+  const cloze = {
+    ...plainModel, type: 1, flds: [field('Text', 0), field('Extra', 1)],
+    css: plainModel.css + '\n.cloze { font-weight: bold; color: blue; }\n.nightMode .cloze { color: lightblue; }',
+    tmpls: [{ name: 'Cloze', ord: 0, qfmt: '{{cloze:Text}}', afmt: '{{cloze:Text}}<br>{{Extra}}', bqfmt: '', bafmt: '', did: null }],
+  }
+  const models = { basic: model(1_702_000_000_001, 'Topaz Basic', false), reversed: model(1_702_000_000_002, 'Topaz Basic (and reversed)', true), cloze }
   const deck = (id: number, name: string) => ({
     id, name, mod: secs, usn: -1, desc: '', dyn: 0, conf: 1, collapsed: false, browserCollapsed: false, extendNew: 10, extendRev: 50,
     newToday: [0, 0], revToday: [0, 0], lrnToday: [0, 0], timeToday: [0, 0],
@@ -343,7 +353,7 @@ export function writeApkg(notes: ExportNote[], media: MediaFile[] = [], now = ne
     sql.exec('BEGIN')
     sql.prepare('INSERT INTO col VALUES (1, ?, ?, ?, 11, 0, 0, 0, ?, ?, ?, ?, ?)').run(
       crt, now.getTime(), now.getTime(), JSON.stringify(conf),
-      JSON.stringify({ [models.basic.id]: models.basic, [models.reversed.id]: models.reversed }),
+      JSON.stringify(Object.fromEntries(Object.values(models).map(m => [m.id, m]))),
       JSON.stringify({ 1: deck(1, 'Default'), ...Object.fromEntries([...deckIds].map(([name, id]) => [id, deck(id, name)])) }),
       JSON.stringify(dconf), '{}')
     const addNote = sql.prepare("INSERT INTO notes VALUES (?, ?, ?, ?, -1, '', ?, ?, ?, 0, '')")
@@ -356,7 +366,7 @@ export function writeApkg(notes: ExportNote[], media: MediaFile[] = [], now = ne
       addNote.run(nid, sha1('topaz ' + n.id).toString('base64url').slice(0, 12), models[n.kind].id, secs,
         // This character separates fields, so it must not appear inside one.
         [n.front, n.back].map(f => f.replaceAll('\x1f', ' ')).join('\x1f'), plain, sha1(plain).readUInt32BE(0))
-      for (let ord = 0; ord < (n.kind === 'reversed' ? 2 : 1); ord++) {
+      for (let ord = 0; ord < (n.kind === 'cloze' ? n.schedules.length : n.kind === 'reversed' ? 2 : 1); ord++) {
         const s = n.schedules[ord]
         const due = s ? Math.round((Date.parse(s.due) / 1000 - crt) / DAY) : position + 1
         addCard.run(id++, nid, deckIds.get(n.deck)!, ord, secs, s ? 2 : 0, s ? 2 : 0, due,

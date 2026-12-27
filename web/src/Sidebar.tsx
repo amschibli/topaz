@@ -3,7 +3,7 @@ import { Image, Bookmark, BookmarkX, CalendarPlus, CopyCheck, FilePlus2, FolderI
 import { useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { ContextMenu, menuAt, type MenuAt } from './ContextMenu.tsx'
 import { allFolders, type FileActions } from './files.ts'
-import { folderOf, isDocument, nameOf } from './links.ts'
+import { folderOf, isDocument, isPage, nameOf } from './links.ts'
 import { tagTree, type TagNode } from './meta.ts'
 import { filterOf, find, fold, readQuery, withFilter, type FilterKey, type Hit } from './search.ts'
 import { DocumentIcon, fileMenu, MarkBox, Tree, type Marks } from './Tree.tsx'
@@ -88,12 +88,12 @@ export function Sidebar(p: Props) {
     if (!readQuery(deferred).terms.length) return []
     const docs = new Map(p.texts.docs().map((d): [string, FileDoc] => [d.path, d]))
     // Of the other PDF files only the names are known.
-    for (const path of [...p.vault.files.keys()].sort(order.compare)) if (isDocument(path) && !docs.has(path)) docs.set(path, { path, text: '', starts: [0] })
+    for (const path of [...p.vault.files.keys()].sort(order.compare)) if (isPage(path) && !docs.has(path)) docs.set(path, { path, text: '', starts: [0] })
     const r = find(docs.values(), deferred, { limit: 20, times: p.vault.times, version: `${version} ${textsVersion}`, kind: 'files', fuzzy: true })
     // What is only similar does not stand beside notes that fit exactly.
     return r.loose && total && !loose ? [] : r.hits.map(h => ({ ...h, page: h.at && isDocument(h.path) ? pageOf(docs.get(h.path)!, h.at.from) : 0 }))
   }, [p.vault, p.texts, deferred, version, textsVersion, total, loose])
-  const openFile = (f: typeof files[number], how?: How) => (isDocument(f.path) ? p.onOpen(f.path, f.page ? { place: { page: f.page, selection: null } } : {}, how) : p.onPicture(f.path))
+  const openFile = (f: typeof files[number], how?: How) => (isPage(f.path) ? p.onOpen(f.path, f.page ? { place: { page: f.page, selection: null } } : {}, how) : p.onPicture(f.path))
   /** A new note with the words of the search, in the folder it was narrowed down to. */
   const wanted = [filterOf(query, 'folder').replace(/^\/+|\/+$/g, ''), plain].filter(Boolean).join('/')
   const searching = query.trim() !== ''
@@ -187,7 +187,7 @@ export function Sidebar(p: Props) {
             {files.length > 0 && (
               <ul className="hits" aria-label={t`Pictures and documents`}>{files.map(f => (
                 <li key={f.path}><button onClick={e => openFile(f, howOf(e))} onAuxClick={e => { if (e.button === 1) openFile(f, 'tab') }}>
-                  {isDocument(f.path) ? <DocumentIcon path={f.path} /> : <Image />} <strong><Name hit={f} /></strong> <small>{[f.page > 0 && pageName(f.path, f.page), folderOf(f.path)].filter(Boolean).join(' · ')}</small>
+                  {isPage(f.path) ? <DocumentIcon path={f.path} /> : <Image />} <strong><Name hit={f} /></strong> <small>{[f.page > 0 && pageName(f.path, f.page), folderOf(f.path)].filter(Boolean).join(' · ')}</small>
                   {f.snippet && <Snippet {...f.snippet} />}
                 </button></li>
               ))}</ul>

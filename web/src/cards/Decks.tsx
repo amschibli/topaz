@@ -57,20 +57,23 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
     const { notes, media, missingMedia } = await api.importDeck(f, (done, total) => setBusy(t`Importing file ${done} of ${total}…`))
     if (Object.keys(media).length) vault.addFiles(Object.values(media))
     const paths = new Set([...vault.notes.keys()].map(p => p.toLowerCase()))
-    const plan = planImport(notes, new Set(questionsOf(vault, settings!).map(q => q.key)), p => paths.has(p.toLowerCase()), settings!, media)
+    const plan = planImport(notes, { questions: questionsOf(vault, settings!), textOf: p => vault.notes.get(p)?.text }, p => paths.has(p.toLowerCase()), settings!, media)
+    for (const n of plan.changes) vault.update(n.path, () => n.text)
     for (const n of plan.files) {
       vault.create(n.path)
       vault.update(n.path, () => n.text)
     }
     return [
-      plan.files.length ? t`Imported ${cardsText(plan.cards)} into ${notesText(plan.files.length)} in the folder Flashcards.` : t`There was nothing new to import.`,
+      plan.files.length ? t`Imported ${cardsText(plan.cards)} into ${notesText(plan.files.length)} in the folder Flashcards.` : !plan.updated && t`There was nothing new to import.`,
+      plan.updated && t`Changed in Anki and updated here: ${cardsText(plan.updated)}.`,
+      plan.both && t`Changed in Anki, but also here or in a way that does not fit, so they stay as they are: ${cardsText(plan.both)}.`,
       plan.known && t`Already there: ${cardsText(plan.known)}.`,
       plan.skipped && t`Left out, because they could not be converted: ${notesText(plan.skipped)}.`,
       missingMedia && t`Images or audio files that could not be stored: ${missingMedia}. Their names are kept in the text.`,
     ].filter(Boolean).join(' ')
   })
   const exportDeck = () => run(EXPORTING, async () => {
-    const { blob, name } = await api.exportDeck(exportNotes(questions, (t, source) => vault.findFile(t, source)))
+    const { blob, name } = await api.exportDeck(exportNotes(questions, settings!, (t, source) => vault.findFile(t, source)))
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = name

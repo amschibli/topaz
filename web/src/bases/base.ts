@@ -21,6 +21,8 @@ export interface Base {
   sort: Sort[]
   groupBy: Sort | null
   limit: number
+  /** The names of all views. The rest is about one of them. */
+  views: string[]
 }
 export interface Row { file: BaseFile; cells: BaseValue[] }
 export interface Table { columns: { id: string; name: string }[]; groups: { name: string; value: BaseValue; rows: Row[] }[]; total: number }
@@ -36,12 +38,14 @@ const sortOf = (v: unknown): Sort | null => {
   return typeof property === 'string' ? { property: idOf(property), direction: /^desc/i.test(String(s.direction ?? '')) ? 'DESC' : 'ASC' } : null
 }
 
-export function readBase(code: string): Base {
+/** `at` is the view to read. */
+export function readBase(code: string, at = 0): Base {
   const doc = parseDocument(code)
   if (doc.errors.length) throw new BaseProblem(t`This table is not valid YAML: ${doc.errors[0]!.message.split('\n')[0]!}`)
   const raw = record(doc.toJS({ maxAliasCount: 50 }))
-  // Only the first view. Topaz shows every kind as a table.
-  const view = record(Array.isArray(raw.views) ? raw.views[0] : null)
+  // Topaz shows every kind of view as a table.
+  const views = Array.isArray(raw.views) ? raw.views.map(record) : []
+  const view = views[at] ?? views[0] ?? {}
   const names: Record<string, string> = {}
   for (const [k, v] of Object.entries(record(raw.properties))) { const { displayName } = record(v); if (typeof displayName === 'string') names[idOf(k)] = displayName }
   const order = texts(view.order).map(idOf)
@@ -53,6 +57,7 @@ export function readBase(code: string): Base {
     sort: (Array.isArray(view.sort) ? view.sort : []).map(sortOf).filter(s => s !== null),
     groupBy: view.groupBy ? sortOf(view.groupBy) : null,
     limit: Number(view.limit) > 0 ? Number(view.limit) : Infinity,
+    views: views.map((v, i) => (typeof v.name === 'string' && v.name.trim() ? v.name : t`View ${i + 1}`)),
   }
 }
 

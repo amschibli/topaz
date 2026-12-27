@@ -32,10 +32,13 @@ export function cell(v: BaseValue, id: string, source: string, host: BaseHost): 
   return linked(String(v), source, host)
 }
 
-/** Fills `el` with a table of notes, and keeps it up to date. `source` is the note it is in. */
-export function showBase(el: HTMLElement, code: string, source: string | undefined, preview = false) {
+/** The view that was chosen last, by the place of the table. A table is drawn anew whenever its note changes. */
+const chosen = new Map<string, number>()
+/** Fills `el` with a table of notes, and keeps it up to date. `source` is the note it is in. A `file` is a table of its own, and cannot be changed here. */
+export function showBase(el: HTMLElement, code: string, source: string | undefined, place: 'note' | 'preview' | 'file' = 'note') {
   el.className = 'live-list base'
   let own: Sort | null = null
+  const key = `${source}\n${place === 'file' ? '' : code}`
   let drawn = ''
   const button = (text: string, run: () => void, props: Partial<HTMLButtonElement> = {}) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text, ...props })
@@ -48,7 +51,13 @@ export function showBase(el: HTMLElement, code: string, source: string | undefin
     if (!host) return
     let base: Base
     let table
-    try { base = readBase(code); table = tableOf(base, host.files(), own) } catch (e) {
+    let at = 0
+    try {
+      base = readBase(code)
+      at = Math.min(chosen.get(key) ?? 0, Math.max(0, base.views.length - 1))
+      if (at) base = readBase(code, at)
+      table = tableOf(base, host.files(), own)
+    } catch (e) {
       if (!(e instanceof BaseProblem)) throw e
       drawn = ''
       const p = document.createElement('p')
@@ -56,16 +65,27 @@ export function showBase(el: HTMLElement, code: string, source: string | undefin
       p.textContent = e.message
       return el.replaceChildren(p)
     }
-    const now = JSON.stringify([own, table.total, table.groups.map(g => [g.name, g.rows.map(r => [r.file.path, r.cells])])])
+    const now = JSON.stringify([own, at, table.total, table.groups.map(g => [g.name, g.rows.map(r => [r.file.path, r.cells])])])
     if (now === drawn) return
     drawn = now
     const head = document.createElement('p')
     head.className = 'live-head'
-    const name = document.createElement('strong')
-    name.textContent = base.name && !/^(table|tabelle)$/i.test(base.name) ? base.name : ''
+    let name: HTMLElement
+    if (base.views.length > 1 && place !== 'preview') {
+      const select = document.createElement('select')
+      select.setAttribute('aria-label', t`View`)
+      select.append(...base.views.map((v, i) => new Option(v, String(i), false, i === at)))
+      select.addEventListener('mousedown', e => e.stopPropagation())
+      select.addEventListener('change', () => { chosen.set(key, Number(select.value)); own = null; draw(host); el.querySelector<HTMLElement>('.live-head select')?.focus() })
+      name = select
+    } else {
+      name = document.createElement('strong')
+      name.textContent = base.name && !/^(table|tabelle)$/i.test(base.name) ? base.name : ''
+    }
     const right = document.createElement('span')
     right.append(notesText(table.total))
-    if (!preview && source) right.append(' ', button(t`Change table`, () => host.edit(source, code)))
+    // The dialog only knows the first view.
+    if (place === 'note' && source && !at) right.append(' ', button(t`Change table`, () => host.edit(source, code)))
     head.append(name, right)
     const sort = own ?? base.sort[0] ?? null
     const tag = (name: string, ...children: (Node | string)[]) => { const x = document.createElement(name); x.append(...children); return x }

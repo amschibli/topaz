@@ -305,7 +305,7 @@ try {
     ]))
     await page.getByLabel('Anki deck').setInputFiles({ name: 'x.apkg', mimeType: 'application/octet-stream', buffer })
     await page.getByText('Imported 2 cards into 1 note').waitFor()
-    await eventually(() => remote(`Flashcards/Smoke${id}/Verbs.md`), new RegExp(`\\*\\*ir\\*\\* ${id}:::to go\\n<!--SR:!2030-01-01,9,210!2000-01-01,1,250-->`), 'imported note')
+    await eventually(() => remote(`Flashcards/Smoke${id}/Verbs.md`), new RegExp(`\\*\\*ir\\*\\* ${id}:::to go \\^anki-[a-z0-9]+-[a-z0-9]+\\n<!--SR:!2030-01-01,9,210!2000-01-01,1,250-->`), 'imported note')
     await page.getByLabel('Anki deck').setInputFiles({ name: 'x.apkg', mimeType: 'application/octet-stream', buffer })
     await page.getByText('nothing new to import').waitFor()
     await shot('pc-decks')

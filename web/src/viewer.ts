@@ -23,7 +23,8 @@ export function held(p: Place, picture: Size, room: Size): Place {
 /** The picture or diagram at this place, unless it belongs to a link or button. */
 function pictureAt(target: EventTarget | null): HTMLImageElement | SVGSVGElement | null {
   const el = target instanceof Element ? target : null
-  if (!el || el.closest('a, button, summary, .viewer')) return null
+  // A picture card would show what it hides.
+  if (!el || el.closest('a, button, summary, .viewer, .occlusion')) return null
   const img = el.closest<HTMLImageElement>(':is(.md-media, .md) img')
   if (img) return img.complete && img.naturalWidth ? img : null
   return el.closest('.diagram:not(.failed)')?.querySelector('svg') ?? null

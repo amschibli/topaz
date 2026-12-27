@@ -60,7 +60,8 @@ function mergeSchedules(mine: string, base: string | undefined, theirs: string):
   if (!m || !t || mine.replace(SCHEDULE, '') !== theirs.replace(SCHEDULE, '')) return null
   const split = (s: string | undefined) => (s ?? '').split('!').filter(Boolean)
   const [ms, bs, ts] = [split(m[1]), split(base && SCHEDULE.exec(base)?.[1]), split(t[1])]
-  const due = (s: string) => /^(\d{4}-\d\d-\d\d),[\d.]+,\d+$/.exec(s)?.[1]
+  // FSRS writes the exact time.
+  const due = (s: string) => (/^(\d{4}-\d\d-\d\d),[\d.]+,\d+$/.exec(s) ?? /^fsrs,(\d{4}-\d\d-\d\dT[\d:.]+Z)(?:,[\d.e-]+){7},(?:[\dT:.-]+Z|-)$/.exec(s))?.[1]
   const out: string[] = []
   for (let i = 0; i < Math.max(ms.length, ts.length); i++) {
     const [a, b, c] = [ms[i], bs[i], ts[i]]

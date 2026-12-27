@@ -148,7 +148,7 @@ it('leaves out names that lead out of the folder', async () => {
 })
 
 describe('harmful Anki decks', () => {
-  const NOTES = "CREATE TABLE notes (id, mid, flds); INSERT INTO notes VALUES (1, 1, 'q' || char(31) || 'a');"
+  const NOTES = "CREATE TABLE notes (id, guid, mid, flds); INSERT INTO notes VALUES (1, 'g', 1, 'q' || char(31) || 'a');"
   function deck(notes: string, files: Record<string, Uint8Array> = {}, media: Record<string, string> = {}): Uint8Array {
     const path = join(dir, 'deck.db')
     rmSync(path, { force: true })
@@ -164,7 +164,7 @@ describe('harmful Anki decks', () => {
     expect(() => readApkg(deck(`CREATE VIEW notes AS ${endless}`))).toThrow('could not be read')
     // The kind that is written down can be wrong. What counts is what the database makes of it.
     expect(() => readApkg(deck(`${NOTES} CREATE VIEW other AS ${endless};`))).toThrow('could not be read')
-    expect(() => readApkg(deck("CREATE TABLE notes (id, mid, flds AS (hex(zeroblob(100000000)))); INSERT INTO notes VALUES (1, 1);"))).toThrow('could not be read')
+    expect(() => readApkg(deck("CREATE TABLE notes (id, guid, mid, flds AS (hex(zeroblob(100000000)))); INSERT INTO notes VALUES (1, 'g', 1);"))).toThrow('could not be read')
   })
   it('cannot fill the memory', () => {
     const zeros = new Uint8Array(90 * 2 ** 20)
@@ -179,7 +179,7 @@ describe('harmful Anki decks', () => {
   })
   it('are read quickly if a picture has no end', () => {
     const from = performance.now()
-    readApkg(deck("CREATE TABLE notes (id, mid, flds); INSERT INTO notes VALUES (1, 1, replace(hex(zeroblob(100000)), '00', '<img src') || replace(hex(zeroblob(100000)), '00', '[sound:'));"))
+    readApkg(deck("CREATE TABLE notes (id, guid, mid, flds); INSERT INTO notes VALUES (1, 'g', 1, replace(hex(zeroblob(100000)), '00', '<img src') || replace(hex(zeroblob(100000)), '00', '[sound:'));"))
     expect(performance.now() - from).toBeLessThan(2500)
   })
 })

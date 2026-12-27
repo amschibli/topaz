@@ -7,7 +7,10 @@ import { t } from '../i18n.ts'
 import type { CardSettings } from './settings.ts'
 
 export type Rating = 'again' | 'hard' | 'good' | 'easy'
-export interface Schedule { due: string; interval: number; ease: number }
+/** What FSRS knows about a card. `at` is the exact time when it is due. */
+export interface FsrsState { at: string; stability: number; difficulty: number; state: number; reps: number; lapses: number; steps: number; last: string | null }
+/** With FSRS, `ease` stands for the difficulty, so that everything else can go on with it. */
+export interface Schedule { due: string; interval: number; ease: number; fsrs?: FsrsState }
 
 /** "2026-12-25" in local time. Before `startOfDay` it is still yesterday. */
 export function today(startOfDay = '00:00:00', now = new Date()): string {
@@ -68,6 +71,11 @@ export function initialEase(eases: number[], noteEase: number | null, s: CardSet
   return ease ? Math.round(ease) : s.baseEase
 }
 
+/** When a card comes again, for the buttons. */
+export function waitText(s: Schedule, now = Date.now()): string {
+  const minutes = s.fsrs && s.interval < 1 ? Math.round((Date.parse(s.fsrs.at) - now) / 60_000) : 0
+  return minutes > 0 && minutes < 60 ? t`${minutes} min` : intervalText(s.interval)
+}
 export function intervalText(days: number): string {
   if (days === 0) return t`today`
   const months = Math.round(days / 3.04375) / 10

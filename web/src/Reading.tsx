@@ -10,7 +10,8 @@ import type { Vault } from './vault.ts'
 
 /** A note as finished text, without anything that only matters for writing. */
 export function readingHtml(text: string, links: Parameters<typeof render>[1]): string {
-  const body = withoutComments(splitFrontmatter(text).body)
+  // The id of a card from Anki only matters for the next import.
+  const body = withoutComments(splitFrontmatter(text).body).replace(/ \^anki-[a-z0-9]+-[a-z0-9]+$/gm, '')
   return render(body, links).replace(/<li>(\s*<p>)?\s*\[([ xX!-])\]\s/g, (_, p: string | undefined, mark: string) =>
     `<li class="task-item">${p ?? ''}${mark === '!' ? `<span class="step-mark failed" role="img" aria-label="${t`with a problem`}">!</span>` : mark === '-' ? `<span class="step-mark skipped" role="img" aria-label="${t`skipped`}">–</span>` : `<input type="checkbox" disabled${mark === ' ' ? '' : ' checked'}>`} `)
 }

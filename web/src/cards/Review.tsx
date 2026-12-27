@@ -16,7 +16,7 @@ import { planLimit } from '../learn/plans.ts'
 import { countReview, syncReviews, useReviewCounts } from './log.ts'
 import { render } from './markdown.ts'
 import { compareAnswer, expectedAnswer, type Comparison, type Piece } from './typed.ts'
-import { intervalText, type Rating } from './schedule.ts'
+import { waitText, type Rating } from './schedule.ts'
 import { canListen } from '../voice.ts'
 import type { CardConfig } from './useCardSettings.ts'
 
@@ -79,14 +79,17 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
 
   const rate = useCallback((r: Rating) => {
     if (!turn || !item || !s) return
-    const undo = answer(vault, item, turn.next[r], s)
+    // The time counts from the answer on, and not from when the card was shown.
+    const next = turnFor(vault, item, s, day)?.next[r] ?? turn.next[r]
+    const undo = answer(vault, item, next, s)
     const seconds = secondsFor(since.current, Date.now())
     reset()
     if (!undo) return
     countReview(dbName, day, r === 'again', 1, seconds)
     setHistory(h => [...h, { undo, queue: queue!.slice(at), again: r === 'again' }])
     const rest = queue!.slice(at + 1).filter(x => !(s.burySiblingCards && x.q === item.q))
-    setQueue(r === 'again' ? [...rest, item] : rest)
+    // With FSRS, a new card comes several times on its first day.
+    setQueue(next.due <= day ? [...rest, item] : rest)
   }, [vault, dbName, day, item, turn, queue, at, s])
   const undo = useCallback(() => {
     const last = history.at(-1)
@@ -185,7 +188,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
               )}
               <div className="ratings">
                 {RATINGS.map(([r, label], i) => (
-                  <button key={r} className={r} onClick={() => rate(r)} title={String(i + 1)}>{label}{showIntervals && <small>{intervalText(next[r].interval)}</small>}</button>
+                  <button key={r} className={r} onClick={() => rate(r)} title={String(i + 1)}>{label}{showIntervals && <small>{waitText(next[r])}</small>}</button>
                 ))}
               </div>
             </>

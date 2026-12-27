@@ -1,5 +1,6 @@
 import { speakable } from '../voice.ts'
 import { cardOf, inDeck, type Item } from './deck.ts'
+import { readOcclusion } from './occlusion.ts'
 import { CLOZE, type Question } from './parse.ts'
 import { expectedAnswer } from './typed.ts'
 
@@ -36,7 +37,7 @@ const heard = (s: string) => /[\p{L}\p{N}]/u.test(speakable(s))
 export function listenQueue(questions: Question[], deck: string, day: string, which: Which, count: number, random = Math.random): Item[] {
   let items = questions.filter(q => inDeck(q, deck)).flatMap(q => q.cards.map((_, index): Item => ({ q, index }))).filter(i => {
     const c = cardOf(i)
-    if (c.locked || (which === 'learned' && !c.schedule)) return false
+    if (c.locked || readOcclusion(c.front) || (which === 'learned' && !c.schedule)) return false
     const s = spokenCard(i)
     return heard(s.question) && heard(s.answer)
   })

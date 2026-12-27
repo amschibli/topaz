@@ -4,10 +4,11 @@
  * Parsing rules adapted from https://github.com/st3v3nmw/obsidian-spaced-repetition, MIT License,
  * Copyright (c) 2021 - 2024 Stephen Mwangi.
  */
-import { ClozeCrafter } from 'clozecraft'
+import { ClozeCrafter, ClozeTypeEnum } from 'clozecraft'
 import { folderOf } from '../links.ts'
 import { frontmatterLines, frontmatterTags, inlineTags } from '../meta.ts'
 import { maskMath, splitMath } from './math.ts'
+import { readFsrs, writeFsrs } from './fsrs.ts'
 import type { Schedule } from './schedule.ts'
 import type { CardSettings } from './settings.ts'
 
@@ -55,6 +56,11 @@ function crafter(s: CardSettings): ClozeCrafter {
   if (!c) crafters.set(key, (c = new ClozeCrafter(s.clozePatterns)))
   return c
 }
+
+/** An id of Obsidian at the end of a paragraph. */
+const BLOCK_ID = / \^[a-zA-Z0-9-]+$/
+export const blockId = (key: string) => BLOCK_ID.exec(key)?.[0].slice(2) ?? ''
+export const withoutId = (key: string) => key.replace(BLOCK_ID, '')
 
 interface Raw { type: QuestionType; text: string; first: number; last: number }
 
@@ -164,12 +170,26 @@ function expand(type: QuestionType, question: string, s: CardSettings): { front:
   return type.endsWith('reversed') ? [{ front, back }, { front: back, back: front }] : [{ front, back }]
 }
 
+/** A sentence with blanks in which each blank is written by `mark`, with its number from 1 on. Null if one blank belongs to several cards. */
+export function markClozes(key: string, s: CardSettings, mark: (n: number, answer: string, hint: string) => string): { text: string; numbers: number[] } | null {
+  const { text, restore } = maskMath(withoutId(key).replace(/^\s*#[^\s#]+\s*/, ''))
+  const note = crafter(s).createClozeNote(text)
+  if (!note || note.clozeType === ClozeTypeEnum.OVERLAPPING) return null
+  const blanks = (note as unknown as { _clozeDeletions: { raw: string; answer: string; hint?: string; seq: number }[] })._clozeDeletions
+  // Numbers may have gaps here, but not in Anki.
+  const numbers = [...new Set(blanks.map(b => b.seq))].sort((a, b) => a - b)
+  return { text: restore(blanks.reduce((x, b) => x.replace(b.raw, () => mark(numbers.indexOf(b.seq) + 1, b.answer, b.hint ?? '')), text)), numbers }
+}
+
 const segments = (comment: string) => comment.split('!').map(x => x.trim()).filter(Boolean)
 
-function readSegment(segment: string | undefined): Pick<Card, 'schedule' | 'locked'> {
+function readSegment(segment: string | undefined, s: CardSettings): Pick<Card, 'schedule' | 'locked'> {
   if (segment === undefined) return { schedule: null, locked: null }
   const suspended = segment.endsWith(',suspended')
-  const m = /^(\d{4}-\d\d-\d\d),(\d+(?:\.\d+)?),(\d+)$/.exec(suspended ? segment.slice(0, -',suspended'.length) : segment)
+  const own = suspended ? segment.slice(0, -',suspended'.length) : segment
+  const fsrs = own.startsWith('fsrs,') ? readFsrs(own, s.startOfDay) : null
+  if (fsrs) return { schedule: fsrs, locked: suspended ? 'suspended' : null }
+  const m = /^(\d{4}-\d\d-\d\d),(\d+(?:\.\d+)?),(\d+)$/.exec(own)
   if (!m) return { schedule: null, locked: suspended ? 'suspended' : 'unknown' }
   return {
     schedule: m[1] === NEW_DATE ? null : { due: m[1]!, interval: Number(m[2]), ease: Number(m[3]) },
@@ -266,7 +286,7 @@ export function parseNote(path: string, text: string, s: CardSettings): Question
   const inChapters: Question[] = []
   for (const r of raws) {
     const key = withoutSchedule(r.text)
-    let body = key.replace(/ \^[a-zA-Z0-9-]+$/, '')
+    let body = withoutId(key)
     let decks: string[] = []
     const own = /^\s*(#[^\s#]+)/.exec(body)
     if (own) {
@@ -287,7 +307,7 @@ export function parseNote(path: string, text: string, s: CardSettings): Question
     out.push({
       path, type: r.type, key, nth, decks, headings: headingsAt(lines, r.first),
       from: starts[r.first]!, to: starts[r.last]! + lines[r.last]!.length + (r.last === 0 && text.startsWith('\uFEFF') ? 1 : 0),
-      cards: expand(r.type, body, s).map((c, i) => ({ ...c, ...readSegment(found[i]), ...(foreign && { locked: 'unknown' as const }) })),
+      cards: expand(r.type, body, s).map((c, i) => ({ ...c, ...readSegment(found[i], s), ...(foreign && { locked: 'unknown' as const }) })),
     })
     if (!tagged) inChapters.push(out.at(-1)!)
   }
@@ -323,27 +343,67 @@ export function locate(text: string, q: Pick<Question, 'path' | 'key' | 'nth'>, 
   return parseNote(q.path, text, s).find(x => x.key === q.key && x.nth === q.nth) ?? null
 }
 
+/** The text of a question with the comment that holds its schedules, where the settings of the plugin want it. `after` is what follows it in the note. */
+function addComment(raw: string, comment: string, after: string, nl: string, s: CardSettings): string {
+  const body = raw.trimEnd()
+  const afterCode = body.endsWith('```')
+  if (s.useCalloutsForSchedulingComments) {
+    const below = after.split(/\r?\n/)[1]
+    const gap = below?.trim() && !body.trimStart().startsWith('>') ? nl : ''
+    return `${body}${nl}${CALLOUT} ${nl}> ${comment}${gap}`
+  }
+  if (s.cardCommentOnSameLine && !afterCode) {
+    const id = BLOCK_ID.exec(body)
+    return id ? `${body.slice(0, id.index)} ${comment}${id[0]}` : `${body} ${comment}`
+  }
+  return `${body}${nl}${comment}`
+}
+
+/**
+ * Gives questions of a note another text. The schedules of their cards stay, also of those that Topaz does not know.
+ * Null if something else than the text of a question would change.
+ */
+export function rewriteQuestions(path: string, text: string, changes: { q: Question; body: string }[], s: CardSettings): string | null {
+  const nl = text.includes('\r\n') ? '\r\n' : '\n'
+  let next = text
+  for (const { q, body } of [...changes].sort((a, b) => b.q.from - a.q.from)) {
+    const raw = text.slice(q.from, q.to).replaceAll('\r\n', '\n')
+    // Something in between, such as a comment, is not part of the question. It must not get lost.
+    if (withoutSchedule(raw.split('\n').map(l => l.trimEnd()).join('\n')).replace(/^\uFEFF/, '') !== q.key.split('\n').map(l => l.trimEnd()).join('\n')) return null
+    const comment = COMMENT.exec(raw)?.[0]
+    const put = body.replaceAll('\n', nl)
+    next = next.slice(0, q.from) + (comment ? addComment(put, comment, text.slice(q.to), nl, s) : put) + next.slice(q.to)
+  }
+  const read = parseNote(path, next, s)
+  const before = parseNote(path, text, s)
+  const wanted = new Map(changes.map(c => [before.findIndex(q => q.from === c.q.from), c.body]))
+  return read.length === before.length && read.every((q, i) => q.key === (wanted.get(i) ?? before[i]!.key)) ? next : null
+}
+
+/**
+ * Gives a question other cards. `was` says for each new card which one it was before, or null, so that each keeps its schedule.
+ * Null if something in between would get lost.
+ */
+export function replaceQuestion(path: string, text: string, q: Question, body: string, was: (number | null)[], s: CardSettings): string | null {
+  const nl = text.includes('\r\n') ? '\r\n' : '\n'
+  const raw = text.slice(q.from, q.to).replaceAll('\r\n', '\n')
+  if (withoutSchedule(raw.split('\n').map(l => l.trimEnd()).join('\n')).replace(/^\uFEFF/, '') !== q.key.split('\n').map(l => l.trimEnd()).join('\n')) return null
+  const old = segments(COMMENT.exec(raw)?.[1] ?? '')
+  const all = was.map(i => (i === null ? undefined : old[i]) ?? `${NEW_DATE},1,${s.baseEase}`)
+  const put = body.replaceAll('\n', nl)
+  const next = text.slice(0, q.from) + (old.length ? addComment(put, `<!--SR:${all.map(x => '!' + x).join('')}-->`, text.slice(q.to), nl, s) : put) + text.slice(q.to)
+  return parseNote(path, next, s).length === parseNote(path, text, s).length ? next : null
+}
+
 /** Puts the new schedule of one card into the note. Everything else stays exactly as it is. */
 export function writeSchedule(text: string, q: Question, index: number, next: Schedule, s: CardSettings): string {
   const raw = text.slice(q.from, q.to)
   const all = segments(COMMENT.exec(raw)?.[1] ?? '')
   while (all.length < q.cards.length) all.push(`${NEW_DATE},1,${s.baseEase}`)
-  all[index] = `${next.due},${next.interval},${next.ease}`
+  all[index] = next.fsrs ? writeFsrs({ ...next, fsrs: next.fsrs }) : `${next.due},${next.interval},${next.ease}`
   const comment = `<!--SR:${all.map(x => '!' + x).join('')}-->`
   const put = (r: string) => text.slice(0, q.from) + r + text.slice(q.to)
   if (COMMENT.test(raw)) return put(raw.replace(COMMENT, () => comment))
 
-  const nl = /\r\n/.test(text) ? '\r\n' : '\n'
-  const body = raw.trimEnd()
-  const afterCode = body.endsWith('```')
-  if (s.useCalloutsForSchedulingComments) {
-    const below = text.slice(q.to).split(/\r?\n/)[1]
-    const gap = below?.trim() && !body.trimStart().startsWith('>') ? nl : ''
-    return put(`${body}${nl}${CALLOUT} ${nl}> ${comment}${gap}`)
-  }
-  if (s.cardCommentOnSameLine && !afterCode) {
-    const id = / \^[a-zA-Z0-9-]+$/.exec(body)
-    return put(id ? `${body.slice(0, id.index)} ${comment}${id[0]}` : `${body} ${comment}`)
-  }
-  return put(`${body}${nl}${comment}`)
+  return put(addComment(raw, comment, text.slice(q.to), /\r\n/.test(text) ? '\r\n' : '\n', s))
 }

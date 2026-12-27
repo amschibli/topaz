@@ -25,7 +25,7 @@ export function TableDialog({ code, files: readFiles, folders, tags, onSave, onC
   useEffect(() => { ref.current!.showModal() }, [])
   const known = useMemo(() => knownProperties(f, files), [f.folder, f.tag, f.rule, files])
   const text = useMemo(() => writeBase(f, code ?? ''), [f, code])
-  useEffect(() => { const el = document.createElement('div'); preview.current!.replaceChildren(el); showBase(el, text, '', true) }, [text])
+  useEffect(() => { const el = document.createElement('div'); preview.current!.replaceChildren(el); showBase(el, text, '', 'preview') }, [text])
   const others = [...known.map(p => p.key), ...OF_FILES].filter(id => !f.columns.some(c => c.toLowerCase() === id.toLowerCase()))
   const move = (i: number, by: number) => { const list = [...f.columns]; const [x] = list.splice(i, 1); list.splice(i + by, 0, x!); change({ columns: list }) }
   const countOf = (id: string) => known.find(p => p.key === id)?.count

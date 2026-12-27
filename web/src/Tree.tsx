@@ -1,9 +1,9 @@
-import { BookText, ChevronRight, FileText, Presentation, Square, SquareCheck, SquareMinus } from 'lucide-react'
+import { BookText, ChevronRight, FileText, Presentation, Shapes, Square, SquareCheck, SquareMinus, Table2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import { ContextMenu, menuAt, type MenuAt, type MenuItem } from './ContextMenu.tsx'
 import { isInside, type FileActions } from './files.ts'
 import { t } from './i18n.ts'
-import { folderOf, isDocument, isEditable, isPdf, isSlides, nameOf } from './links.ts'
+import { folderOf, isBase, isCanvas, isEditable, isPage, isPdf, isSlides, nameOf } from './links.ts'
 import { howOf, isPhone, type How } from './screen.ts'
 import { useSettings } from './settings/store.ts'
 import type { Vault } from './vault.ts'
@@ -38,7 +38,7 @@ export function MarkBox({ state }: { state: boolean | 'some' }) {
 
 /** What can be done with a note or file, for the menu of the right mouse button or a long press. */
 export function fileMenu(path: string, files: FileActions, onOpen: Props['onOpen'], onStart: Marks['onStart']): MenuItem[] {
-  const note = !isDocument(path)
+  const note = !isPage(path)
   return [
     ...(isPhone() ? [] : [{ name: t`Open in a new tab`, run: () => onOpen(path, {}, 'tab') }, { name: t`Open beside`, run: () => onOpen(path, {}, 'beside') }]),
     ...(files.inNextcloud && !/\.md$/i.test(path) ? [{ name: isEditable(path) ? t`Edit in Nextcloud` : t`Open in Nextcloud`, run: () => files.inNextcloud!(path) }] : []),
@@ -73,7 +73,7 @@ export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, o
     at('')
     for (const f of vault.folders) at(f)
     for (const path of vault.notes.keys()) at(folderOf(path)).files.push(path)
-    for (const path of vault.files.keys()) if (isDocument(path)) at(folderOf(path)).files.push(path)
+    for (const path of vault.files.keys()) if (isPage(path)) at(folderOf(path)).files.push(path)
     return map
   }, [vault, version])
   const within = (folder: string): string[] => { const e = children.get(folder)!; return [...e.files, ...[...e.folders].flatMap(within)] }
@@ -135,6 +135,7 @@ export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, o
       { name: t`Rename`, run: () => files.askRenameFolder(folder) },
       { name: t`Move to folder…`, run: () => files.askMoveFolder(folder) },
       ...(within(folder).length ? [{ name: t`Select everything in it`, run: () => { onStart(); onMark(within(folder), true); setShown(s => new Set(s).add(folder)) } }] : []),
+      ...(within(folder).some(p => vault.notes.has(p)) ? [{ name: t`Share by link`, run: () => files.shareFolder(folder) }] : []),
       ...(offline === null ? [] : [{ name: t`Images and files also offline`, checked: offline, run: () => files.toggleOffline(folder) }]),
       { name: t`Delete`, run: () => files.removeFolder(folder), danger: true },
     ]
@@ -173,7 +174,7 @@ export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, o
               <button className="file" {...(marked ? { role: 'checkbox', 'aria-checked': on } : { 'aria-current': path === openPath ? 'page' as const : undefined })}
                 draggable={movable} onDragStart={drag({ paths: on ? [...marked!] : [path] }, `[[${vault.links.linkText(path, '')}]]`)} onDragEnd={leave}
                 onClick={click} onAuxClick={e => { if (e.button === 1) onOpen(path, {}, 'tab') }}
-                onContextMenu={e => setMenu(menuAt(e, nameOf(path), fileMenu(path, files, onOpen, onStart)))}>{marked && <MarkBox state={on} />}{isDocument(path) && <DocumentIcon path={path} />}{nameOf(path)}</button>
+                onContextMenu={e => setMenu(menuAt(e, nameOf(path), fileMenu(path, files, onOpen, onStart)))}>{marked && <MarkBox state={on} />}{isPage(path) && <DocumentIcon path={path} />}{nameOf(path)}</button>
             </li>
           )
         })}
@@ -188,4 +189,4 @@ export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, o
   )
 }
 
-export const DocumentIcon = ({ path }: { path: string }) => (isPdf(path) ? <BookText /> : isSlides(path) ? <Presentation /> : <FileText />)
+export const DocumentIcon = ({ path }: { path: string }) => (isPdf(path) ? <BookText /> : isSlides(path) ? <Presentation /> : isBase(path) ? <Table2 /> : isCanvas(path) ? <Shapes /> : <FileText />)
