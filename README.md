@@ -3,25 +3,24 @@
 # Topaz
 
 A self-hosted app for Markdown notes, flashcards and your day, in the browser, on the PC and on the phone. The notes are plain files in a folder
-on Topaz's own server, on Nextcloud, or on another WebDAV server.
+on Topaz's own server or on a WebDAV server.
 
 - **Notes** with links, tags, search, graph, tables, diagrams, templates and version history. They also work offline.
-- **Flashcards** with spaced repetition, written in the notes themselves, and exam plans. Anki decks can be imported and exported.
-- **Calendar, tasks and boards**, with the calendars of Nextcloud and other CalDAV servers.
+- **Flashcards** with spaced repetition, written in the notes themselves, and exam plans. Anki decks and tables with cards can be imported and exported.
+- **Calendar, tasks and boards**, with your calendars from CalDAV servers.
 - **AI if you want it**: Claude, Gemini, OpenAI, Ollama or a server of your own. It answers questions about your notes and changes nothing without your approval.
 - **PDFs** to read, quote, highlight, draw and write in. The marks are in the file, so other programs show them too.
-- **Works with** Nextcloud Tasks and OnlyOffice, LanguageTool, GitHub, GitLab, Forgejo and your mailbox, if you want it.
+- **Works with** the task app of your phone, LanguageTool, GitHub, GitLab, Forgejo and your mailbox, if you want it.
 - **For IT work**: runbooks, commands with placeholders, lines from scripts into your notes, and access for AI tools over MCP.
 - **Your own tools:** scripts and services as commands, and MCP servers for the AI.
 - In English and German.
 
-**Neither Nextcloud nor Obsidian is needed.** Topaz can keep the notes itself, and you can start empty or upload a folder. It only writes everything in the same
-way as Obsidian, so that you *can* open the same folder there too, or move your notes there one day. Where this page mentions Obsidian or one
-of its plugins, it is about that format.
+**Nothing else is needed.** Topaz can keep the notes itself, and you can start empty or upload a folder. They stay plain Markdown files, so you can open them
+with other programs such as Obsidian too, or move them there one day. [Topaz with other programs](docs/integrations.md) says what works together, and how to bring your notes and cards along.
 
 ## Try it
 
-With made-up notes, without Nextcloud. Needs Node 24:
+With made-up notes. Needs Node 24:
 
     npm install
     npm run demo
@@ -47,7 +46,7 @@ The last command shows the setup code.
 Open `http://localhost:18000` on the same computer and enter the setup code. Then choose where your notes are:
 
 - **On this server**: Topaz keeps them itself, and nothing else is needed. Start empty, or upload your files and folders.
-- **Nextcloud** or **another WebDAV server**: connect the folder with your notes; use a copy of it while you try Topaz out.
+- **A WebDAV server**, such as Nextcloud: connect the folder with your notes; use a copy of it while you try Topaz out.
 
 ### Uploading files and folders
 
@@ -55,7 +54,7 @@ The upload button at the top of the sidebar takes files or a whole folder with e
 long press), and on a PC you can drag files and folders into the sidebar. This works wherever your notes are.
 
 - Notes and files that are there already stay as they are. So you can upload the same folder again after an interruption.
-- Hidden files and folders such as `.git` and `.obsidian` are left out, and so are empty files, files over 200 MB and notes that are not UTF-8 text. Topaz says how many.
+- Hidden files and folders such as `.git` are left out, and so are empty files, files over 200 MB and notes that are not UTF-8 text. Topaz says how many.
 - Signs that names cannot have in a vault, such as `:` or `#`, become `-`.
 - Some phones only offer single files.
 
@@ -63,7 +62,7 @@ long press), and on a PC you can drag files and folders into the sidebar. This w
 
 They are plain files in `files/1` in the data folder of Topaz, which is `/data/files/1` in the Docker volume `topaz_data`. Programs on the server may change them there, too; Topaz
 notices it with the next sync. **`docker compose down -v` deletes this volume, and the notes with it.** The nightly backup contains them, but is in the same volume, so
-set up an [encrypted copy in another place](#encrypted-copy-in-another-place). Without Nextcloud, calendars come from a CalDAV account or a link (Settings → Calendar), and **Edit in Nextcloud** is not there.
+set up an [encrypted copy in another place](#encrypted-copy-in-another-place). Calendars then come from a CalDAV account or a link (Settings → Calendar).
 
 **Settings → Sync → Connect another vault** changes the place later. The notes do not move by themselves: download them as a ZIP before, unpack it, and upload the folder after.
 
@@ -86,14 +85,14 @@ Safari). Chrome sends the recording to Google to turn it into text. The answer i
 Each night between 2 and 5 o'clock (UTC in Docker), the server copies into `/data/backups/YYYY-MM-DD`:
 
 - `topaz.db` and `secret.key`: accounts, settings, old versions of notes, and the key that unlocks them
-- `vault-1.zip`: the notes and files of the vault, without hidden folders such as `.obsidian`
+- `vault-1.zip`: the notes and files of the vault, without hidden folders
 
 It then opens the copy and reads every file in it back. Only a copy without a mistake counts, and the newest seven stay. If there was no
 good one for two days, Topaz says so when you open it, and by push message on devices with reminders. **Settings → Sync** shows the
 last backup and makes one at once; there you can also leave out images and other files. Seven copies of a vault need space: for a large
 one, choose fewer with `TOPAZ_BACKUP_KEEP`, or `BACKUP_KEEP` in `deploy/deploy.conf`.
 
-**These copies are on the same disk as Topaz.** They help if notes get lost in Nextcloud or an update goes wrong, not if the disk
+**These copies are on the same disk as Topaz.** They help if notes get lost or an update goes wrong, not if the disk
 breaks. So set up an encrypted copy in another place (below), include the Docker volume in the backup of your server, or fetch them regularly from
 another machine, here with the folder that the deploy script uses:
 
@@ -108,13 +107,13 @@ Whoever has these files can read all notes and use the stored passwords. Keep th
     docker compose start
 
 Everyone has to log in again. The tests run these two commands with made-up data (`server/test/restore.test.ts`). Without
-Docker, stop Topaz and do the same in the folder with the data. For lost notes, unpack `vault-1.zip` and copy what you need back into the folder in Nextcloud, or upload the unpacked folder in Topaz if the notes are on its server. For a single
+Docker, stop Topaz and do the same in the folder with the data. For lost notes, unpack `vault-1.zip` and copy what you need back into the folder on your WebDAV server, or upload the unpacked folder in Topaz if the notes are on its server. For a single
 note, the version history is quicker.
 
 ### Encrypted copy in another place
 
-**Settings → Sync → Encrypted copy in another place** sends each backup, or one a week, to a folder in the Nextcloud with your notes, in another
-Nextcloud, or on any WebDAV server. Another server is safer, because the first could be gone together with the notes. The folder must not be among
+**Settings → Sync → Encrypted copy in another place** sends each backup, or one a week, to a folder on the server with your notes,
+or on any other WebDAV server. Another server is safer, because the first could be gone together with the notes. The folder must not be among
 the notes, unless its name starts with a dot.
 
 - The server encrypts the backup with your passphrase before it sends it, then fetches the copy and opens it once. Only then are older ones removed.
@@ -155,8 +154,8 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   The time can be changed or the history turned off in Settings → Sync. The versions are encrypted in `topaz.db`. Changes made in
   other apps are not recorded, except for what a merge in Topaz replaces.
 - A note deleted in Topaz can be brought back with **Undo**, or later with the command **Deleted notes**.
-- **Download as ZIP** (Settings → Sync) saves all notes and files as they are in the vault, up to 4 GB. Hidden folders such as
-  `.obsidian` are left out.
+- **Download as ZIP** (Settings → Sync) saves all notes and files as they are in the vault, up to 4 GB. Hidden folders
+  are left out.
 - **Two notes side by side** (Alt+B, or the button above a note): for example a runbook on the left and your log on the right. Drag the line
   between them. Ctrl+click on a note in the sidebar opens it in a **tab**; in the list of Ctrl+P, Ctrl+Enter does that and Alt+Enter
   opens it beside. Tabs and halves are kept per device. A phone shows one note at a time.
@@ -172,16 +171,15 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 - **Passkeys** (Settings → Account): log in with a fingerprint, your face or a PIN. The password keeps working. Passkeys belong to the
   address of Topaz: after a change of its name, new ones are needed. They don't work with an IP address or without HTTPS.
 - **Language** (Settings → Appearance): English or German as written in Switzerland. By default it follows the browser. Month names in
-  daily note names (`MMMM`) are always English. If your Obsidian runs in German, use a date format with numbers only, or both apps
-  would look for different notes.
-- Daily notes, templates and attachments follow Obsidian's settings, unless you turn on **Use my own settings**. Topaz never
-  writes to `.obsidian`.
+  daily note names (`MMMM`) are always English.
+- Daily notes, templates and attachments follow the settings of Obsidian if your vault has them ([more](docs/integrations.md)), unless you turn on
+  **Use my own settings**.
 
 ## Notes
 
 - **Type `/`** at the start of a line or after a space for a menu: table, task, code block, callout, date, template, picture and more.
   Keep typing to narrow it down. On the phone the first button above the keyboard opens the same menu.
-- **Highlight** text with Ctrl+Shift+H, or with the pen above the selection or in the bar on the phone. It is written as `==text==`, as Obsidian does it. The buttons above a
+- **Highlight** text with Ctrl+Shift+H, or with the pen above the selection or in the bar on the phone. It is written as `==text==`. The buttons above a
   selection can be turned off in Settings → Editor. In a note with the tag for flashcards, a highlighted word also becomes a card with a gap; Topaz says so the first time.
 - **Collapse** headings, long lists and code with the arrow in front of them, or with Alt+Z for all. Each device remembers it; the text of
   the note stays as it is.
@@ -221,7 +219,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   blocks of this note**.
 - With a small model on a server of your own, the search also finds notes that say the same in other words: see [Search by meaning](#search-by-meaning).
 - **Saved searches:** "Save this search" below the results keeps a search in the sidebar. To show one as a live list inside a note, write
-  it into a block (Obsidian shows a similar list for it, but does not know `changed:`, `after:` and `before:`):
+  it into a block:
 
       ```query
       tag:server changed:7d
@@ -229,7 +227,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 - **Tables from notes** list notes with their properties, for example all servers with address, system and last update. Give the notes
   properties at the top (`ip: 10.0.0.5`), then type `/` in an overview and choose **Table from notes…**: which folder or tag, which columns,
   how to sort. The table follows every change; a click on a column sorts it for the moment, and numbers in addresses are sorted by size.
-  It is a `base` block in the format of Obsidian's Bases, which shows the same table there. Written by hand it can do more, such as filters,
+  It is a `base` block. Written by hand it can do more, such as filters,
   formulas and groups:
 
       ```base
@@ -244,7 +242,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 
   Topaz knows the usual functions and says so if it does not know one. If there are several views, you choose one above the table; cards and lists are also shown
   as a table. Files that end with `.base` open like notes, to look at. **Change table** is only for blocks in notes, and for their first view.
-- **Canvas:** the `.canvas` files of Obsidian open too, with their cards, notes, pictures, groups and arrows. Drag to move, Ctrl and the mouse wheel to zoom. They can
+- **Canvas:** `.canvas` files open too, with their cards, notes, pictures, groups and arrows. Drag to move, Ctrl and the mouse wheel to zoom. They can
   only be looked at. Web pages in them are shown as a link. If you rename a note in Topaz, a canvas that shows it still has the old name.
 - **Save web pages** as clean notes: pull the button **Save to Topaz** (Settings, Notes) into the bookmarks bar. On any page, a click opens
   the article as a note, without menus and advertising, with its code, tables and formulas, and with address, author and date as
@@ -255,7 +253,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   a menu for a note or folder: rename, move, pin, delete, or make something new in it. The button **Select several** adds check boxes: move,
   tag or delete them all at once; Shift+click takes everything in between, and the box of a folder all that is in it. Links to moved
   notes, pictures and PDFs are updated, and moving, tagging and deleting notes can be undone. Deleted files other than notes can only
-  come from the deleted files of Nextcloud.
+  come back from the server that keeps them, or from a backup.
 - **Tags** in the sidebar lists all tags.
 - **Embedded notes**: `![[Note]]`, `![[Note#Heading]]` and `![[Note#^block]]` on a line of their own show that text in place, up to
   three levels deep. Click the title to open the note, or move the cursor to the line to edit the link.
@@ -265,7 +263,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   again. From far away only the notes with the most links show their name; come closer for more. The notes float gently, which you can turn
   off in Settings → Appearance. With more than 1,500 notes, or if your device asks for less motion, they rest.
 - **Today's note** (Alt+D) opens the daily note, and **Insert template** is in the menu of a note. Folder, date format and template come
-  from Obsidian's own settings (`daily-notes.json`, `templates.json`). `{{title}}`, `{{date}}`, `{{time}}` and `{{date:YYYY}}`
+  from the settings. `{{title}}`, `{{date}}`, `{{time}}` and `{{date:YYYY}}`
   are filled in; commands of the Templater plugin are not. The command **Add templates for servers, runbooks, incidents, changes and
   decisions** puts five ready-made ones in the folder of templates; it never replaces a note.
 - Code blocks have colors for about 140 languages (`` ```bash ``, `yaml`, `json`, `python`, `sql`, `nginx`, `dockerfile`, `diff` …) and a
@@ -273,14 +271,12 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   takes them from properties of the note with the same name, and keeps what you type until Topaz is closed. `{{ with spaces }}`, as in
   Ansible, is left alone.
 - A note that seems to contain a password, private key or token shows a warning. **Clean up** lists all of them.
-- **Images and files** can be pasted, dropped or chosen from the menu. They go to the attachment folder set in Obsidian and never
+- **Images and files** can be pasted, dropped or chosen from the menu. They go to the folder for attachments and never
   overwrite a file, up to 200 MB each. Without a connection they wait on the device. Images from the internet are not loaded, because that would tell their server when you read a note.
 - **Photos are made smaller** when you add them: to 2560 pixels on the longer side, as JPEG. That also removes the place and time stored in them.
   Settings → Notes changes the size or turns it off. Screenshots, drawings and files dropped on the sidebar stay as they are.
 - **Preview of a link:** on the PC, let the mouse rest on a link to see the start of that note (Settings → Editor).
 - Formulas (`$...$`, `$$...$$`, with `\ce{}` for chemistry) and `mermaid` diagrams are shown in notes, on flashcards and in AI answers.
-
-Topaz reads Obsidian's settings but never writes to `.obsidian`.
 
 **Pictures and diagrams** open large with a click, in notes, flashcards, chats and shared notes. Zoom with the mouse wheel, two fingers, `+` and `-`,
 move with the mouse, a finger or the arrow keys. A click zooms in at that place, and a click beside the picture or Escape closes it. "Edit" goes to its text in the note.
@@ -303,7 +299,7 @@ note goes on with it. The trash can there takes it out of the note; its file sta
 - **Pressure:** a pen that is pressed harder draws wider. A button next to the widths turns this off. It shows up once a pen was used.
 - As soon as a pen is used, fingers and the hand only scroll. The button with the hand changes that. While fingers draw, two of them scroll.
 - **Zoom:** move two fingers apart or together, or use the magnifying glasses. With a mouse, hold Ctrl and turn the wheel.
-- **Each drawing is an SVG file** next to your other pictures, so Obsidian and other programs show it, too. If one of them changes it, Topaz only shows it from then on.
+- **Each drawing is an SVG file** next to your other pictures, so other programs show it, too. If one of them changes it, Topaz only shows it from then on.
 - Without a connection, new drawings wait on the device like other files. A changed one becomes a new file, and the note shows that one.
 - If the app is closed in the middle of a drawing, Topaz offers to go on with it the next time.
 - The search does not find handwriting.
@@ -358,7 +354,7 @@ asks for them first, with the values from the properties of that note. Ctrl+Ente
 PDFs in the vault open inside Topaz, best beside a note. Select text, then:
 
 - **Quote** puts it at the end of the note beside, with a link to that place. Without a note beside, it makes one with the name of the PDF.
-- **Copy link** gives a link such as `[[Book.pdf#page=12&selection=4,0,6,18|Book, page 12]]`. Obsidian writes them in the same way.
+- **Copy link** gives a link such as `[[Book.pdf#page=12&selection=4,0,6,18|Book, page 12]]`.
 - **Ask AI** explains the passage.
 - **Flashcards** lets the AI draft cards from it. In the menu of the PDF, **Create flashcards with AI** does the same for whole pages or for all
   highlighted places. You choose and change the cards before they are saved, and each links to its page. The text of these pages goes to
@@ -385,16 +381,15 @@ The button with the pen shows the tools: **highlighter** (H), **pen** (P), **tex
 Files that end in `.docx` and `.pptx` open inside Topaz as well, to read, search, quote, ask about and make flashcards from, the same way as PDFs. Slides
 come with their notes. A link leads to the slide or part: `[[Lecture.pptx#page=3|Lecture, slide 3]]`.
 
-- Topaz only reads them. **Edit in Nextcloud** opens the file there, for example in OnlyOffice or Collabora, if your notes are in Nextcloud. This also works for Excel files. If your
-  server reaches Nextcloud by another address than your browser does, enter that of the browser in Settings → Connections.
+- Topaz only reads them. If your notes are in Nextcloud, **Edit in Nextcloud** opens the file there, also for Excel files ([more](docs/integrations.md)).
 - Text, tables, lists, formulas, pictures and diagrams are shown, but a complicated layout does not look exactly like in PowerPoint or Word. Animations and
   macros are left out, and macros never run.
 - The old formats `.doc` and `.ppt`, and files with a password, cannot be shown. Save them in the new format first.
 
 ## Calendar, tasks and boards
 
-- **Calendar** (Alt+C) shows daily notes, tasks with a date and, if your vault is in Nextcloud, the events of all your Nextcloud
-  calendars. It uses the same app password as the notes. Click a day to see it, double-click it for a new event.
+- **Calendar** (Alt+C) shows daily notes, tasks with a date and the events of your calendars. If your notes are in a cloud that has
+  calendars, it uses the same app password as the notes. Click a day to see it, double-click it for a new event.
   **Week** and **Day** show the hours (three days on a phone), see [Your day and meetings](#your-day-and-meetings).
 - **More calendars**, for example from school or work: Settings, Calendar and tasks, **Add calendar account**. Enter the address of the
   server, your username and password; Topaz looks for the calendars over CalDAV. If it finds none, use the CalDAV address from the
@@ -413,17 +408,17 @@ come with their notes. A link leads to the slide or part: `[[Lecture.pptx#page=3
 - **Without a connection** you can still read the next five weeks and the last two, and add, change or delete events. Topaz marks them as "Not in the
   calendar yet" and sends them once there is a connection and Topaz is open. If somebody changed the same event in the meantime, nothing is overwritten: Topaz
   shows both versions, and you choose. Logging out deletes changes that were not sent, after a question.
-- **Tasks** (Alt+T) lists every open `- [ ]` in your notes. Dates in the format of the Obsidian plugin Tasks (`📅 2026-12-25`) sort it.
+- **Tasks** (Alt+T) lists every open `- [ ]` in your notes. Dates (`📅 2026-12-25`) sort it.
   Choose above the list how to group them (date, priority, note, folder or tag) and how to sort within a group. The flag sets the
-  priority, written as the plugin does it (`🔺 ⏫ 🔼 🔽 ⏬`).
-  Ticking a repeating task (🔁) adds the next one. Those with a rule Topaz does not know have to be ticked in Obsidian.
+  priority (`🔺 ⏫ 🔼 🔽 ⏬`).
+  Ticking a repeating task (🔁) adds the next one. Topaz says so if it does not know the rule of one.
 - **Waiting for others:** a task that starts with the name of a participant, such as `Ana: Ask for an offer` in the note of a meeting, is listed by person
   below your own tasks. For this, Topaz has to know your name: the page asks once, and you can change it in Settings → Calendar and tasks. Until then these
   tasks stay in your list. In any other note, the tag `#waiting` does the same, also with a name: `#waiting/Ana`. The overview in the morning, the home page and the weekly
   review tell you what others should have done by now.
-- Notes in the format of the Obsidian plugin **Kanban** open as a board. Drag cards, or use their menu, which also works on a phone.
+- **Boards:** notes in the Kanban format open as a board. Drag cards, or use their menu, which also works on a phone.
   Lists are added and renamed in the text.
-- Tasks can also appear in **Nextcloud Tasks** and in the task app of your phone, and issues from GitHub, GitLab or Forgejo below your tasks: see [Connections](#connections).
+- Tasks can also appear in a task list of your cloud and in the task app of your phone, and issues from GitHub, GitLab or Forgejo below your tasks: see [Connections](#connections).
 
 ## Connections
 
@@ -440,14 +435,14 @@ It needs a [LanguageTool](https://github.com/languagetool-org/languagetool) serv
 - **Add to dictionary** keeps a word, and **Never check this rule** turns a rule off. Both can be taken back in the settings.
 - The public servers of LanguageTool do not allow programs that check while you write, so Topaz does not accept their addresses.
 
-### Tasks in Nextcloud
+### Tasks in other apps
 
-Your open tasks with a day also appear in a list of Nextcloud Tasks, and so in every app that can show it, for example Tasks.org with DAVx⁵ on Android or Reminders on an iPhone. Choose a new list "Topaz" or one you have.
+Your open tasks with a day also appear in a task list of the cloud with your notes, and so in every app that can show it, for example Tasks.org with DAVx⁵ on Android or Reminders on an iPhone. Choose a new list "Topaz" or one you have.
 
 - Ticking, the text, the day and the priority go both ways. If both sides changed the same thing, the note wins.
 - A new task from the phone is added where your quick notes go.
-- A task you delete in Nextcloud stays in its note. One whose line you delete also goes from Nextcloud. If many disappear at once, Topaz asks first.
-- Reminders, descriptions and other details that were added in Nextcloud stay. Tasks that repeat by a rule of Nextcloud are left out; those that repeat in a note (🔁) work.
+- A task you delete in the list stays in its note. One whose line you delete also goes from the list. If many disappear at once, Topaz asks first.
+- Reminders, descriptions and other details that were added in the list stay. Tasks that repeat by a rule of the list are left out; those that repeat in a note (🔁) work.
 - Topaz compares both while it is open: after each change in your notes, and otherwise every five minutes.
 
 ### Issues
@@ -504,9 +499,7 @@ write one. [Three examples](examples/plugins) show the numbers of a note, sort a
 
 ## Flashcards
 
-Topaz reads and writes cards the way the Obsidian plugin [Spaced Repetition](https://github.com/st3v3nmw/obsidian-spaced-repetition)
-does (checked against version 1.15.4), so you can review the same cards in both. It follows the plugin's settings in
-`.obsidian/plugins/obsidian-spaced-repetition/data.json` and never changes that file.
+Cards are written in the notes themselves, below a tag:
 
     #flashcards/biology
 
@@ -519,7 +512,7 @@ does (checked against version 1.15.4), so you can review the same cards in both.
     A longer answer
 
 If a note has a tag with a topic, such as `#flashcards/biology`, and cards below two or more headings, each heading is a subdeck that you can
-review by itself. Only the highest level of headings counts. The arrow in front of a deck shows its subdecks, and each device remembers which are open. The note stays as it is, and the plugin shows one deck.
+review by itself. Only the highest level of headings counts. The arrow in front of a deck shows its subdecks, and each device remembers which are open. The note stays as it is.
 
 **Pictures with hidden parts:** "Hide parts of a picture as flashcards" in the menu of a note. Draw boxes over a picture of the note and write what is below them.
 Each box is a card of its own: it asks for one, and the others stay covered. The same place changes them later, and boxes that stay keep their dates. In the note this is
@@ -528,27 +521,19 @@ Each box is a card of its own: it asks for one, and the others stay covered. The
     - ==Aorta== %%box 12 30 20 8%%
     - ==Left ventricle== %%box 40 55 15 10%%
 
-which are the edges and the size in percent. Obsidian shows the picture with the list, and the plugin asks for the same cards and shares their dates, but
-does not cover the picture. In an Anki package, each box becomes a plain card with the covered picture. Importing Anki's own "Image Occlusion" cards does not bring their boxes along.
+which are the edges and the size in percent.
 
-**FSRS** is a newer way to calculate the intervals. Topaz uses it if the plugin does, or if you choose it in Settings → Flashcards. It is the same library with
-the same settings as in the plugin (1.15.4 and 1.16.0), and is written into the notes in the same form, as `<!--SR:!fsrs,…-->`. Cards change over one by one when you answer them,
-and what was learned before counts. New cards come two or three times on their first day. If you review in Obsidian too, choose FSRS there as well: a plugin set to SM-2 changes
-each card back, and versions without FSRS cannot read these schedules. Topaz shows cards from the start of the day on which they are due, the plugin from the exact time.
+**FSRS** is a newer way to calculate the intervals. Choose it in Settings → Flashcards. It is written into the notes as `<!--SR:!fsrs,…-->`. Cards change over one by one when you answer them,
+and what was learned before counts. New cards come two or three times on their first day. Cards are shown from the start of the day on which they are due.
+If you review the same notes with another program too, see [Topaz with other programs](docs/integrations.md#flashcards).
 
-Reviewing is turned off if the plugin stores schedules outside the notes. Single cards with a schedule
+Single cards with a schedule
 Topaz does not know, and clozes inside formulas, are skipped and left as they are. If the same card was reviewed on two devices before
 they synced, the earlier due date wins.
 
-**Anki:** decks are imported as one note per deck in the folder `Flashcards`, with due dates. Each card gets an id at its end, such as
-`^anki-1a2b3c-4d5e6f`, which reading mode, reviews and Obsidian hide. If you import the deck again, new cards are added, and cards that were changed in Anki
-get their new text here and keep the due dates they have in Topaz. Cards that you changed in Topaz as well are never overwritten, only counted.
-Cards that were imported before there were ids get one the next time, if their text is still the same in both.
-Text below a sentence with clozes is not updated, and neither are cards that end with code or a table, because an id has no place there.
-Subdecks stay subdecks. If the plugin is set to take folders as decks, each one gets a folder of its own.
-Decks that were imported before, all into one folder, are also shown as subdecks in Topaz.
-Images and audio are stored in `Flashcards/media`. The export contains all cards with their due dates, images and audio.
-Clozes become a cloze note, with one card for each number. In older exports each was a basic card, which you can delete in Anki.
+**Anki decks** (`.apkg`) are imported as one note per deck in the folder `Flashcards`, with due dates, images and audio. If you import a deck again, new cards are added, and cards that
+were changed there get their new text and keep the due dates they have in Topaz. Cards that you changed in Topaz as well are never overwritten, only counted. The export contains
+all cards with their due dates, images and audio. The details are in [Topaz with other programs](docs/integrations.md).
 
 **card2brain, Quizlet, Excel and others:** "Import a table…" takes a CSV file, or text that you paste, with one card per line. Topaz finds out how the columns are
 separated and which ones are the question and the answer; both can be changed, with a preview. The cards become a note in the folder `Flashcards`. If you import the same table
@@ -561,7 +546,7 @@ remembered. "Learned well" means an interval of three weeks or more. Answers are
 the `SR` comments hold no history. The counts are stored in `topaz.db`, not in the notes.
 
 **Weak topics** below the decks shows in which decks or notes most cards are weak: often answered with Again or Hard, and not known for three weeks
-yet. **Practice** starts a round of up to 20 cards, the weak ones first. This rests on the schedules in the notes, so answers given in Obsidian count too. A topic needs
+yet. **Practice** starts a round of up to 20 cards, the weak ones first. This rests on the schedules in the notes. A topic needs
 at least four cards that were studied.
 
 **Listen** reads the cards aloud: the question, and the answer when you click or press Space. Choose the deck, how many, and the
@@ -680,7 +665,7 @@ if you like on Sundays or whole weekends. At night the overview of the day waits
 warning about backups comes afterwards. The focus timer always rings, and events at night are announced too.
 
 The app plans two weeks ahead and gives the texts to the server, which keeps them encrypted and sends them at the right time. After two
-weeks without opening Topaz, the reminders stop. Reviews done in Obsidian count once Topaz was opened again.
+weeks without opening Topaz, the reminders stop.
 
 Messages go through the push service of the browser (Google for Chrome, Mozilla for Firefox, Microsoft for Edge, Apple for Safari),
 encrypted so that it cannot read them. It does see when a message is sent. The phone needs no VPN to receive them. The server needs
@@ -734,7 +719,7 @@ another model for it. Topaz first shows it a test picture, because some models a
 - An AI can misread handwriting and formulas. Compare it with the picture before you rely on it. `[?]` stands where it could not read something.
 
 **PDF, Word and PowerPoint files with text need no AI.** Each is looked at once, by the first device that has it open for a while and is not on mobile data. That
-loads each file once from Nextcloud. It can be turned off there, too.
+loads each file once from the server. It can be turned off there, too.
 
 The texts are stored encrypted in `topaz.db`, so every device can search them, and are kept on each device for searching offline until you log out.
 They follow a file that is moved, and are deleted with it (after a week if it was deleted outside of Topaz). The AI chat finds them as well, with
@@ -843,13 +828,13 @@ The same is in the menu of a folder in the sidebar (right mouse button, or a lon
 that you add later, and links between them work. Files that no note shows, such as a PDF next to them, are not part of it. The list
 of links, and the way to end them, is in Settings → Account. The link only works where Topaz can be reached.
 
-**Looking for changes** costs Nextcloud one request when there are none. Nextcloud gives a folder a new ETag when anything below it changes,
+**Looking for changes** costs a WebDAV server one request when there are none, if it gives a folder a new ETag when anything below it changes. Some clouds do,
 so Topaz asks for the one of the vault, and then only looks into folders that have a new one (`server/src/trees.ts`). Every folder
 is still listed:
 
 - once an hour, and with Settings → Sync → Sync now, in case an ETag was missed
-- on servers that are not Nextcloud or ownCloud, every time, because WebDAV itself does not promise this
-- in external storage of Nextcloud, every time, because changes made there by others do not reach the ETags
+- on servers that are not known for it, every time, because WebDAV itself does not promise this
+- in external storage of a cloud, every time, because changes made there by others do not reach the ETags
 
 If the hourly look finds a change that its ETag did not show, Topaz lists every folder for one day and writes a warning to its log.
 A list that fails or is incomplete is never used, so notes cannot look deleted because of it.

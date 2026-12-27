@@ -1922,13 +1922,13 @@
               <use href="#i-repeat" />
             </svg>
             <h3>Im richtigen Moment wiederholen</h3>
-            <p>Was du gut kannst, kommt später wieder, Schwieriges früher. Zur Wahl stehen das moderne Verfahren FSRS und jenes des Obsidian-Plugins.</p>
+            <p>Was du gut kannst, kommt später wieder, Schwieriges früher. Zur Wahl stehen das moderne Verfahren FSRS und das klassische.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-package" />
             </svg>
             <h3>Vorhandene Karteikarten übernehmen</h3>
-            <p>Importiere Anki-Stapel samt Bildern und Fälligkeiten oder eine Tabelle aus card2brain, Quizlet oder Excel. In beide Formate kannst du jederzeit auch exportieren.</p>
+            <p>Importiere Anki-Stapel samt Bildern und Fälligkeiten oder eine Tabelle aus card2brain, Quizlet oder Excel. Exportieren kannst du deine Karteikarten jederzeit.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-graduation-cap" />
@@ -1968,7 +1968,7 @@
           <ul class="list">
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-school" />
-              </svg><b>Mit dem Kalender deiner Schule</b>Verbinde Nextcloud oder ein anderes CalDAV-Konto, oder füge den Kalender-Link aus Outlook, Microsoft 365 oder Google ein.</li>
+              </svg><b>Mit dem Kalender deiner Schule</b>Verbinde ein CalDAV-Konto, oder füge den Kalender-Link aus Outlook, Microsoft 365 oder Google ein.</li>
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-notebook-pen" />
               </svg><b>Eine Notiz pro Lektion</b>Ein Klick genügt: Fach, Datum, Zimmer und der Link zur letzten Lektion sind schon eingetragen.</li>
@@ -2041,7 +2041,7 @@
     <section class="band" id="files">
       <div class="in">
         <h2>Deine Notizen lassen sich auch ohne Topaz öffnen</h2>
-        <p>Topaz verwendet dasselbe Format wie Obsidian. Du kannst beide Programme im selben Ordner nutzen oder ganz auf Obsidian verzichten.
+        <p>Es sind normale Markdown-Dateien. Jeder Texteditor kann sie öffnen. Auch Obsidian kann denselben Ordner nutzen, nötig ist es aber nicht.
         </p>
         <div class="files">
           <div class="tree" id="tree" role="group" aria-label="Beispieldateien"></div>
@@ -2086,7 +2086,7 @@
           </svg>
           <div><svg class="ic" aria-hidden="true">
               <use href="#i-folder" />
-            </svg><b>Dein Ordner</b>am selben Ort oder in Nextcloud</div>
+            </svg><b>Dein Ordner</b>am selben Ort oder auf einem WebDAV-Server</div>
         </div>
         <div class="facts">
           <div class="fact"><svg class="ic" aria-hidden="true">
@@ -2169,7 +2169,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
         <div class="know">
           <h3>Gut zu wissen</h3>
           <ul>
-            <li>Auf einem einzelnen Computer genügt die App. Für mehrere Geräte brauchst du einen Computer oder Server, der immer läuft. Deine Notizen liegen dort, in Nextcloud oder auf einem anderen WebDAV-Server.</li>
+            <li>Auf einem einzelnen Computer genügt die App. Für mehrere Geräte brauchst du einen Computer oder Server, der immer läuft. Deine Notizen liegen dort oder auf einem WebDAV-Server wie Nextcloud.</li>
             <li>Für das Handy brauchst du einen Server und eine HTTPS-Adresse. Die Anleitung zeigt, wie das mit Tailscale oder mit nginx, Caddy und Traefik geht.</li>
             <li>Eine KI ist nicht enthalten. Für Claude, Gemini und OpenAI brauchst du einen kostenpflichtigen API-Schlüssel, für ein eigenes Modell nicht.</li>
             <li>Word-, PowerPoint- und Canvas-Dateien kannst du in Topaz ansehen, aber nicht bearbeiten.</li>
@@ -2183,7 +2183,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
   <footer>
     <div class="in">
       <p><strong>Topaz</strong> · Freie Software, AGPL-3.0 · <a href="https://github.com/amschibli/topaz">Quellcode auf GitHub</a></p>
-      <p>Topaz steht in keiner Verbindung zu Obsidian, Anki oder Nextcloud. Diese Seite lädt keine Inhalte von anderen Websites.</p>
+      <p>Topaz ist unabhängig von Anki, Obsidian und Nextcloud. Diese Seite lädt keine Inhalte von anderen Websites.</p>
       <p><a href="kontakt/">Kontakt und Datenschutz</a></p>
       <p><a href="#top">Nach oben</a></p>
     </div>
@@ -2310,7 +2310,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
       const node = (x, y, w, t, c) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="8" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x + w / 2}" y="${y + 34}" text-anchor="middle" font-size="19" fill="var(--ink)">${t}</text>`
       const FILES = [
         ['Fotosynthese.md', 'Eine Notiz', `<h3>Fotosynthese</h3><p>Pflanzen bilden aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Das geschieht in den <mark>Chloroplasten</mark>, siehe <span class="lnk">Pflanzenzellen</span>.</p><blockquote><b>Für die Prüfung</b><br>Beide Phasen erklären können: Lichtreaktionen und Calvin-Zyklus.</blockquote><p class="small">Mit Links, Tags, Tabellen, Formeln, Diagrammen und farbigem Code. Der Graph zeigt, wie deine Notizen zusammenhängen.</p>`],
-        ['Biologie.canvas', 'Ein Obsidian-Canvas', `<h3>Biologie</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: vom Licht über die Lichtreaktionen und den Calvin-Zyklus zum Zucker"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Licht', 'var(--dim)')}${node(190, 20, 180, 'Lichtreaktionen', 'var(--accent)')}${node(330, 143, 180, 'Calvin-Zyklus', 'var(--accent)')}${node(60, 143, 140, 'Zucker', 'var(--dim)')}</svg><p class="small">Zeigt Textfelder, Notizen, Bilder, Gruppen und Pfeile. Bearbeiten kannst du Canvas-Dateien in Topaz nicht.</p>`],
+        ['Biologie.canvas', 'Ein Canvas', `<h3>Biologie</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: vom Licht über die Lichtreaktionen und den Calvin-Zyklus zum Zucker"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Licht', 'var(--dim)')}${node(190, 20, 180, 'Lichtreaktionen', 'var(--accent)')}${node(330, 143, 180, 'Calvin-Zyklus', 'var(--accent)')}${node(60, 143, 140, 'Zucker', 'var(--dim)')}</svg><p class="small">Zeigt Textfelder, Notizen, Bilder, Gruppen und Pfeile. Bearbeiten kannst du Canvas-Dateien in Topaz nicht.</p>`],
         ['Prüfungen.base', 'Eine Tabelle aus Notizen', `<h3>Prüfungen</h3><table><thead><tr><th>Notiz</th><th>Datum</th><th>Zimmer</th></tr></thead><tbody><tr><td class="lnk">Mathe</td><td>15. Jan.</td><td>204</td></tr><tr><td class="lnk">Biologie</td><td>22. Jan.</td><td>Labor 2</td></tr><tr><td class="lnk">Physik</td><td>5. Feb.</td><td>204</td></tr></tbody></table><p class="small">Die Tabelle entsteht aus den Eigenschaften deiner Notizen und ist immer aktuell. Zum Sortieren klickst du auf eine Spalte.</p>`],
         ['Vorlesung 4.pdf', 'Ein PDF mit deinen Markierungen', `<h3>Vorlesung 4, Seite 12</h3><p>Die Lichtreaktionen finden in der Thylakoidmembran statt. <mark>Wasser wird gespalten, und Sauerstoff wird frei.</mark> Die Energie wird in ATP und NADPH gespeichert.</p><blockquote>«Wasser wird gespalten, und Sauerstoff wird frei.»<br><span class="lnk">Vorlesung 4, Seite 12</span></blockquote><p class="small">In PDFs kannst du markieren, zeichnen und schreiben. Zitate übernimmst du samt Link zur Seite in deine Notiz. Die Markierungen werden direkt im PDF gespeichert.</p>`],
         ['Laborbericht.md', 'Aufgaben in einer Notiz', `<h3>Laborbericht</h3><ul><li><label><input type="checkbox" id="k1" checked> Ergebnisse aufschreiben</label></li><li><label><input type="checkbox" id="k2"> Diagramm zeichnen 📅 2027-01-11</label></li><li><label><input type="checkbox" id="k3"> Ana: Fotos schicken</label></li></ul><p class="small">Alle offenen Aufgaben stehen zusätzlich auf einer eigenen Seite, nach Datum sortiert. Aufgaben für andere sind dort nach Namen aufgeführt.</p>`],

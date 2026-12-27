@@ -1931,14 +1931,13 @@
               <use href="#i-repeat" />
             </svg>
             <h3>Reviewed at the right time</h3>
-            <p>Cards you know come back later, hard ones sooner. Choose the newer FSRS schedule or the one from
-              Obsidian’s plugin.</p>
+            <p>Cards you know come back later, hard ones sooner. Choose the modern FSRS schedule or the classic one.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-package" />
             </svg>
             <h3>Bring the cards you have</h3>
-            <p>Import Anki decks with their due dates and pictures, or a table from card2brain, Quizlet or Excel. You can export to both formats at any time.</p>
+            <p>Import Anki decks with their due dates and pictures, or a table from card2brain, Quizlet or Excel. You can export your cards at any time.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-graduation-cap" />
@@ -1978,8 +1977,7 @@
           <ul class="list">
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-school" />
-              </svg><b>Your school’s calendar too</b>Nextcloud and other CalDAV accounts, or a published link from
-              Outlook, Microsoft 365 or Google.</li>
+              </svg><b>Your school’s calendar too</b>Connect a CalDAV account, or add a published link from Outlook, Microsoft 365 or Google.</li>
             <li><svg class="ic" aria-hidden="true">
                 <use href="#i-notebook-pen" />
               </svg><b>A note for each lesson</b>One click creates it, with subject, date, room and a link to the previous lesson.</li>
@@ -2052,7 +2050,7 @@
     <section class="band" id="files">
       <div class="in">
         <h2>Every note is a file you can open without Topaz</h2>
-        <p>Topaz writes the same format as Obsidian. You can use both on the same folder, or do without Obsidian altogether.
+        <p>They are plain Markdown files. Any text editor can open them. Obsidian can use the same folder, but you don’t need it.
         </p>
         <div class="files">
           <div class="tree" id="tree" role="group" aria-label="Example files"></div>
@@ -2100,7 +2098,7 @@
           </svg>
           <div><svg class="ic" aria-hidden="true">
               <use href="#i-folder" />
-            </svg><b>Your folder</b>there too, or on Nextcloud</div>
+            </svg><b>Your folder</b>there too, or on a WebDAV server</div>
         </div>
         <div class="facts">
           <div class="fact"><svg class="ic" aria-hidden="true">
@@ -2188,7 +2186,7 @@ npm run demo</pre><button class="copy">Copy</button>
         <div class="know">
           <h3>Good to know first</h3>
           <ul>
-            <li>On a single computer, the app is all you need. For several devices, you need a computer or server that stays on. Your notes can live there, too, or on Nextcloud or another WebDAV server.</li>
+            <li>On a single computer, the app is all you need. For several devices, you need a computer or server that stays on. Your notes can live there, too, or on a WebDAV server such as Nextcloud.</li>
             <li>To use it on your phone, Topaz needs a server and an address with HTTPS. The guide shows how to get one with
               Tailscale, or with nginx, Caddy and Traefik.</li>
             <li>An AI is not included. Claude, Gemini and OpenAI need an API key, which costs money. A model of your own
@@ -2204,7 +2202,7 @@ npm run demo</pre><button class="copy">Copy</button>
   <footer>
     <div class="in">
       <p><strong>Topaz</strong> · Free software, AGPL-3.0 · <a href="https://github.com/amschibli/topaz">Source code on GitHub</a></p>
-      <p>Not affiliated with Obsidian, Anki or Nextcloud. This page loads nothing from other websites.</p>
+      <p>Topaz is independent of Anki, Obsidian and Nextcloud. This page loads nothing from other websites.</p>
       <p><a href="contact/">Contact and privacy</a></p>
       <p><a href="#top">Back to the top</a></p>
     </div>
@@ -2331,7 +2329,7 @@ npm run demo</pre><button class="copy">Copy</button>
       const node = (x, y, w, t, c) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="8" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x + w / 2}" y="${y + 34}" text-anchor="middle" font-size="19" fill="var(--ink)">${t}</text>`
       const FILES = [
         ['Photosynthesis.md', 'A note', `<h3>Photosynthesis</h3><p>Plants turn light, water and CO₂ into glucose and oxygen. This happens in the <mark>chloroplasts</mark>, see <span class="lnk">Plant cells</span>.</p><blockquote><b>For the exam</b><br>Know the two stages: light reactions and Calvin cycle.</blockquote><p class="small">Links, tags, tables, formulas, diagrams and code with colours. A graph shows how your notes connect.</p>`],
-        ['Biology.canvas', 'An Obsidian canvas', `<h3>Biology</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: Light leads to Light reactions, then to Calvin cycle, then to Sugar"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Light', 'var(--dim)')}${node(190, 20, 180, 'Light reactions', 'var(--accent)')}${node(330, 143, 180, 'Calvin cycle', 'var(--accent)')}${node(60, 143, 140, 'Sugar', 'var(--dim)')}</svg><p class="small">Cards, notes, pictures, groups and arrows. To look at, not to edit.</p>`],
+        ['Biology.canvas', 'A canvas', `<h3>Biology</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: Light leads to Light reactions, then to Calvin cycle, then to Sugar"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Light', 'var(--dim)')}${node(190, 20, 180, 'Light reactions', 'var(--accent)')}${node(330, 143, 180, 'Calvin cycle', 'var(--accent)')}${node(60, 143, 140, 'Sugar', 'var(--dim)')}</svg><p class="small">Cards, notes, pictures, groups and arrows. To look at, not to edit.</p>`],
         ['Exams.base', 'A table made from notes', `<h3>Exams</h3><table><thead><tr><th>Note</th><th>Date</th><th>Room</th></tr></thead><tbody><tr><td class="lnk">Maths</td><td>15 Jan</td><td>204</td></tr><tr><td class="lnk">Biology</td><td>22 Jan</td><td>Lab 2</td></tr><tr><td class="lnk">Physics</td><td>5 Feb</td><td>204</td></tr></tbody></table><p class="small">It reads the properties of your notes and follows every change. Click a column to sort.</p>`],
         ['Lecture 4.pdf', 'A PDF with your marks', `<h3>Lecture 4, page 12</h3><p>The light reactions take place in the thylakoid membrane. <mark>Water is split, and oxygen is released.</mark> The energy is stored in ATP and NADPH.</p><blockquote>“Water is split, and oxygen is released.”<br><span class="lnk">Lecture 4, page 12</span></blockquote><p class="small">Highlight, draw and write in PDFs. A quote goes into your note with a link back to its page, and the marks are saved in the PDF itself.</p>`],
         ['Lab report.md', 'Tasks inside a note', `<h3>Lab report</h3><ul><li><label><input type="checkbox" id="k1" checked> Write down the results</label></li><li><label><input type="checkbox" id="k2"> Draw the diagram 📅 2027-01-11</label></li><li><label><input type="checkbox" id="k3"> Ana: Send the photos</label></li></ul><p class="small">All open tasks also appear on one page, sorted by date. Tasks for other people are listed by name.</p>`],
