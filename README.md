@@ -290,7 +290,7 @@ the page is, is in Settings → Appearance.
 
 Type `/drawing` in a note, or press Alt+Shift+D, for a sheet of paper that fills the screen: blank, with lines or with squares. Write with a pen, a finger or the mouse. There are a
 **pen** (P), a **highlighter** (H) and an **eraser** (E) for whole strokes, and the paper grows as you write. **Save and close** puts the page into the note. A click on it in the
-note goes on with it.
+note goes on with it. The trash can there takes it out of the note; its file stays until you delete it under **Clean up**.
 
 - As soon as a pen is used, fingers and the hand only scroll. The button with the hand changes that. While fingers draw, two of them scroll.
 - **Each drawing is an SVG file** next to your other pictures, so Obsidian and other programs show it, too. If one of them changes it, Topaz only shows it from then on.

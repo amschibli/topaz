@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../src/api.ts'
-import { erased, heightOf, readDrawing, svgOf, withPicture, type Drawing } from '../src/drawing/drawing.ts'
+import { erased, heightOf, readDrawing, svgOf, withoutPicture, withPicture, type Drawing } from '../src/drawing/drawing.ts'
 import { besideName, replaced } from '../src/drawing/save.ts'
 import { simple } from '../src/pdf/markup.ts'
 
@@ -38,6 +38,12 @@ describe('drawings', () => {
     expect(besideName('files/Drawing 2026-01-02 03.04.05.svg', '2026-02-03 04.05.06')).toBe('Drawing 2026-02-03 04.05.06.svg')
     expect(besideName('Plan.svg', '2026-02-03 04.05.06')).toBe('Plan 2026-02-03 04.05.06.svg')
   })
+})
+it('is taken out of a note with its line, and nothing else', () => {
+  const is = (x: string) => x === 'A.svg'
+  expect(withoutPicture('One\n\n![[A.svg]]\n\nTwo ![[A.svg|300]] three ![[B.svg]]\n![](A.svg)', is)).toBe('One\n\n\nTwo  three ![[B.svg]]\n')
+  expect(withoutPicture('One\r\n![[A.svg]]\r\nTwo\r\n', is)).toBe('One\r\nTwo\r\n')
+  expect(withoutPicture('![[B.svg]] [[A.svg]]', is)).toBeNull()
 })
 describe('saving a drawing again', () => {
   afterEach(() => { vi.restoreAllMocks() })

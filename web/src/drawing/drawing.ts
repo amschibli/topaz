@@ -62,6 +62,14 @@ export function erased(strokes: readonly Stroke[], x: number, y: number, near: n
   return left.length === strokes.length ? strokes : left
 }
 
+/** The note without the lines and places that show this picture. Null if there is none. */
+export function withoutPicture(text: string, is: (target: string) => boolean): string | null {
+  // No file can have such a name, so it cannot be mixed up with another link.
+  const marked = withPicture(text, is, '\0')
+  if (marked === null) return null
+  return marked.replace(/^[ \t]*(?:!\[\[\0[^\]\n]*\]\][ \t]*)+(?:\r?\n|$)/gm, '').replace(/!\[\[\0[^\]\n]*\]\]/g, '')
+}
+
 /** Every `![[…]]` and `![](…)` that shows `is` shows the file with the link `to` instead. Null if there is none. */
 export function withPicture(text: string, is: (target: string) => boolean, to: string): string | null {
   let found = false

@@ -16,7 +16,7 @@ import { setDrawingOpener, setPictureText } from './viewer.ts'
 import { lastPaper } from './drawing/paper.ts'
 import { appendText } from './capture.ts'
 import { attachmentFolder } from './vaultSettings.ts'
-import { readDrawing, svgOf, withPicture } from './drawing/drawing.ts'
+import { readDrawing, svgOf, withoutPicture, withPicture } from './drawing/drawing.ts'
 import { besideName, forgetDraft, keepDraft, keptDraft, replaced, type Draft } from './drawing/save.ts'
 import { useMeaning } from './useMeaning.ts'
 import { api } from './api.ts'
@@ -423,6 +423,18 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     void keptDraft(dbName).then(d => { if (d) setNotice({ text: t`A drawing was not saved when Topaz was closed.`, action: { label: t`Go on drawing`, run: () => { if (vault.notes.has(d.note)) open(d.note); setDrawing({ ...d, unsaved: true }) } } }) })
     return () => setDrawingOpener(null)
   }, [dbName])
+  const removeDrawing = ({ note, path }: Draft) => {
+    const before = vault.notes.get(note)?.text
+    const after = before === undefined ? null : withoutPicture(before, x => vault.findFile(x, note) === path)
+    if (before === undefined || after === null) return setNotice({ text: t`This drawing is not in the note anymore.` })
+    changeNote(note, now => (now === before ? after : withoutPicture(now, x => vault.findFile(x, note) === path) ?? now))
+    setNotice({ text: t`The drawing is deleted from the note. Its file is still there, and “Clean up” finds it.`, action: { label: t`Undo`, run: () => {
+      const now = vault.notes.get(note)?.text
+      if (now === after) changeNote(note, () => before)
+      // Something was written in the meantime. That stays.
+      else if (now !== undefined) changeNote(note, x => appendText(x, `![[${path}]]`))
+    } } })
+  }
   const saveDrawing = async (of: Draft, next: Draft['drawing']) => {
     const file = new File([svgOf(next)], 'drawing.svg', { type: 'image/svg+xml' })
     if (await replaced(vault, of, file)) return
@@ -1191,7 +1203,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {writeOut && <TranscribeDialog vault={vault} files={writeOut.files} onInsert={(file, text) => insertTranscript(writeOut.note, file, text)} onAiSettings={() => { setWriteOut(null); setSettingsAt('ai') }} onClose={() => setWriteOut(null)} />}
       {showText && <PictureText key={`${showText.path} ${showText.page}`} vault={vault} texts={texts} {...showText} openPath={openPath} onOpen={(path, at) => open(path, { at })} onInsert={insertPictureText}
         onQuote={(text, page) => quotePdf(showText.path, text, { page, selection: null })} onAsk={(text, page) => askAboutText(showText.path, text, page)} onAiSettings={() => setSettingsAt('ai')} onClose={() => setShowText(null)} />}
-      {drawing && <DrawingDialog start={drawing.drawing} existing={!!drawing.path} unsaved={!!drawing.unsaved} onDraft={d => { const { unsaved: _, ...draft } = drawing; void keepDraft(dbName, { ...draft, drawing: d }) }} onSave={d => saveDrawing(drawing, d)} onClose={() => { setDrawing(null); void keepDraft(dbName, null) }} />}
+      {drawing && <DrawingDialog start={drawing.drawing} existing={!!drawing.path} unsaved={!!drawing.unsaved} onDraft={d => { const { unsaved: _, ...draft } = drawing; void keepDraft(dbName, { ...draft, drawing: d }) }} onSave={d => saveDrawing(drawing, d)} onRemove={() => removeDrawing(drawing)} onClose={() => { setDrawing(null); void keepDraft(dbName, null) }} />}
       {tableAt && <TableDialog code={tableAt.code} files={baseFiles} folders={otherFolders()} tags={allTags(vault.notes.values())} onSave={saveTable} onClose={() => setTableAt(null)} />}
       {choosing && <PickFolder title={choosing.title} folders={choosing.folders} onPick={choosing.run} onClose={() => setChoosing(null)} />}
       {filling && <Fill code={filling.code} path={openPath ?? ''} text={(openPath && vault.notes.get(openPath)?.text) || ''} onDone={copied => { setFilling(null); filling.done(copied) }} />}

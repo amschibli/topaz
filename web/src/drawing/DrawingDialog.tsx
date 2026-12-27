@@ -1,4 +1,4 @@
-import { Eraser, Hand, Highlighter, PenLine, Redo2, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { Eraser, Hand, Highlighter, PenLine, Redo2, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { memo, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { t } from '../i18n.ts'
 import { curve, HIGHLIGHTS, INKS, pathOf, simple } from '../pdf/markup.ts'
@@ -33,10 +33,12 @@ interface Props {
   onDraft: (d: Drawing) => void
   /** Answers when it is safe. */
   onSave: (d: Drawing) => Promise<void>
+  /** Takes it out of the note. */
+  onRemove: () => void
   onClose: () => void
 }
 /** A sheet of paper to write and draw on, with a pen, a finger or the mouse. */
-export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onClose }: Props) {
+export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRemove, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const sheet = useRef<SVGSVGElement>(null)
@@ -154,6 +156,7 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onClo
     try { await onSave(newest.current); onClose() } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`); setBusy(false) }
   }
   const discard = () => { if (!changed || confirm(existing ? t`Leave the drawing as it was before?` : t`Throw this drawing away?`)) onClose() }
+  const remove = () => { if (changed && !confirm(t`Delete the drawing, with what you have just changed?`)) return; onRemove(); onClose() }
   const key = (e: React.KeyboardEvent) => {
     e.stopPropagation()
     const k = e.key.toLowerCase()
@@ -191,7 +194,8 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onClo
           <button type="button" className="icon" aria-label={t`Redo`} title={`${t`Redo`} (Ctrl+Y)`} disabled={!future.current.length} onClick={() => travel(future, past)}><Redo2 /></button>
         </span>
         <span className="pdf-steps">
-          <button type="button" className="icon" aria-label={t`Discard`} title={t`Discard`} disabled={busy} onClick={discard}><Trash2 /></button>
+          {existing && <button type="button" className="icon danger" aria-label={t`Delete drawing`} title={t`Delete drawing`} disabled={busy} onClick={remove}><Trash2 /></button>}
+          <button type="button" className="icon" aria-label={t`Close without saving`} title={t`Close without saving`} disabled={busy} onClick={discard}><X /></button>
           <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{busy ? t`Saving…` : t`Save and close`}</button>
         </span>
         {error && <p className="error" role="alert">{error}</p>}
