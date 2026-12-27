@@ -25,8 +25,8 @@ export const TEXTS = [
   ['aria-label="Main"', 'aria-label="Hauptmenü"'], ['aria-label="Menu"', 'aria-label="Menü"'],
   ['>Learn</a>', '>Lernen</a>'], ['>Your day</a>', '>Dein Tag</a>'], ['>Pen</a>', '>Stift</a>'], ['>Files</a>', '>Dateien</a>'], ['>Privacy</a>', '>Privatsphäre</a>'],
   ['>Install</a>', '>Installieren</a>'], ['>The app</a>', '>Die App</a>'],
-  ['<a class="keep lang" href="de/" hreflang="de" lang="de">', '<a class="keep lang" href="../" hreflang="en" lang="en">'], ['</svg>Deutsch</a>', '</svg>English</a>'],
-  ['<a href="de/" hreflang="de" lang="de">Deutsch</a>', '<a href="../" hreflang="en" lang="en">English</a>'],
+  ['<summary aria-label="Language">', '<summary aria-label="Sprache">'], ['<span>Language</span>', '<span>Sprache</span>'],
+  ['<a href="./" hreflang="en" lang="en" aria-current="true">English</a><a href="de/" hreflang="de" lang="de">Deutsch</a>', '<a href="../" hreflang="en" lang="en">English</a><a href="./" hreflang="de" lang="de" aria-current="true">Deutsch</a>'],
   // ---- Start ----
   ['Your notes, with the flashcards already in them</h1>', 'Notizen, aus denen Karteikarten werden</h1>'],
   ['Topaz is a free app for notes, spaced repetition and your calendar. You run it yourself, and everything stays in plain files in a folder you own.', 'Topaz vereint Notizen, Karteikarten und Kalender in einer kostenlosen App. Sie läuft bei dir, und alles liegt als normale Dateien in deinem eigenen Ordner.'],

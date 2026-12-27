@@ -864,17 +864,6 @@
       position: relative
     }
 
-    nav .lang {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px
-    }
-
-    nav .lang .ic {
-      width: 18px;
-      height: 18px
-    }
-
     .menu summary {
       list-style: none;
       min-width: 44px;
@@ -906,6 +895,43 @@
     .menu div a {
       display: flex !important;
       padding: 0 14px
+    }
+
+    .menu.lang {
+      display: block
+    }
+
+    .lang summary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: inherit
+    }
+
+    .lang .ic {
+      width: 18px;
+      height: 18px
+    }
+
+    .lang .down {
+      width: 15px;
+      height: 15px;
+      transition: transform .15s
+    }
+
+    .lang[open] .down {
+      transform: rotate(180deg)
+    }
+
+    .lang div {
+      min-width: 150px
+    }
+
+    .lang [aria-current] {
+      font-weight: 700;
+      background: var(--pale);
+      border-radius: 8px
     }
 
     .mid {
@@ -1402,8 +1428,21 @@
     }
 
     @media(max-width:385px) {
-      nav>a.keep:not(.lang) {
+      nav>a.keep {
         display: none
+      }
+    }
+
+    @media(max-width:560px) {
+
+      .lang summary span,
+      .lang .down {
+        display: none
+      }
+
+      .lang .ic {
+        width: 22px;
+        height: 22px
       }
     }
 
@@ -1580,6 +1619,9 @@
         d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
       <circle cx="12" cy="12" r="3" />
     </symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6" />
+    </symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24">
       <path d="m9 18 6-6-6-6" />
     </symbol>
@@ -1683,15 +1725,21 @@
       <nav aria-label="Hauptmenü">
         <a class="logo" href="#top"><img src="../logo.svg" alt="">Topaz</a>
         <a href="#learn">Lernen</a><a href="#day">Dein Tag</a><a href="#pen">Stift</a><a href="#files">Dateien</a><a href="#own">Privatsphäre</a><a
-          href="https://github.com/amschibli/topaz">GitHub</a><a class="keep lang" href="../" hreflang="en" lang="en"><svg class="ic" aria-hidden="true">
-            <use href="#i-globe" />
-          </svg>English</a><a class="keep" href="#install">Installieren</a>
+          href="https://github.com/amschibli/topaz">GitHub</a><a class="keep" href="#install">Installieren</a>
+        <details class="menu lang">
+          <summary aria-label="Sprache"><svg class="ic" aria-hidden="true">
+              <use href="#i-globe" />
+            </svg><span>Sprache</span><svg class="ic down" aria-hidden="true">
+              <use href="#i-chevron-down" />
+            </svg></summary>
+          <div><a href="../" hreflang="en" lang="en">English</a><a href="./" hreflang="de" lang="de" aria-current="true">Deutsch</a></div>
+        </details>
         <details class="menu">
           <summary aria-label="Menü"><svg class="ic" aria-hidden="true">
               <use href="#i-menu" />
             </svg></summary>
           <div><a href="#app">Die App</a><a href="#learn">Lernen</a><a href="#day">Dein Tag</a><a href="#pen">Stift</a><a
-              href="#files">Dateien</a><a href="#own">Privatsphäre</a><a href="https://github.com/amschibli/topaz">GitHub</a><a href="../" hreflang="en" lang="en">English</a></div>
+              href="#files">Dateien</a><a href="#own">Privatsphäre</a><a href="https://github.com/amschibli/topaz">GitHub</a></div>
         </details>
       </nav>
     </div>
@@ -2180,9 +2228,10 @@ npm run demo</pre><button class="copy">Kopieren</button>
         hero.addEventListener('pointerleave', () => {gem.style.setProperty('--x', 0); gem.style.setProperty('--y', 0)})
       }
       // The menu on phones closes after a choice, a click beside it or Escape.
-      const menu = document.querySelector('.menu')
-      document.addEventListener('click', e => {if (menu.open && (!menu.contains(e.target) || e.target.closest('a'))) menu.open = false})
-      menu.addEventListener('keydown', e => {if (e.key === 'Escape') {menu.open = false; menu.firstElementChild.focus()} })
+      for (const menu of document.querySelectorAll('.menu')) {
+        document.addEventListener('click', e => {if (menu.open && (!menu.contains(e.target) || e.target.closest('a'))) menu.open = false})
+        menu.addEventListener('keydown', e => {if (e.key === 'Escape') {menu.open = false; menu.firstElementChild.focus()} })
+      }
 
       // Boxes over the picture, in pixels of the drawing.
       const BOXES = [['Vakuole', 166, 212, 116, 44], ['Zellkern', 372, 158, 116, 42], ['Chloroplast', 332, 326, 164, 40], ['Zellwand', 32, 6, 130, 36]]
