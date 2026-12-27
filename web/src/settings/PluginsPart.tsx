@@ -3,6 +3,7 @@ import { LARGEST, readPlugin, wantsMore, type PluginInfo, type Right } from '../
 import { api } from '../api.ts'
 import { t, translateMessage } from '../i18n.ts'
 import { usePlugins } from '../plugins/plugins.ts'
+import { settings } from './store.ts'
 import { useAction, useLoad } from './useAction.ts'
 
 const RIGHT: Record<Right, string> = {
@@ -16,7 +17,8 @@ function Wants({ info }: { info: PluginInfo }) {
       <ul className="plugin-wants">
         {info.permissions.map(p => <li key={p}>{RIGHT[p]}</li>)}
         {info.hosts.map(h => <li key={h}>{t`Use the internet: ${h}`}</li>)}
-        {!info.permissions.length && !info.hosts.length && <li>{t`Nothing. It cannot see your notes.`}</li>}
+        {info.themes.length > 0 && <li>{t`Add themes: ${info.themes.map(x => x.name).join(', ')}`}</li>}
+        {!info.themes.length && !info.permissions.length && !info.hosts.length && <li>{t`Nothing. It cannot see your notes.`}</li>}
       </ul>
       {reads && info.hosts.length > 0 && <p className="error">{t`It can read notes and use the internet. So it could send your notes to ${info.hosts.join(', ')}. Only install it if you trust its author.`}</p>}
     </>
@@ -58,7 +60,7 @@ export function PluginsPart() {
                 </div>
                 <details><summary>{t`What it may do`}</summary><Wants info={info} /></details>
                 {host?.problem && <p className="error">{t`This plugin reported a mistake: ${host.problem}`}</p>}
-                <button type="button" className="link" disabled={busy} aria-label={t`Remove ${info.name}`} onClick={() => { if (confirm(t`Remove the plugin “${info.name}” and what it has stored? Your notes stay as they are.`)) void run(async () => { await api.removePlugin(info.id); await all.load() }) }}>{t`Remove`}</button>
+                <button type="button" className="link" disabled={busy} aria-label={t`Remove ${info.name}`} onClick={() => { if (confirm(t`Remove the plugin “${info.name}” and what it has stored? Your notes stay as they are.`)) void run(async () => { await api.removePlugin(info.id); await all.load(); if (settings.get().theme.startsWith(`plugin:${info.id}:`)) settings.set('theme', 'system') }) }}>{t`Remove`}</button>
               </li>
             )
           })}
@@ -74,7 +76,7 @@ export function PluginsPart() {
           <Wants info={asked.info} />
           <p className="muted">{t`Topaz has not checked this plugin. The name and the author are what the file says.`}</p>
           <div className="setting-actions">
-            <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => { await api.installPlugin(asked.code); await all.load(); setAsked(null); return t`Installed. Its commands are in the list of commands (Ctrl+P).` })}>{t`Allow and install`}</button>
+            <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => { await api.installPlugin(asked.code); await all.load(); setAsked(null); return asked.info.themes.length ? t`Installed. Choose the theme under Appearance.` : t`Installed. Its commands are in the list of commands (Ctrl+P).` })}>{t`Allow and install`}</button>
             <button type="button" disabled={busy} onClick={() => setAsked(null)}>{t`Cancel`}</button>
           </div>
         </div>

@@ -58,6 +58,7 @@ import { finishRun, isRunbook, runOf, stepsOf, type Step } from './runs/runs.ts'
 import { isPhone, onPhone, type How } from './screen.ts'
 import { find as search } from './search.ts'
 import { comboOf, keyOf, type Command } from './settings/keys.ts'
+import { hasOwnColors } from './settings/schema.ts'
 import { isDark, settings, useSettings } from './settings/store.ts'
 import { toggleWidth, useWide } from './width.ts'
 import { PluginPanel } from './plugins/PluginPanel.tsx'
@@ -861,7 +862,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'random', name: t`Open a random note`, run: () => { const all = [...vault.notes.keys()]; if (all.length) open(all[Math.floor(Math.random() * all.length)]!) } },
     { id: 'new-folder', name: t`New folder`, run: () => newFolder() },
     { id: 'new-board', name: t`New Kanban board`, run: newBoard },
-    { id: 'theme', name: t`Switch between light and dark`, run: () => settings.set('theme', isDark() ? 'light' : 'dark'), when: prefs.theme !== 'sapphire' },
+    { id: 'theme', name: t`Switch between light and dark`, run: () => settings.set('theme', isDark() ? 'light' : 'dark'), when: !hasOwnColors(prefs) },
     { id: 'sync', name: t`Sync now`, key: 'Ctrl+S', run: () => void vault.sync() },
     { id: 'settings', name: t`Settings`, key: 'Ctrl+,', run: () => setSettingsAt('') },
   ]

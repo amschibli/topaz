@@ -24,6 +24,10 @@ describe('settings', () => {
     expect(clean({ theme: 'pink', uiSize: 999, textSize: 20, spellcheck: 'yes', unknown: 1, pins: [1], keys: { a: 'Alt+A' }, accent: 'toString' })).toEqual({ textSize: 20, keys: { a: 'Alt+A' } })
     expect(clean('x')).toEqual({})
   })
+  it('keeps the theme of a plugin, also if the plugin is not there yet', () => {
+    expect(clean({ theme: 'plugin:catppuccin:mocha' })).toEqual({ theme: 'plugin:catppuccin:mocha' })
+    for (const theme of ['plugin:', 'plugin:a', 'plugin:a:b:c', 'plugin:a:"]']) expect(clean({ theme })).toEqual({})
+  })
   it('uses own folders only when wanted', () => {
     const obsidian = { attachmentFolder: 'A', daily: { folder: 'D', format: 'YYYY', template: '' }, templates: { folder: 'T', dateFormat: 'DD', timeFormat: 'HH' } }
     expect(effectiveSettings(obsidian, DEFAULTS)).toBe(obsidian)

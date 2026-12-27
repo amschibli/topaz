@@ -1,7 +1,7 @@
 # Plugins
 
-A plugin adds commands and a panel to Topaz. It is one JavaScript file. Install it in **Settings → Plugins → Install from a file**. It is then on all devices that use
-the same Topaz, and you can switch it off there. Two examples are in [`examples/plugins`](../examples/plugins).
+A plugin adds commands, a panel or themes to Topaz. It is one JavaScript file. Install it in **Settings → Plugins → Install from a file**. It is then on all devices that use
+the same Topaz, and you can switch it off there. Three examples are in [`examples/plugins`](../examples/plugins).
 
 Plugins for Obsidian do not work in Topaz. To connect a script that runs on a server, see [Your own tools](own-tools.md).
 
@@ -76,6 +76,33 @@ All of it answers with a promise.
 | `topaz.panel.show(blocks)`, `.close()` | Shows a panel, or replaces what is in it |
 
 `change` calls `fn` again if the text was changed in the meantime, so nothing that somebody else wrote is lost. A plugin cannot delete notes.
+
+### Themes
+
+A plugin can bring themes. They are only colors in the description, so a plugin with nothing but themes needs no code and no permissions.
+[`catppuccin.js`](../examples/plugins/catppuccin.js) is one. Once installed, they are in **Settings → Appearance → Theme**.
+
+```json
+"themes": [{
+  "id": "night", "name": "Night",
+  "dark": {
+    "bg": "#1e1e2e", "side": "#181825", "raised": "#313244", "line": "#45475a", "edge": "#7f849c",
+    "text": "#cdd6f4", "muted": "#a6adc8", "accent": "#cba6f7", "on-accent": "#11111b"
+  }
+}]
+```
+
+With `light` and `dark`, the theme follows the device. With one of them it always looks like that. All nine colors have to be there, written as `#rrggbb`:
+
+| Color | For |
+| --- | --- |
+| `bg`, `side`, `raised` | The note, the sidebar, and windows in front |
+| `line`, `edge` | Lines between things, and around fields |
+| `text`, `muted` | Text, and less important text |
+| `accent`, `on-accent` | Links and buttons, and the text on such a button |
+
+`tint` (what is chosen), `danger`, and `code-word`, `code-text`, `code-value`, `code-name` and `code-type` for code can be added. Topaz refuses themes whose text is too hard to read
+(a contrast below 3:1), so that no theme can hide a warning.
 
 ### The panel
 

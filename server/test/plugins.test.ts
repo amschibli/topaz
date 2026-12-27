@@ -19,11 +19,20 @@ const call = async (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payl
 const plugin = (about: object, code = '') => `/* topaz-plugin\n${JSON.stringify({ id: 'a', name: 'A', version: '1', ...about })}\n*/\n${code}`
 
 it('reads the description at the top, and refuses what is not clear', () => {
-  expect(readPlugin(plugin({ hosts: ['api.example.com'], permissions: ['note:read', 'note:read'] }))).toEqual({ id: 'a', name: 'A', version: '1', author: '', description: '', permissions: ['note:read'], hosts: ['api.example.com'] })
-  for (const file of ['note-statistics', 'sort-list']) expect(readPlugin(readFileSync(new URL(`../../examples/plugins/${file}.js`, import.meta.url), 'utf8')).id).toBe(file)
+  expect(readPlugin(plugin({ hosts: ['api.example.com'], permissions: ['note:read', 'note:read'] }))).toEqual({ id: 'a', name: 'A', version: '1', author: '', description: '', permissions: ['note:read'], hosts: ['api.example.com'], themes: [] })
+  for (const file of ['note-statistics', 'sort-list', 'catppuccin']) expect(readPlugin(readFileSync(new URL(`../../examples/plugins/${file}.js`, import.meta.url), 'utf8')).id).toBe(file)
   for (const bad of ['alert(1)', '/* topaz-plugin {oops} */', plugin({ id: '../x' }), plugin({ id: 'A' }), plugin({ name: '' }), plugin({ name: 'a\u202eb' }), plugin({ name: 5 }), plugin({ permissions: ['calendar'] }), plugin({ permissions: 'note:read' }), plugin({}, 'x'.repeat(LARGEST))]) expect(() => readPlugin(bad), bad.slice(0, 80)).toThrow()
   // These would end up in the rules for the browser, or open the own network.
   for (const host of ['*', '*.example.com', 'https://example.com', 'example.com:8443', 'example.com/a', "example.com 'unsafe-eval'", 'example.com; script-src *', 'localhost', '192.168.1.1', '127.0.0.1', '[::1]', 'nas.local', 'router.lan', 'example.com.', 'Example.com']) expect(() => readPlugin(plugin({ hosts: [host] })), host).toThrow()
+})
+it('takes only themes with plain colors that one can read', () => {
+  const dark = { bg: '#1e1e2e', side: '#181825', raised: '#313244', line: '#45475a', edge: '#7f849c', text: '#cdd6f4', muted: '#a6adc8', accent: '#cba6f7', 'on-accent': '#11111b' }
+  const read = (...themes: unknown[]) => readPlugin(plugin({ themes })).themes
+  const night = { id: 'night', name: 'Night', dark }
+  expect(read(night)).toEqual([night])
+  for (const colors of [{ ...dark, bg: 'red' }, { ...dark, bg: 'url(https://example.com)' }, { ...dark, bg: '#1e1e2e;x' }, { ...dark, text: undefined }, { ...dark, other: '#ffffff' }, { ...dark, text: '#1e1e2f' }, { ...dark, danger: '#181825' }, { ...dark, 'on-accent': '#cba6f7' }, []]) expect(() => read({ ...night, dark: colors }), JSON.stringify(colors)).toThrow(/“Night”/)
+  for (const theme of [{ id: 'night', name: 'Night' }, { ...night, id: 'a:b' }, { ...night, name: '' }, null, 5]) expect(() => read(theme), JSON.stringify(theme)).toThrow(/themes/)
+  expect(() => read(night, night)).toThrow(/themes/)
 })
 it('notices if a new version wants more', () => {
   const v = (permissions: string[], hosts: string[] = []) => readPlugin(plugin({ permissions, hosts }))

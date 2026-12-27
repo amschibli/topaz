@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { api } from '../api.ts'
 import { chooseLanguage, language, locale } from '../i18n.ts'
+import { COLORS, MORE_COLORS, type PluginTheme } from '../../../shared/plugins.ts'
 import { ACCENTS, SAPPHIRE, clean, DEFAULTS, DEVICE_KEYS, type Key, type Settings } from './schema.ts'
 
 const STORED = 'topaz-settings'
@@ -49,6 +50,8 @@ class SettingsStore {
     await this.sync()
     location.reload()
   }
+  /** The same settings now mean something else, because a theme has come or gone. */
+  lookAgain() { for (const fn of this.#listeners) fn() }
   /** Another window has changed something. */
   reload() { this.#update(read(), false) }
 
@@ -87,12 +90,31 @@ export const settings = new SettingsStore()
 
 export const useSettings = () => useSyncExternalStore(settings.subscribe, settings.get)
 
+const THEME = 'topaz-theme'
+/** Themes of plugins, by the value of the setting. The chosen one is also kept on the device, so that it is there at once and without a connection. */
+let themes: Record<string, PluginTheme> = {}
+try { themes = JSON.parse(localStorage.getItem(THEME) ?? '{}') as typeof themes } catch { /* then it comes with the plugins */ }
+export function setPluginThemes(next: Record<string, PluginTheme>) {
+  if (JSON.stringify(next) === JSON.stringify(themes)) return
+  themes = next
+  settings.lookAgain()
+}
+const pluginTheme = (): PluginTheme | null => { const { theme } = settings.get(); return Object.hasOwn(themes, theme) ? themes[theme]! : null }
+/** What the chosen theme is: light, dark, or like the device. */
+const mode = (): 'system' | 'light' | 'dark' | 'sapphire' => {
+  const { theme } = settings.get()
+  const own = pluginTheme()
+  if (own) return own.light && own.dark ? 'system' : own.dark ? 'dark' : 'light'
+  // Its plugin is not there.
+  return theme.startsWith('plugin:') ? 'system' : theme as 'system' | 'light' | 'dark' | 'sapphire'
+}
+
 const dark = () => matchMedia('(prefers-color-scheme: dark)')
-export const isDark = () => { const { theme } = settings.get(); return theme === 'dark' || (theme !== 'light' && dark().matches) }
+export const isDark = () => { const theme = mode(); return theme === 'dark' || (theme !== 'light' && dark().matches) }
 /** Calls back when colors have changed. */
 export function onColors(fn: () => void): () => void {
   let old = ''
-  const check = () => { const s = settings.get(); const now = `${isDark()} ${s.theme === 'sapphire'} ${s.accent} ${s.tinted}`; if (now !== old) { old = now; fn() } }
+  const check = () => { const s = settings.get(); const now = `${isDark()} ${s.theme === 'sapphire'} ${s.accent} ${s.tinted} ${JSON.stringify(pluginTheme())}`; if (now !== old) { old = now; fn() } }
   check()
   const stop = settings.subscribe(check)
   const scheme = dark()
@@ -108,10 +130,18 @@ const FONT = {
 function applyLook() {
   const s = settings.get()
   const root = document.documentElement
-  const [light, dark] = s.theme === 'sapphire' ? SAPPHIRE : ACCENTS[s.accent].slice(1)
-  root.dataset.theme = s.theme
+  const own = pluginTheme()
+  const [light, dark] = own ? [(own.light ?? own.dark)!.accent, (own.dark ?? own.light)!.accent] : s.theme === 'sapphire' ? SAPPHIRE : ACCENTS[s.accent].slice(1)
+  root.dataset.theme = mode()
+  for (const c of [...COLORS, ...MORE_COLORS]) {
+    if (c === 'accent') continue
+    const [a, b] = [(own?.light ?? own?.dark)?.[c], (own?.dark ?? own?.light)?.[c]]
+    // Without one of the two, the usual color stays.
+    if (a && b) root.style.setProperty('--' + c, `light-dark(${a}, ${b})`); else root.style.removeProperty('--' + c)
+  }
+  try { if (own) localStorage.setItem(THEME, JSON.stringify({ [s.theme]: own })); else localStorage.removeItem(THEME) } catch { /* no space; it comes with the plugins */ }
   root.dataset.density = s.density
-  root.toggleAttribute('data-tinted', s.tinted)
+  root.toggleAttribute('data-tinted', s.tinted && !own)
   root.toggleAttribute('data-calm', s.reduceMotion)
   for (const [name, value] of Object.entries({
     '--accent-light': light, '--accent-dark': dark, '--ui-size': `${s.uiSize}px`, '--text-size': `${s.textSize}px`, '--card-size': `${s.cardSize}px`,

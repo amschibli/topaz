@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { readBlocks } from '../src/plugins/blocks.ts'
+import { runs } from '../src/plugins/plugins.ts'
+
+it('starts only plugins that have code', () => {
+  const example = (name: string) => ({ code: readFileSync(new URL(`../../examples/plugins/${name}.js`, import.meta.url), 'utf8') })
+  expect(['catppuccin', 'sort-list', 'note-statistics'].map(name => runs(example(name)))).toEqual([false, true, true])
+})
 
 it('takes over only what a panel can show', () => {
   expect(readBlocks('text')).toEqual([])

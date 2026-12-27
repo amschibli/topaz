@@ -28,6 +28,7 @@ import { IssueAccounts } from './IssueAccounts.tsx'
 import { MailAccounts } from './MailAccounts.tsx'
 import { McpServers } from './McpServers.tsx'
 import { NextcloudTasks } from './NextcloudTasks.tsx'
+import { themesOf, usePlugins } from '../plugins/plugins.ts'
 import { OwnTools } from './OwnTools.tsx'
 import { PluginsPart } from './PluginsPart.tsx'
 import { MeaningPart } from './MeaningPart.tsx'
@@ -137,6 +138,7 @@ export function SettingsWindow(p: Props) {
 }
 
 function Row({ item, s }: { item: Item; s: Settings }) {
+  const added = themesOf(usePlugins().installed).map(x => [x.value, x.name] as const)
   const id = `setting-${item.key}`
   const value = s[item.key]
   const set = (v: unknown) => { settings.set(item.key, v as never); if (item.key === 'language') void settings.applyLanguage() }
@@ -149,7 +151,7 @@ function Row({ item, s }: { item: Item; s: Settings }) {
         {hint && <small id={id + '-hint'}>{hint}</small>}
       </div>
       {item.type === 'toggle' && <input id={id} type="checkbox" role="switch" checked={value === true} onChange={e => set(e.target.checked)} {...about} />}
-      {item.type === 'select' && <select id={id} value={String(value)} onChange={e => set(e.target.value)} {...about}>{item.options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>}
+      {item.type === 'select' && <select id={id} value={String(value)} onChange={e => set(e.target.value)} {...about}>{[...item.options, ...(item.key === 'theme' ? added : [])].map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>}
       {item.type === 'range' && <span className="slider"><input id={id} type="range" min={item.min} max={item.max} value={Number(value)} onChange={e => set(Number(e.target.value))} {...about} /><output htmlFor={id}>{String(value)} {item.unit}</output></span>}
       {item.type === 'text' && <Text id={id} value={String(value)} placeholder={item.placeholder} onSet={set} about={about} />}
       {item.type === 'long' && <Text long id={id} value={String(value)} placeholder={item.placeholder} onSet={set} about={about} />}

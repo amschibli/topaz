@@ -7,11 +7,14 @@ import { isHoliday, type Holiday } from '../reminders/quiet.ts'
 import { isSavedSearch, type SavedSearch } from '../queries.ts'
 import { GROUPINGS, ORDERS, type Grouping, type Order } from '../tasks/tasks.ts'
 
+/** Themes that bring all their colors, so that the accent color does nothing. */
+export const hasOwnColors = (s: Pick<Settings, 'theme'>) => s.theme === 'sapphire' || s.theme.startsWith('plugin:')
+
 export interface Settings {
   /** Read by i18n.ts when the app starts. */
   language: 'auto' | 'en' | 'de'
   /** "sapphire" is the design of the website. It is light or dark like the device. */
-  theme: 'system' | 'light' | 'dark' | 'sapphire'
+  theme: 'system' | 'light' | 'dark' | 'sapphire' | `plugin:${string}`
   accent: 'malachite' | 'lapis' | 'amethyst' | 'garnet' | 'amber' | 'slate'
   tinted: boolean
   uiSize: number
@@ -206,8 +209,8 @@ export const SECTIONS: Section[] = [
     ] },
     { title: t`Colors`, items: [
       { key: 'theme', label: t`Theme`, type: 'select', options: [['system', t`Same as the device`], ['light', t`Light`], ['dark', t`Dark`], ['sapphire', t`Sapphire`]] },
-      { key: 'accent', label: t`Accent color`, type: 'accent', when: s => s.theme !== 'sapphire' },
-      { key: 'tinted', label: t`Tint the whole interface`, hint: t`Gives backgrounds and lines a trace of the accent color.`, type: 'toggle', when: s => s.theme !== 'sapphire' },
+      { key: 'accent', label: t`Accent color`, type: 'accent', when: s => !hasOwnColors(s) },
+      { key: 'tinted', label: t`Tint the whole interface`, hint: t`Gives backgrounds and lines a trace of the accent color.`, type: 'toggle', when: s => !hasOwnColors(s) },
     ] },
     { title: t`Size and motion`, items: [
       { key: 'uiSize', label: t`Interface size`, type: 'range', min: 13, max: 20, unit: 'px', device: true },
@@ -435,6 +438,8 @@ export function clean(raw: unknown): Partial<Settings> {
       : key === 'graphColors' ? COLORINGS.includes(v as Coloring)
       : key === 'taskOrder' ? ORDERS.includes(v as Order)
       : key === 'keys' ? isRecord(v) && Object.values(v).every(x => typeof x === 'string')
+      // Whether the plugin is there is not known yet at this point.
+      : key === 'theme' && typeof v === 'string' && v.startsWith('plugin:') ? /^plugin:[a-z0-9-]{1,40}:[a-z0-9-]{1,40}$/.test(v)
       : key === 'accent' ? typeof v === 'string' && Object.hasOwn(ACCENTS, v)
       : item?.type === 'select' ? item.options.some(([x]) => x === v)
       : item?.type === 'range' ? typeof v === 'number' && v >= item.min && v <= item.max
