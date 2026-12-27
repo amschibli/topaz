@@ -1812,7 +1812,7 @@
           <p>Topaz gibt es als Programm für deinen Computer. Mit einem eigenen Server nutzt du es zusätzlich im Browser und auf dem Handy.</p>
         </div>
         <div class="app" role="img"
-          aria-label="Das Topaz-Fenster als Zeichnung: links die Ordner, in der Mitte eine Notiz zur Fotosynthese, rechts Gliederung und verlinkte Notizen">
+          aria-label="Das Topaz-Fenster als Zeichnung: links die Ordner, in der Mitte eine Notiz zur Photosynthese, rechts Gliederung und verlinkte Notizen">
           <div class="rail"><span><svg class="ic" aria-hidden="true">
                 <use href="#i-house" />
               </svg>Start</span><span class="on"><svg class="ic" aria-hidden="true">
@@ -1832,14 +1832,14 @@
                 <use href="#i-search" />
               </svg>Suchen</span><span class="dir open"><svg class="ic" aria-hidden="true">
                 <use href="#i-chevron-right" />
-              </svg>Biologie</span><span class="on">Fotosynthese</span><span>Pflanzenzellen</span><span>Laborbericht</span><span class="dir"><svg class="ic" aria-hidden="true">
+              </svg>Biologie</span><span class="on">Photosynthese</span><span>Pflanzenzellen</span><span>Laborbericht</span><span class="dir"><svg class="ic" aria-hidden="true">
                 <use href="#i-chevron-right" />
               </svg>Sprachen</span><span class="dir"><svg class="ic" aria-hidden="true">
                 <use href="#i-chevron-right" />
               </svg>Projekte</span><span class="dir"><svg class="ic" aria-hidden="true">
                 <use href="#i-chevron-right" />
               </svg>Chemie</span></div>
-          <div class="page"><b class="ttl">Fotosynthese</b><span class="tag">#flashcards/biologie</span>
+          <div class="page"><b class="ttl">Photosynthese</b><span class="tag">#flashcards/biologie</span>
             <p>Pflanzen bilden aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Siehe <span class="lnk">Pflanzenzellen</span>.</p>
             <p class="fx">6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂</p>
             <b class="sub">Lichtreaktionen</b>
@@ -2058,7 +2058,7 @@
           <p>Solange du keine KI einrichtest, geht kein Text an eine KI. Mit KI schwärzt Topaz vor dem Senden alles, was nach einem Passwort aussieht. Eine Garantie ist das aber nicht.</p>
         </div>
         <div class="chat">
-          <p class="said">Fehlt in meiner Notiz zur Fotosynthese noch etwas?</p>
+          <p class="said">Fehlt in meiner Notiz zur Photosynthese noch etwas?</p>
           <p style="margin:0 0 14px">Du erwähnst den Calvin-Zyklus, aber nicht, wo er stattfindet. Mein Vorschlag:</p>
           <div class="diff">
             <div class="del">− Im Calvin-Zyklus entsteht Zucker.</div>
@@ -2196,8 +2196,8 @@ npm run demo</pre><button class="copy">Kopieren</button>
       const $ = id => document.getElementById(id)
 
       // The face of the gem: the same text as a note and as cards.
-      const CARDS = [['Wo findet die Fotosynthese statt?', 'In den Chloroplasten'], ['Der [...] enthält die DNA einer Zelle.', 'Der Zellkern enthält die DNA einer Zelle.']]
-      const NOTE = `<div class="note"><b># Pflanzenzellen</b><br><i>#flashcards/biologie</i><br><br>Wo findet die Fotosynthese statt?<i>::</i>In den Chloroplasten<br><br>Der <mark>==Zellkern==</mark> enthält die DNA einer Zelle.</div>`
+      const CARDS = [['Wo findet die Photosynthese statt?', 'In den Chloroplasten'], ['Der [...] enthält die DNA einer Zelle.', 'Der Zellkern enthält die DNA einer Zelle.']]
+      const NOTE = `<div class="note"><b># Pflanzenzellen</b><br><i>#flashcards/biologie</i><br><br>Wo findet die Photosynthese statt?<i>::</i>In den Chloroplasten<br><br>Der <mark>==Zellkern==</mark> enthält die DNA einer Zelle.</div>`
       let at = 0, open = false
       const face = mode => {
         $('tNote').setAttribute('aria-pressed', mode === 'note'); $('tCard').setAttribute('aria-pressed', mode === 'card')
@@ -2309,7 +2309,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
       // The files.
       const node = (x, y, w, t, c) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="8" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x + w / 2}" y="${y + 34}" text-anchor="middle" font-size="19" fill="var(--ink)">${t}</text>`
       const FILES = [
-        ['Fotosynthese.md', 'Eine Notiz', `<h3>Fotosynthese</h3><p>Pflanzen bilden aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Das geschieht in den <mark>Chloroplasten</mark>, siehe <span class="lnk">Pflanzenzellen</span>.</p><blockquote><b>Für die Prüfung</b><br>Beide Phasen erklären können: Lichtreaktionen und Calvin-Zyklus.</blockquote><p class="small">Mit Links, Tags, Tabellen, Formeln, Diagrammen und farbigem Code. Der Graph zeigt, wie deine Notizen zusammenhängen.</p>`],
+        ['Photosynthese.md', 'Eine Notiz', `<h3>Photosynthese</h3><p>Pflanzen bilden aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Das geschieht in den <mark>Chloroplasten</mark>, siehe <span class="lnk">Pflanzenzellen</span>.</p><blockquote><b>Für die Prüfung</b><br>Beide Phasen erklären können: Lichtreaktionen und Calvin-Zyklus.</blockquote><p class="small">Mit Links, Tags, Tabellen, Formeln, Diagrammen und farbigem Code. Der Graph zeigt, wie deine Notizen zusammenhängen.</p>`],
         ['Biologie.canvas', 'Ein Canvas', `<h3>Biologie</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: vom Licht über die Lichtreaktionen und den Calvin-Zyklus zum Zucker"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Licht', 'var(--dim)')}${node(190, 20, 180, 'Lichtreaktionen', 'var(--accent)')}${node(330, 143, 180, 'Calvin-Zyklus', 'var(--accent)')}${node(60, 143, 140, 'Zucker', 'var(--dim)')}</svg><p class="small">Zeigt Textfelder, Notizen, Bilder, Gruppen und Pfeile. Bearbeiten kannst du Canvas-Dateien in Topaz nicht.</p>`],
         ['Prüfungen.base', 'Eine Tabelle aus Notizen', `<h3>Prüfungen</h3><table><thead><tr><th>Notiz</th><th>Datum</th><th>Zimmer</th></tr></thead><tbody><tr><td class="lnk">Mathe</td><td>15. Jan.</td><td>204</td></tr><tr><td class="lnk">Biologie</td><td>22. Jan.</td><td>Labor 2</td></tr><tr><td class="lnk">Physik</td><td>5. Feb.</td><td>204</td></tr></tbody></table><p class="small">Die Tabelle entsteht aus den Eigenschaften deiner Notizen und ist immer aktuell. Zum Sortieren klickst du auf eine Spalte.</p>`],
         ['Vorlesung 4.pdf', 'Ein PDF mit deinen Markierungen', `<h3>Vorlesung 4, Seite 12</h3><p>Die Lichtreaktionen finden in der Thylakoidmembran statt. <mark>Wasser wird gespalten, und Sauerstoff wird frei.</mark> Die Energie wird in ATP und NADPH gespeichert.</p><blockquote>«Wasser wird gespalten, und Sauerstoff wird frei.»<br><span class="lnk">Vorlesung 4, Seite 12</span></blockquote><p class="small">In PDFs kannst du markieren, zeichnen und schreiben. Zitate übernimmst du samt Link zur Seite in deine Notiz. Die Markierungen werden direkt im PDF gespeichert.</p>`],
