@@ -452,6 +452,12 @@ Settings → **Own tools** connects what you have written yourself. [docs/own-to
 
 Topaz calls these addresses from its server and never runs code of yours itself. Secrets are stored encrypted and are never sent to the browser.
 
+## Plugins
+
+Settings → **Plugins** installs commands and panels that others have written, from a file. Each plugin runs locked away from Topaz. Before you install it, you see what it wants,
+for example to read the open note or to use one server on the internet, and it can do nothing else. [docs/plugins.md](docs/plugins.md) explains what that protects from, and how to
+write one. [Two examples](examples/plugins) show the numbers of a note and sort a list. Topaz does not check plugins, so only install those you trust.
+
 ## Your day and meetings
 
 - **Your day** on the home page lists the events of today, planned tasks and study times, with the free time between them, and says what is

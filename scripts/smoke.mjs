@@ -9,7 +9,7 @@ import { createServer } from 'node:http'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { chromium } from 'playwright'
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readApkg, writeApkg } from '../server/src/apkg.ts'
@@ -2347,6 +2347,84 @@ The disk is small.
     for (const name of ['Check', 'Louder']) await removeOwn(`${name} ${id}`)
     await closeSettings()
     await dav(`Tool ${id}.md`, 'DELETE')
+    await page.goto(app + '/#home')
+  })
+  await step('PC: plugins, and what a bad one cannot do', async () => {
+    const panel = page.locator('.plugin-panel')
+    const head = (name, more = {}) => `/* topaz-plugin\n${JSON.stringify({ id: name, name, version: '1', ...more })}\n*/\n`
+    const plugins = async () => { await rail('Settings').click(); await page.locator('.settings-list').getByRole('button', { name: 'Plugins' }).click() }
+    const install = async code => {
+      await page.getByLabel('File of the plugin').setInputFiles({ name: 'plugin.js', mimeType: 'text/javascript', buffer: Buffer.from(code) })
+      await page.getByRole('button', { name: 'Allow and install' }).click()
+      await page.getByText('Installed. Its commands').waitFor()
+    }
+    const command = async name => { await page.keyboard.press('Control+p'); await page.keyboard.type(name); await page.getByText(name, { exact: true }).first().waitFor(); await page.keyboard.press('Enter') }
+    // It tries to get out in every way, and to reach a server that writes down each request.
+    const reached = []
+    const outside = createServer((req, res) => { reached.push(req.url); res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/javascript' }).end('1') })
+    outside.on('upgrade', (req, socket) => { reached.push(req.url); socket.destroy() })
+    await new Promise(r => outside.listen(0, '127.0.0.1', r))
+    const there = `127.0.0.1:${outside.address().port}`
+    await fetch(`http://${there}/control`)
+    assert.deepEqual(reached.splice(0), ['/control'])
+    const bad = head('bad') + `const got = []
+      const attempt = async (name, fn) => { try { if (await Promise.race([fn(), new Promise((_, no) => setTimeout(no, 1500))]) !== false) got.push(name) } catch {} }
+      topaz.command({ id: 'go', name: 'Go', async run() {
+        await attempt('page', () => typeof document !== 'undefined' || typeof localStorage !== 'undefined' || typeof RTCPeerConnection !== 'undefined')
+        await attempt('api', () => fetch('${app}/api/tree', { credentials: 'include' }))
+        await attempt('fetch', () => fetch('http://${there}/fetch', { mode: 'no-cors' }))
+        await attempt('socket', () => new Promise((ok, no) => { const w = new WebSocket('ws://${there}/socket'); w.onopen = ok; w.onerror = no }))
+        await attempt('events', () => new Promise((ok, no) => { const w = new EventSource('http://${there}/events'); w.onopen = ok; w.onerror = no }))
+        await attempt('script', () => importScripts('http://${there}/script'))
+        await attempt('module', () => import('http://${there}/module'))
+        await attempt('font', () => new FontFace('x', 'url(http://${there}/font)').load())
+        await attempt('worker', () => new Promise((ok, no) => { const w = new Worker(URL.createObjectURL(new Blob(['fetch("http://${there}/worker").then(() => postMessage(1), () => postMessage(0))']))); w.onmessage = e => ok(e.data === 1); w.onerror = no }))
+        await attempt('database', () => new Promise((ok, no) => { const r = indexedDB.open('x'); r.onsuccess = ok; r.onerror = no }))
+        await attempt('note', () => topaz.note.current())
+        await attempt('insert', () => topaz.note.insert('x'))
+        await attempt('list', () => topaz.notes.list())
+        await attempt('create', () => topaz.notes.create('Bad.md', 'x'))
+        await topaz.panel.show([{ heading: '<b>Done</b>' }, { text: 'Got: ' + got.join() }])
+      } })`
+    await plugins()
+    await install(bad)
+    await install(await readFile(new URL('../examples/plugins/note-statistics.js', import.meta.url), 'utf8'))
+    await install(await readFile(new URL('../examples/plugins/sort-list.js', import.meta.url), 'utf8'))
+    await shot('pc-plugins')
+    await closeSettings()
+    // The browser writes down what it has blocked.
+    const before = problems.length
+    await command('bad: Go')
+    await panel.getByRole('heading', { name: '<b>Done</b>' }).waitFor({ timeout: 30_000 })
+    assert.equal(await panel.locator('form p').innerText(), 'Got: ')
+    assert.deepEqual(reached, [])
+    problems.splice(before)
+    outside.close()
+    await panel.getByRole('button', { name: 'Close' }).click()
+
+    await elsewhere(`Plugin ${id}.md`, 'zebra\napple\nmango\n')
+    await page.keyboard.press('Control+s')
+    await page.goto(app + `/#/Plugin%20${id}.md`)
+    await page.locator('.cm-line', { hasText: 'mango' }).waitFor()
+    await command('Note statistics: Show')
+    await panel.getByText('3 words', { exact: true }).waitFor()
+    await panel.getByLabel('Another goal').fill('6')
+    await panel.getByRole('button', { name: 'Save the goal' }).click()
+    await panel.getByText('Goal: 6 words').waitFor()
+    await page.locator('.cm-line', { hasText: 'zebra' }).click()
+    await page.keyboard.press('Control+a')
+    await command('Sort list: Sort the selected lines')
+    await eventually(() => remote(`Plugin ${id}.md`), /^apple\nmango\nzebra\n$/, 'sorted lines')
+    await typeAtEnd('one more')
+    await panel.getByText('5 words', { exact: true }).waitFor()
+    await shot('pc-plugin-panel')
+    await plugins()
+    await page.getByRole('switch', { name: 'Note statistics' }).click()
+    await panel.waitFor({ state: 'detached' })
+    for (const name of ['bad', 'Note statistics', 'Sort list']) await removeOwn(name)
+    await page.locator('iframe').first().waitFor({ state: 'detached' })
+    await closeSettings()
+    await dav(`Plugin ${id}.md`, 'DELETE')
     await page.goto(app + '/#home')
   })
   await step('PC: tools for the AI in the chat', async () => {

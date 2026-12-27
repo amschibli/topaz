@@ -95,6 +95,16 @@ const steps = {
     const b = await until('The backup', async () => { const { body } = await call('GET', '/api/backup'); return !body.running && body })
     if (b.error || !readdirSync(join(dir, 'data/topaz/backups')).some(d => /^\d{4}-/.test(d))) throw new Error('no backup: ' + JSON.stringify(b))
   },
+  async 'runs a plugin'() {
+    const code = `/* topaz-plugin {"id":"hello","name":"Hello","version":"1"} */ topaz.panel.show([{ heading: 'It runs' }])`
+    same((await call('PUT', '/api/plugins', { code })).status, 200, 'installing')
+    await page.reload()
+    await page.locator('.plugin-panel').getByRole('heading', { name: 'It runs' }).waitFor()
+    same((await call('DELETE', '/api/plugins?id=hello')).status, 200, 'removing')
+    await page.reload()
+    await page.locator('.cm-content').first().waitFor()
+    same(await page.locator('.plugin-panel').count(), 0, 'panels after removing')
+  },
   async 'reminders need no push service, and sharing is not offered'() {
     same((await call('GET', '/api/reminders')).body, { publicKey: '', devices: 1, on: true }, 'the state')
     same((await call('POST', '/api/reminders/test', { tag: 'test', title: 'Topaz', body: 'made-up', url: '#learn' })).status, 200, 'a test')

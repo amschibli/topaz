@@ -60,6 +60,10 @@ import { find as search } from './search.ts'
 import { comboOf, keyOf, type Command } from './settings/keys.ts'
 import { isDark, settings, useSettings } from './settings/store.ts'
 import { toggleWidth, useWide } from './width.ts'
+import { PluginPanel } from './plugins/PluginPanel.tsx'
+import { plugins, usePlugins } from './plugins/plugins.ts'
+import type { Desk as PluginDesk } from './plugins/host.ts'
+import { LOGGED_IN } from './settings/useAction.ts'
 import { forgetOwnTools, forText, OWN_START, placed, spotAt, useOwnTools, type OwnTool } from './own/ownTools.ts'
 import type { Source } from './own/RunTool.tsx'
 import { scratchPath } from './scratch.ts'
@@ -214,6 +218,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const [snippets, setSnippets] = useState(false)
   const [scratch, setScratch] = useState(false)
   const ownTools = useOwnTools()
+  const { running } = usePlugins()
   const [tooling, setTooling] = useState<{ tool: OwnTool | null; source: Source } | null>(null)
   /** A new event, time for a task or the question when there is time. */
   const [planning, setPlanning] = useState<Planning | null>(null)
@@ -724,6 +729,53 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     window.addEventListener(OWN_START, start)
     return () => window.removeEventListener(OWN_START, start)
   }, [ownTools])
+  // ---- Plugins ----
+  const pluginDesk: PluginDesk = {
+    current: () => {
+      const text = openPath && vault.notes.get(openPath)?.text
+      if (typeof text !== 'string') return null
+      const [v, e] = [view.current, editing()]
+      if (!writing || !v || !e) return { path: openPath!, text, selection: '' }
+      const { from, to } = v.state.selection.main
+      const now = e.getText(v.state)
+      return { path: openPath!, text: now, selection: now.slice(e.toTextPos(v.state, from), e.toTextPos(v.state, to)) }
+    },
+    insert: text => {
+      const [v, e] = [view.current, editing()]
+      if (!writing || !v || !e) return false
+      const { from, to } = v.state.selection.main
+      const [a, b] = [e.toTextPos(v.state, from), e.toTextPos(v.state, to)]
+      editNote(old => { const put = old.includes('\r\n') ? text.replace(/\r?\n/g, '\r\n') : text; return { text: old.slice(0, a) + put + old.slice(b), pos: a + put.length } }, v)
+      return true
+    },
+    paths: () => [...vault.notes.keys()],
+    read: path => vault.notes.get(path)?.text ?? null,
+    change: (path, before, after) => {
+      if (!vault.notes.has(path)) throw new Error('There is no such note')
+      let done = false
+      changeNote(path, old => { done = old === before; return done ? after : old })
+      return done || vault.notes.get(path)?.text === after
+    },
+    create: (path, text) => { if (!/\.md$/i.test(path)) throw new Error('The name of a note ends with .md'); vault.create(path, text) },
+    open: path => { if (!vault.notes.has(path)) throw new Error('There is no such note'); open(path) },
+    notice: text => setNotice({ text }),
+  }
+  const pluginDeskNow = useRef(pluginDesk)
+  pluginDeskNow.current = pluginDesk
+  useEffect(() => {
+    // Always the newest one, because plugins stay while notes come and go.
+    plugins.setDesk(Object.fromEntries(Object.keys(pluginDeskNow.current).map(k => [k, (...a: never[]) => (pluginDeskNow.current[k as keyof PluginDesk] as (...a: never[]) => unknown)(...a)])) as unknown as PluginDesk)
+    const load = () => { plugins.load().catch(() => {}) }
+    load()
+    window.addEventListener(LOGGED_IN, load)
+    return () => { window.removeEventListener(LOGGED_IN, load); plugins.stop() }
+  }, [])
+  const openText = openPath ? vault.notes.get(openPath)?.text : undefined
+  useEffect(() => {
+    if (!running.length) return
+    const timer = setTimeout(() => { for (const h of running) h.noteChanged(openPath) }, 400)
+    return () => clearTimeout(timer)
+  }, [running, running.length, openPath, openText])
   const allTasks = [...tasks.overdue, ...tasks.today, ...tasks.later, ...tasks.none]
   const commands: Command[] = [
     { id: 'palette', name: t`Find a command or note`, key: 'Ctrl+P', run: () => { selected.current = getSelection()?.toString() ?? ''; setPalette('here') } },
@@ -756,6 +808,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'graph', name: t`Graph`, key: 'Alt+G', run: go('#graph') },
     { id: 'own-tools', name: t`Own tools`, key: 'Alt+X', run: () => startTool(ownTools.length === 1 ? ownTools[0]! : null) },
     ...ownTools.map(x => ({ id: `own-tool-${x.id}`, name: t`Tool: ${x.name}`, run: () => startTool(x) })),
+    ...running.flatMap(h => h.commands.map(c => ({ id: `plugin-${h.info.id}-${c.id}`, name: `${h.info.name}: ${c.name}`, run: () => h.runCommand(c.id) }))),
     { id: 'assistant', name: t`Ask AI`, key: 'Alt+A', run: () => setAssistant(a => !a) },
     { id: 'reading', name: reading ? t`Edit this note` : t`Reading view`, key: 'Ctrl+E', run: toggleReading, when: onNote && !board },
     { id: 'beside', name: t`Open another note beside this one`, key: 'Alt+B', run: () => setPalette('beside'), when: !!shown && !phone },
@@ -1031,6 +1084,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         </Crash>
       </main>
       {scratchOpen && <Crash><Scratchpad vault={vault} dbName={dbName} path={scratchNote} linksOf={linksOf} onTask={scratched.task} onNote={scratched.note} onMove={scratched.move(scratchNote)} onLarge={() => { setScratch(false); setViewMode({ path: scratchNote, reading: false }); open(scratchNote, { focus: true }) }} onClose={() => setScratch(false)} /></Crash>}
+      {running.filter(h => h.panel).sort((a, b) => a.used - b.used).map(h => <Crash key={h.info.id}><PluginPanel host={h} onOpen={path => { if (vault.notes.has(path)) open(path) }} /></Crash>)}
       <Crash>{assistant && <Assistant vault={vault} meaning={meaning} texts={texts} dbName={dbName} onSave={saveAnswer} openName={openPath && nameOf(openPath)} openPath={openPath} start={asked} onStarted={() => setAsked(null)} onClose={() => setAssistant(false)} onAiSettings={() => setSettingsAt('ai')}
         context={() => {
           const v = view.current

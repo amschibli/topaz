@@ -150,6 +150,10 @@ export class Store {
       -- Only for a user who chose the folder for the notes, in the desktop app.
       CREATE TABLE IF NOT EXISTS local_folders (
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, path TEXT NOT NULL);
+      -- "enabled" is not only in the browser, so that a plugin that was switched off stays off on all devices.
+      CREATE TABLE IF NOT EXISTS plugins (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL,
+        code TEXT NOT NULL, enabled INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (user_id, id));
       CREATE TABLE IF NOT EXISTS passkeys (
         id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, origin TEXT NOT NULL,
         public_key BLOB NOT NULL, counter INTEGER NOT NULL, transports TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER);
@@ -182,6 +186,18 @@ export class Store {
     return row ? { id: row.id, username: row.username } : null
   }
 
+  plugins(userId: number): { id: string; code: string; on: boolean }[] {
+    return (this.#db.prepare('SELECT id, code, enabled FROM plugins WHERE user_id = ? ORDER BY id').all(userId) as { id: string; code: string; enabled: number }[])
+      .map(({ id, code, enabled }) => ({ id, code, on: enabled === 1 }))
+  }
+  /** A new version keeps what the plugin has stored. */
+  savePlugin(userId: number, id: string, code: string) {
+    this.#db.prepare(`INSERT INTO plugins VALUES (?, ?, ?, 1, '{}') ON CONFLICT (user_id, id) DO UPDATE SET code = excluded.code, enabled = 1`).run(userId, id, code)
+  }
+  switchPlugin(userId: number, id: string, on: boolean) { return this.#db.prepare('UPDATE plugins SET enabled = ? WHERE user_id = ? AND id = ?').run(on ? 1 : 0, userId, id).changes > 0 }
+  removePlugin(userId: number, id: string) { this.#db.prepare('DELETE FROM plugins WHERE user_id = ? AND id = ?').run(userId, id) }
+  pluginData(userId: number, id: string): string { return (this.#db.prepare('SELECT data FROM plugins WHERE user_id = ? AND id = ?').get(userId, id) as { data: string } | undefined)?.data ?? '{}' }
+  setPluginData(userId: number, id: string, data: string) { return this.#db.prepare('UPDATE plugins SET data = ? WHERE user_id = ? AND id = ?').run(data, userId, id).changes > 0 }
   /** The desktop app has only one. */
   firstUser(): User | null { return (this.#db.prepare('SELECT id, username FROM users ORDER BY id LIMIT 1').get() as unknown as User | undefined) ?? null }
   hasUsers() { return this.#db.prepare('SELECT 1 FROM users LIMIT 1').get() !== undefined }

@@ -193,7 +193,7 @@ export type Item = {
   | { type: 'toggle' | 'accent' }
   | { type: 'text' | 'long'; placeholder?: string }
 )
-export type SectionId = 'appearance' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'connect' | 'tools' | 'sync' | 'keys' | 'account'
+export type SectionId = 'appearance' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'connect' | 'tools' | 'plugins' | 'sync' | 'keys' | 'account'
 export interface Section { id: SectionId; title: string; groups: { title: string; note?: string; items: Item[] }[] }
 
 const own = (s: Settings) => s.ownFolders
@@ -205,7 +205,7 @@ export const SECTIONS: Section[] = [
       { key: 'language', label: t`Language of Topaz`, hint: t`Topaz starts again when you change it.`, type: 'select', options: [['auto', t`Same as the browser`], ['en', 'English'], ['de', 'Deutsch (Schweiz)']] },
     ] },
     { title: t`Colors`, items: [
-      { key: 'theme', label: t`Theme`, type: 'select', options: [['system', t`Same as the device`], ['light', t`Light`], ['dark', t`Dark`], ['sapphire', t`Sapphire, like the website`]] },
+      { key: 'theme', label: t`Theme`, type: 'select', options: [['system', t`Same as the device`], ['light', t`Light`], ['dark', t`Dark`], ['sapphire', t`Sapphire`]] },
       { key: 'accent', label: t`Accent color`, type: 'accent', when: s => s.theme !== 'sapphire' },
       { key: 'tinted', label: t`Tint the whole interface`, hint: t`Gives backgrounds and lines a trace of the accent color.`, type: 'toggle', when: s => s.theme !== 'sapphire' },
     ] },
@@ -396,6 +396,7 @@ export const SECTIONS: Section[] = [
     ] },
   ] },
   { id: 'tools', title: t`Own tools`, groups: [] },
+  { id: 'plugins', title: t`Plugins`, groups: [] },
   { id: 'sync', title: t`Sync`, groups: [
     { title: t`Updates`, items: [
       { key: 'pollSeconds', label: t`Look for changes`, type: 'select', options: [['15', t`Every 15 seconds`], ['30', t`Every 30 seconds`], ['60', t`Every minute`], ['300', t`Every 5 minutes`]], device: true },

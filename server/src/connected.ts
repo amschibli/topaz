@@ -5,6 +5,7 @@ import { assignedIssues, issueHome, SERVICES, type Issue, type IssueAccount } fr
 import { checkMailServer, mailFolders, mailStart, newMails, type Mail, type MailAccount } from './mail.ts'
 import { OutsideError } from './outside.ts'
 import { ownToolRoutes } from './ownTools.ts'
+import { pluginRoutes } from './plugins.ts'
 import type { Store } from './store.ts'
 
 const ISSUES_MS = 5 * 60_000
@@ -21,6 +22,7 @@ const word = (v: unknown, name: string, max = 500): string => {
 
 export function connectedRoutes(app: FastifyInstance, { store, userOf, only }: { store: Store; userOf: (req: FastifyRequest) => number; only?: string[] }) {
   ownToolRoutes(app, { store, userOf, only })
+  pluginRoutes(app, { store, userOf })
 
   // ---- Grammar ----
   const home = (user: number) => {
