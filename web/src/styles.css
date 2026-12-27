@@ -89,6 +89,9 @@ fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap
 fieldset label { display: flex; align-items: center; font-weight: 400; }
 legend { font-weight: 550; padding: 0; margin-bottom: 4px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
+.chosen-folder { display: grid; justify-items: start; gap: 8px; }
+.chosen-folder code { overflow-wrap: anywhere; }
+.chosen-folder button { border-color: var(--edge); }
 dialog { width: min(440px, calc(100% - 32px)); background: var(--raised); color: var(--text); border: 0; border-radius: 16px; padding: 24px; box-shadow: var(--shadow); }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 

@@ -1,0 +1,42 @@
+# How the finished programs are made. In this folder: npm run pack
+appId: app.topaz_notes.desktop
+productName: Topaz
+artifactName: Topaz-${version}-${os}-${arch}.${ext}
+directories: { output: out }
+files: [dist/**, package.json]
+extraResources:
+  # Beside the program and not inside its archive, because the server sends these files as they are.
+  - { from: ../web/dist, to: web }
+  - { from: ../LICENSE, to: LICENSE.txt }
+icon: ../web/public/app-512.png
+# The page only uses these two.
+electronLanguages: [en, en-US, de]
+# Turns off ways to make the finished program run other code.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+win:
+  target: [{ target: nsis, arch: [x64] }]
+nsis:
+  # Installs for one person, so no administrator is needed. Uninstalling keeps the notes and the settings.
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+mac:
+  # For the kind of processor of the Mac that makes it.
+  target: [dmg]
+  category: public.app-category.productivity
+  # Signed without a certificate from Apple. macOS then starts it only after the user has allowed it once.
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extendInfo:
+    NSMicrophoneUsageDescription: Topaz records your voice only while you make a recording.
+linux:
+  target: [{ target: AppImage, arch: [x64] }, { target: deb, arch: [x64] }, { target: rpm, arch: [x64] }]
+  category: Office
+  synopsis: Markdown notes, flashcards and calendar
+  executableName: topaz
+  maintainer: Topaz

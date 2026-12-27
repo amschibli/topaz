@@ -1,4 +1,5 @@
 import { t } from './i18n.ts'
+import { beforeClosing, desktop } from './desktop.ts'
 import type { EditorView } from '@codemirror/view'
 import { ArrowLeft, BookOpen, Columns2, Download, Ellipsis, FoldHorizontal, Minimize2, PanelLeft, PanelRight, PenLine, Sparkles, SquarePen, StickyNote, UnfoldHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -564,12 +565,14 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     window.addEventListener('online', poll)
     window.addEventListener('hashchange', onHash)
     window.addEventListener('beforeunload', unload)
+    if (desktop) beforeClosing(async () => { await vault.persist(); await vault.sync(false); await syncReviews(dbName) })
     document.addEventListener('visibilitychange', visibility)
     onUpdateReady(apply => setUpdateReady(() => apply))
     return () => {
       window.removeEventListener('online', poll)
       window.removeEventListener('hashchange', onHash)
       window.removeEventListener('beforeunload', unload)
+      if (desktop) beforeClosing(undefined)
       document.removeEventListener('visibilitychange', visibility)
     }
   }, [vault, open, exists, setTabs])
@@ -796,7 +799,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'compare-code', name: t`Compare two code blocks of this note`, run: () => setComparing(startWith(openPath!, openPath!)), when: !!note && codeBlocks(note.text).length > 1 },
     { id: 'expiries', name: t`Show expiry dates`, run: () => { location.hash = '#cleanup' }, when: expiries.length > 0 },
     { id: 'checked', name: t`Mark this note as checked today`, run: () => checked(openPath!), when: !!note && !!checkOf(note, prefs, null) },
-    { id: 'share', name: t`Share this note by link`, run: () => setSharing(openPath), when: onNote },
+    { id: 'share', name: t`Share this note by link`, run: () => setSharing(openPath), when: onNote && !desktop },
     { id: 'print', name: t`Print or save as PDF`, run: print, when: onNote && !board },
     { id: 'delete', name: t`Delete this note`, run: () => removeAll([shown!]), when: !!shown },
     { id: 'deleted', name: t`Deleted notes`, run: () => setDeletedOpen(true) },
@@ -900,7 +903,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   {(isMeeting(note.text) || recordingsIn(openPath).length > 0) && <button onClick={() => setMinutes(openPath)}>{t`Minutes with the AI`}</button>}
                   <button onClick={() => setVersionsOf(openPath)}>{t`Version history`}</button>
                   <button onClick={compare}>{t`Compare with…`}</button>
-                  <button onClick={() => setSharing(openPath)}>{t`Share by link`}</button>
+                  {!desktop && <button onClick={() => setSharing(openPath)}>{t`Share by link`}</button>}
                   {!board && <button onClick={print}>{t`Print or save as PDF`}</button>}
                   <button className="desktop-only" onClick={() => setFocusMode(true)}>{t`Focus mode`}</button>
                   <button className="danger" onClick={() => removeAll([openPath])}>{t`Delete`}</button>

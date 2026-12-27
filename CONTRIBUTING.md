@@ -40,6 +40,18 @@ A new version is a tag. GitHub then runs all checks once more, starts the image 
     git tag v1.0.0
     git push origin v1.0.0
 
+The same tag makes the programs for Windows, macOS and Linux and puts them on the page of releases (`.github/workflows/desktop.yml`).
+They are the same server and the same page inside Electron, in `desktop/`, which has packages of its own:
+
+    npm run build                # the page, in the main folder
+    cd desktop
+    npm install
+    npm start                    # uses the notes of your own desktop app
+    npm run pack                 # makes the program for this system, in out/
+    npm run check                # uses it like a person would, in a new folder with made-up notes
+
+The programs are not signed, because the certificates cost money every year. The version of Electron is in `desktop/package.json`.
+
 The image also contains Debian and Node. So publish a new version now and then, even if nothing has changed here, to pass on their security updates.
 
 Texts of the app are written in English in the code, as `` t`Deleted “${name}”.` ``, and in German in `web/src/de.ts`. The tests fail if a

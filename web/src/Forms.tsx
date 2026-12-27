@@ -1,7 +1,8 @@
 import { t } from './i18n.ts'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { KeyRound } from 'lucide-react'
 import { api } from './api.ts'
+import { desktop } from './desktop.ts'
 import { loginWithPasskey, passkeysPossible } from './passkeys.ts'
 import { Unencrypted } from './settings/Unencrypted.tsx'
 
@@ -72,17 +73,23 @@ export const Setup = (p: { onDone: () => void }) => (
 export function ConnectVault(p: { onDone: () => void; onCancel?: () => void }) {
   const [kind, setKind] = useState('local')
   const [local, nc] = [kind === 'local', kind === 'nextcloud']
+  const [folder, setFolder] = useState('')
+  useEffect(() => { void desktop?.folder().then(setFolder) }, [])
   return (
-    <Form title={t`Where are your notes?`} intro={local ? t`Topaz keeps them as plain files on its own server. You need nothing else.` : t`Choose the folder that holds your notes. Use a copy of your vault while you try Topaz out.`}
+    <Form title={t`Where are your notes?`} intro={local ? desktop ? t`Topaz keeps them as plain files in a folder on this computer. You need nothing else.` : t`Topaz keeps them as plain files on its own server. You need nothing else.` : t`Choose the folder that holds your notes. Use a copy of your vault while you try Topaz out.`}
       submit={local ? t`Start` : t`Connect`} onDone={p.onDone} onCancel={p.onCancel}
       onSubmit={f => api.connectVault(local ? { kind } : { kind, url: f.url!, username: f.username!, password: f.password!, folder: f.folder ?? '' })}>
       <fieldset>
         <legend>{t`Place`}</legend>
-        <label><input type="radio" name="kind" checked={local} onChange={() => setKind('local')} /> {t`On this server`}</label>
+        <label><input type="radio" name="kind" checked={local} onChange={() => setKind('local')} /> {desktop ? t`On this computer` : t`On this server`}</label>
         <label><input type="radio" name="kind" checked={nc} onChange={() => setKind('nextcloud')} /> Nextcloud</label>
         <label><input type="radio" name="kind" checked={kind === 'webdav'} onChange={() => setKind('webdav')} /> {t`Other WebDAV`}</label>
       </fieldset>
-      {local && <p><small>{p.onCancel ? t`The notes you have now stay where they are and do not come along. To take them with you, first choose “Download as ZIP” in Settings, Sync. Unpack it, and upload the folder here.` : t`Next, you can upload files and whole folders, or start with an empty page.`}</small></p>}
+      {local && desktop && <>
+        <p className="chosen-folder"><code>{folder}</code> <button type="button" onClick={() => void desktop!.chooseFolder().then(f => { if (f) setFolder(f) })}>{t`Choose another folder`}</button></p>
+        <p><small>{t`You can also choose a folder that already has notes, for example a vault of Obsidian. Topaz then works in this folder.`}</small></p>
+      </>}
+      {local && <p><small>{p.onCancel && !desktop ? t`The notes you have now stay where they are and do not come along. To take them with you, first choose “Download as ZIP” in Settings, Sync. Unpack it, and upload the folder here.` : t`Next, you can upload files and whole folders, or start with an empty page.`}</small></p>}
       {!local && <>
       <Field label={nc ? t`Nextcloud address` : t`WebDAV address`} name="url" type="url" address hint={nc ? t`For example https://cloud.example.com` : undefined} />
       <Field label={t`Username`} name="username" hint={nc ? t`Your Nextcloud username, not your email address` : undefined} />

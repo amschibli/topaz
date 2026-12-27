@@ -12,6 +12,10 @@ updates:
       # Has to fit the Node version in the Dockerfile.
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
+  - package-ecosystem: npm
+    directory: /desktop
+    # Electron contains a whole browser, so its security updates matter.
+    schedule: { interval: weekly, day: saturday }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: monthly }

@@ -11,6 +11,8 @@ export interface Reminder {
   events?: { calendar: string; id: string; etag: string }[]
   changed?: string
 }
+/** What one looks like on the screen. */
+export type Notice = Pick<Reminder, 'tag' | 'title' | 'body' | 'url'>
 /** "backup" is written by the app in advance too, and put off by each good backup. So it only arrives if there was none. */
 export const GROUPS = ['plan', 'focus', 'backup', 'expiry', 'events']
 /** A server that was down must not send old news. A finished timer is old sooner. */
@@ -54,7 +56,8 @@ export class Reminders {
   #busy = false
   /** The version of an event in the calendar now. Null if it is gone. Set by app.ts, which knows the calendars. */
   look: ((userId: number, calendar: string, id: string) => Promise<string | null>) | null = null
-  constructor(store: Store, alsoAllowed?: string) { this.#store = store; this.#alsoAllowed = alsoAllowed }
+  #notify: ((r: Notice) => void) | undefined
+  constructor(store: Store, alsoAllowed?: string, notify?: (r: Notice) => void) { this.#store = store; this.#alsoAllowed = alsoAllowed; this.#notify = notify }
 
   allowed(endpoint: string) { return isPushService(endpoint, this.#alsoAllowed) }
   publicKey() { return this.#keys().publicKey }
@@ -97,6 +100,11 @@ export class Reminders {
         const done = () => { this.#store.removeReminder(r.id); this.#waiting.delete(r.id) }
         if (left <= 0) return done()
         if ((this.#waiting.get(r.id) ?? 0) > now) return
+        if (this.#notify) {
+          const current = await this.#current(r)
+          if (current) this.#notify(current)
+          return done()
+        }
         const devices = this.#store.pushDevices(r.userId, now)
         const current = devices.length ? await this.#current(r) : r
         if (!current) return done()

@@ -22,7 +22,7 @@ import { deviceOf, loginFrom, tellOthers, type LoginFrom } from './logins.ts'
 import { mcpRoutes } from './mcp.ts'
 import { checkNotePath, checkPath, PathError } from './paths.ts'
 import { PasskeyError, Passkeys } from './passkeys.ts'
-import { checkReminders, GROUPS, Reminders } from './reminders.ts'
+import { checkReminders, GROUPS, Reminders, type Notice } from './reminders.ts'
 import { readMany, saveNote } from './save.ts'
 import { Store, type SavedAi, type User } from './store.ts'
 import { readVaultSettings } from './vaultSettings.ts'
@@ -54,6 +54,10 @@ export interface AppOptions {
   /** Nightly backups: where, and how many days to keep. 0 turns them off. */
   backup?: { dir?: string; keep?: number }
   logger?: boolean
+  /** Desktop app: the folder that the user chose for the notes. Asked when they confirm it. */
+  localFolder?: () => string
+  /** Desktop app: shows a reminder on this computer. Then no push service is needed. */
+  notify?: (r: Notice) => void
 }
 
 class HttpError extends Error {
@@ -66,7 +70,7 @@ type Body = Record<string, unknown> | undefined
 const CARD_SETTINGS = '.obsidian/plugins/obsidian-spaced-repetition/data.json'
 const MEDIA_FOLDER = 'Flashcards/media'
 /** The name the app had before. Another one would log everybody out. */
-const COOKIE = 'topaz_session'
+export const COOKIE = 'topaz_session'
 /** What works without a login. Anything else under /api is refused before its body is read, or strangers could fill the memory. */
 const OPEN = new Set(['/api/session', '/api/setup', '/api/login', '/api/login/passkey', '/api/login/passkey/options', '/api/logout', '/api/shared', '/api/shared/file'])
 /** Those with access tokens check them by themselves. */
@@ -92,7 +96,7 @@ export async function buildApp(opts: AppOptions) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 20 * 1024 * 1024, trustProxy: opts.trustProxy ?? false })
   const store = new Store(opts.dataDir)
   store.tidyVaults()
-  const reminders = new Reminders(store, opts.pushTo)
+  const reminders = new Reminders(store, opts.pushTo, opts.notify)
   const passkeys = new Passkeys(store)
   const keep = opts.backup?.keep ?? 7
   if (!Number.isInteger(keep) || keep < 0) throw new Error('TOPAZ_BACKUP_KEEP must be a number of days')
@@ -372,6 +376,7 @@ export async function buildApp(opts: AppOptions) {
 
   app.get('/api/reminders', async req => {
     const user = requireUser(req)
+    if (opts.notify) return { publicKey: '', devices: 1, on: true }
     return { publicKey: reminders.publicKey(), devices: store.pushDevices(user.id).length, on: !!store.sessionPush(user.id, req.cookies[COOKIE]!) }
   })
   app.put<{ Body: Body }>('/api/reminders', async req => {
@@ -401,6 +406,7 @@ export async function buildApp(opts: AppOptions) {
     const device = store.sessionPush(user.id, req.cookies[COOKIE]!)
     const [message] = checkReminders([{ ...req.body, at: Date.now() }]) ?? []
     if (!message) throw new HttpError(400, 'The reminders are invalid')
+    if (opts.notify) { opts.notify(message); return { ok: true } }
     const sent = device ? await reminders.send(device, message, 60_000) : 'gone'
     if (sent === 'gone') throw new HttpError(409, 'This device is not registered for reminders any more. Turn them on again')
     if (sent === 'unreachable') throw new HttpError(502, `The server cannot reach the push service. Allow it outgoing HTTPS to ${new URL(device!.endpoint).hostname}`)
@@ -412,7 +418,7 @@ export async function buildApp(opts: AppOptions) {
     const user = requireUser(req)
     if (opts.lockVault) throw new HttpError(403, 'Development mode only uses the test notes')
     if (req.body?.kind === 'local') {
-      try { store.useLocalVault(user.id) } catch (e) {
+      try { store.useLocalVault(user.id, opts.localFolder?.()) } catch (e) {
         req.log.error(e)
         throw new DavError(502, 'The folder for the notes could not be made on the server')
       }

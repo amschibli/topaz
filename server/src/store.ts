@@ -147,6 +147,9 @@ export class Store {
       CREATE TABLE IF NOT EXISTS reviews (
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         device TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, again INTEGER NOT NULL, PRIMARY KEY (user_id, device, day));
+      -- Only for a user who chose the folder for the notes, in the desktop app.
+      CREATE TABLE IF NOT EXISTS local_folders (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, path TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS passkeys (
         id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, origin TEXT NOT NULL,
         public_key BLOB NOT NULL, counter INTEGER NOT NULL, transports TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER);
@@ -179,6 +182,8 @@ export class Store {
     return row ? { id: row.id, username: row.username } : null
   }
 
+  /** The desktop app has only one. */
+  firstUser(): User | null { return (this.#db.prepare('SELECT id, username FROM users ORDER BY id LIMIT 1').get() as unknown as User | undefined) ?? null }
   hasUsers() { return this.#db.prepare('SELECT 1 FROM users LIMIT 1').get() !== undefined }
 
   async createUser(username: string, password: string): Promise<User> {
@@ -533,14 +538,21 @@ export class Store {
   setVault(userId: number, v: DavConfig) {
     this.#db.prepare('INSERT OR REPLACE INTO vaults VALUES (?, ?, ?, ?)').run(userId, v.baseUrl, v.username, this.#encrypt(v.password))
   }
-  #localRoot(userId: number) { return join(this.#dir, 'files', String(userId)) }
+  #localRoot(userId: number) { return this.localFolder(userId) ?? join(this.#dir, 'files', String(userId)) }
+  /** The folder that the user chose, or null for the one in the data folder. */
+  localFolder(userId: number): string | null {
+    return (this.#db.prepare('SELECT path FROM local_folders WHERE user_id = ?').get(userId) as { path: string } | undefined)?.path ?? null
+  }
   /**
    * Keeps the notes of this user on this server from now on. Those from an earlier time here are still there.
    * The name depends on the key of this server: a browser that knew another, lost server must not take the empty folder for a cleared one.
+   * For the same reason, each chosen folder has a name of its own.
    */
-  useLocalVault(userId: number) {
-    LocalVault.create(this.#localRoot(userId))
-    this.setVault(userId, { baseUrl: localUrl(`${userId}-${createHmac('sha256', this.#key).update(`files ${userId}`).digest('hex').slice(0, 16)}`), username: '', password: '' })
+  useLocalVault(userId: number, folder?: string) {
+    LocalVault.create(folder ?? this.#localRoot(userId))
+    if (folder) this.#db.prepare('INSERT OR REPLACE INTO local_folders VALUES (?, ?)').run(userId, folder)
+    const place = this.localFolder(userId)
+    this.setVault(userId, { baseUrl: localUrl(`${userId}-${createHmac('sha256', this.#key).update(place === null ? `files ${userId}` : `folder ${userId} ${place}`).digest('hex').slice(0, 16)}`), username: '', password: '' })
   }
   /** The notes of this user, wherever they are. */
   openVault(userId: number): WebDav | null {

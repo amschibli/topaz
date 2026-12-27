@@ -1,3 +1,5 @@
+import { desktop } from './desktop.ts'
+
 let ready: (() => void) | null = null
 let listener: ((apply: () => void) => void) | null = null
 
@@ -8,8 +10,8 @@ export function onUpdateReady(fn: (apply: () => void) => void) {
 }
 
 export async function registerServiceWorker() {
-  // Only the built app has one, and browsers allow it only over HTTPS or on localhost.
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  // Only the built app has one, and browsers allow it only over HTTPS or on localhost. The desktop app has its server with it, so it needs no copy.
+  if (!import.meta.env.PROD || desktop || !('serviceWorker' in navigator)) return
   const hadOne = !!navigator.serviceWorker.controller
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadOne) location.reload() })
   // A tap on a reminder.

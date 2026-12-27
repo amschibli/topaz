@@ -20,6 +20,19 @@ const UNFINISHED = /^\.topaz-[0-9a-f]{16}\.tmp$/
 const etagOf = (s: Pick<Stats, 'ino' | 'mtimeMs' | 'size'>) => `"${s.ino.toString(16)}-${s.mtimeMs.toString(16)}-${s.size.toString(16)}"`
 const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code ?? ''
 
+const WINDOWS = process.platform === 'win32'
+/** Names that mean something else on Windows: "a:b" is a hidden part of the file "a", "NUL" throws everything away, and dots at the end get lost. */
+export const badOnWindows = (name: string) => /[<>:"|?*\x00-\x1f]|[. ]$/.test(name) || /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])\s*(?:\.|$)/i.test(name)
+/** On Windows, a virus scanner or a search program may hold a file for a moment. */
+async function patient<T>(run: () => Promise<T>): Promise<T> {
+  for (let wait = 20; ; wait *= 2) {
+    try { return await run() } catch (e) {
+      if (!WINDOWS || wait > 700 || !['EPERM', 'EACCES', 'EBUSY'].includes(codeOf(e))) throw e
+      await new Promise(r => setTimeout(r, wait))
+    }
+  }
+}
+
 /** Looking at a file and replacing it must not be interrupted by another change. Only this process writes here. */
 const turns = new Map<string, Promise<unknown>>()
 
@@ -39,7 +52,8 @@ export class LocalVault extends WebDav {
   /** The routes have checked the path already. This is the last door before the disk. */
   #at(path: string): string {
     if (path === '') return this.#root
-    if (path.split('/').some(p => p === '' || p === '.' || p === '..') || /[\\\0]/.test(path)) throw new DavError(403, 'The server does not allow this name')
+    const parts = path.split('/')
+    if (parts.some(p => p === '' || p === '.' || p === '..') || /[\\\0]/.test(path) || (WINDOWS && parts.some(badOnWindows))) throw new DavError(403, 'The server does not allow this name')
     return join(this.#root, path)
   }
   async #do<T>(run: () => Promise<T>): Promise<T> {
@@ -53,6 +67,7 @@ export class LocalVault extends WebDav {
       if (code === 'ENOTDIR' || code === 'EISDIR') throw new DavError(409, 'There is a file or folder with this name already')
       if (code === 'ENOTEMPTY') throw new DavError(409, 'The folder is not empty')
       if (code === 'ENAMETOOLONG' || code === 'EINVAL') throw new DavError(403, 'The server does not allow this name')
+      if (code === 'EBUSY') throw new DavError(502, 'Another program is using this file at the moment')
       if (code === 'ENOSPC' || code === 'EDQUOT') throw new DavError(502, 'There is not enough space on the server')
       if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') throw new DavError(502, 'The server may not write into the folder with the notes')
       throw new DavError(502, `The server could not use the disk (${code})`)
@@ -118,15 +133,17 @@ export class LocalVault extends WebDav {
       const temp = join(this.#root, `.topaz-${randomBytes(8).toString('hex')}.tmp`)
       try {
         const file = await open(temp, 'wx')
-        let etag: string
         try {
           await file.writeFile(content)
           await file.sync()
-          etag = etagOf(await file.stat())
         } finally { await file.close() }
+        // Only now, because Windows may set the time of the change when the file is closed.
+        const etag = etagOf(await stat(temp))
         await this.#alone(async () => {
-          if (await this.#etag(at) !== ifMatch) throw new PreconditionFailed()
-          await rename(temp, at)
+          await patient(async () => {
+            if (await this.#etag(at) !== ifMatch) throw new PreconditionFailed()
+            await rename(temp, at)
+          })
           await syncFolder(join(at, '..'))
         })
         return etag
@@ -152,7 +169,7 @@ export class LocalVault extends WebDav {
       const taken = await lstat(b).catch(e => { if (codeOf(e) === 'ENOENT') return null; throw e })
       // Where "note" and "Note" are the same file, it may get another spelling.
       if (taken && !(taken.ino === source.ino && from.toLowerCase() === to.toLowerCase())) throw new PreconditionFailed()
-      await rename(a, b)
+      await patient(() => rename(a, b))
       await syncFolder(join(b, '..'))
     }))
   }
@@ -162,14 +179,15 @@ export class LocalVault extends WebDav {
       const etag = await this.#etag(at)
       if (etag === null) throw new DavError(404, 'Not found on the server')
       if (etag !== ifMatch) throw new PreconditionFailed()
-      await unlink(at)
+      await patient(() => unlink(at))
     }))
   }
   /** Only an empty one. The app deletes what is in it first, file by file. */
   override removeFolder(path: string): Promise<void> {
     return this.#do(async () => {
       if (!path) throw new DavError(403, 'The server does not allow this name')
-      await rmdir(this.#at(path))
+      const at = this.#at(path)
+      await patient(() => rmdir(at))
     })
   }
 }

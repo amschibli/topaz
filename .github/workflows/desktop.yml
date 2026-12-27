@@ -1,0 +1,94 @@
+# Makes the programs for Windows, macOS and Linux, and uses each of them on its own system like a person would.
+name: Desktop
+on:
+  push:
+    branches: ['**']
+    paths: ['desktop/**', '.github/workflows/desktop.yml', server/src/localVault.ts, web/src/desktop.ts]
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+  # publish.yml, for a new version.
+  workflow_call:
+    inputs:
+      version: { type: string, required: true }
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, on: windows-2025, id: windows }
+          - { name: Mac (Apple chip), on: macos-15, id: mac-arm64 }
+          - { name: Mac (Intel), on: macos-15-intel, id: mac-x64 }
+          - { name: Linux, on: ubuntu-24.04, id: linux }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ inputs.version || '0.0.0' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run typecheck
+        working-directory: desktop
+      - name: Tools for the packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm xvfb
+      - run: npm run pack -- "-c.extraMetadata.version=$VERSION"
+        working-directory: desktop
+
+      - name: Install it and use it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: desktop
+        run: |
+          $installer = Get-ChildItem out/Topaz-*.exe | Select-Object -First 1
+          Start-Process $installer.FullName -ArgumentList '/S' -Wait
+          $program = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Topaz.exe | Select-Object -First 1
+          if (-not $program) { throw 'It was not installed' }
+          node check.mjs $program.FullName
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Install it and use it
+        if: runner.os == 'macOS'
+        working-directory: desktop
+        run: |
+          hdiutil attach out/Topaz-*.dmg -mountpoint /tmp/topaz-disk -nobrowse
+          cp -R /tmp/topaz-disk/Topaz.app /Applications/
+          hdiutil detach /tmp/topaz-disk
+          codesign --verify --deep --strict /Applications/Topaz.app
+          node check.mjs /Applications/Topaz.app/Contents/MacOS/Topaz
+      - name: Install it and use it
+        if: runner.os == 'Linux'
+        working-directory: desktop
+        run: |
+          sudo apt-get install -y ./out/Topaz-*.deb
+          xvfb-run -a node check.mjs /opt/Topaz/topaz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: topaz-${{ matrix.id }}
+          path: |
+            desktop/out/Topaz-*.exe
+            desktop/out/Topaz-*.dmg
+            desktop/out/Topaz-*.AppImage
+            desktop/out/Topaz-*.deb
+            desktop/out/Topaz-*.rpm
+          if-no-files-found: error
+          retention-days: 7
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-${{ matrix.id }}
+          path: desktop/failed.png
+          if-no-files-found: ignore
+          retention-days: 7

@@ -30,6 +30,10 @@ Open `http://localhost:18000` and log in with `demo` / `demo-password`. Nothing 
 
 ## Install it
 
+**On one computer**, as an ordinary program for Windows, macOS or Linux: [download it](https://github.com/amschibli/topaz/releases/latest), start it and choose a
+folder. It needs no account, no Docker and no server. The [guide](docs/desktop.md) says what to do about the warning at the first start, and what is different.
+
+**For all your devices**, also the phone, you need a server.
 With Docker, on a PC or a server. This fetches a small settings file and the finished image:
 
     mkdir topaz

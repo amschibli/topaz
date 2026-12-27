@@ -67,6 +67,13 @@ export const de: Record<string, string> = {
   'Where are your notes?': 'Wo sind deine Notizen?',
   'Topaz keeps them as plain files on its own server. You need nothing else.': 'Topaz bewahrt sie als gewöhnliche Dateien auf dem eigenen Server auf. Sonst brauchst du nichts.',
   'On this server': 'Auf diesem Server',
+  'Topaz keeps them as plain files in a folder on this computer. You need nothing else.': 'Topaz bewahrt sie als gewöhnliche Dateien in einem Ordner auf diesem Computer auf. Sonst brauchst du nichts.',
+  'On this computer': 'Auf diesem Computer',
+  'Choose another folder': 'Anderen Ordner wählen',
+  'You can also choose a folder that already has notes, for example a vault of Obsidian. Topaz then works in this folder.': 'Du kannst auch einen Ordner wählen, der schon Notizen enthält, zum Beispiel einen Vault von Obsidian. Topaz arbeitet dann in diesem Ordner.',
+  'Open the folder': 'Ordner öffnen',
+  'On this computer, Topaz needs no login. Whoever can use your account on the computer can also read your notes.': 'Auf diesem Computer braucht Topaz keine Anmeldung. Wer dein Benutzerkonto am Computer verwenden kann, kann auch deine Notizen lesen.',
+  'Reminders arrive as notifications while Topaz is open.': 'Erinnerungen kommen als Mitteilungen, solange Topaz offen ist.',
   'Next, you can upload files and whole folders, or start with an empty page.': 'Danach kannst du Dateien und ganze Ordner hochladen oder leer anfangen.',
   'The notes you have now stay where they are and do not come along. To take them with you, first choose “Download as ZIP” in Settings, Sync. Unpack it, and upload the folder here.': 'Deine jetzigen Notizen bleiben, wo sie sind, und kommen nicht mit. Willst du sie mitnehmen, wähle zuerst «Als ZIP herunterladen» in den Einstellungen unter Sync. Entpacke die Datei und lade den Ordner hier hoch.',
   Upload: 'Hochladen',
@@ -2178,6 +2185,7 @@ export const de: Record<string, string> = {
 
 /** Messages of the server, which only knows English. */
 export const deServer: Record<string, string> = {
+  'Another program is using this file at the moment': 'Ein anderes Programm verwendet diese Datei gerade',
   'There are no notes in this folder': 'In diesem Ordner sind keine Notizen',
   'This link does not work, or no longer. Publish the calendar again and copy the new link': 'Dieser Link funktioniert nicht oder nicht mehr. Veröffentliche den Kalender nochmals und kopiere den neuen Link',
   'The server of the link reported a problem. Try again later': 'Der Server des Links meldet ein Problem. Versuche es später nochmals',

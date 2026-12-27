@@ -1,4 +1,5 @@
 import { ClipButton } from '../clip/ClipButton.tsx'
+import { desktop } from '../desktop.ts'
 import { TranscribePart } from '../recording/TranscribeDialog.tsx'
 import { t } from '../i18n.ts'
 import { Bell, Bot, Calendar, ChevronLeft, ChevronRight, CircleUser, FileText, GalleryVerticalEnd, Keyboard, Palette, PenLine, Plug, RefreshCw, Wrench, X, type LucideIcon } from 'lucide-react'
@@ -119,12 +120,12 @@ export function SettingsWindow(p: Props) {
               {current.id === 'ai' && <TranscribePart />}
               {current.id === 'connect' && <><GrammarPart s={s} /><NextcloudTasks /><IssueAccounts /><MailAccounts /></>}
               {current.id === 'tools' && <><OwnTools /><McpServers /></>}
-              {current.id === 'notes' && <ClipButton />}
+              {current.id === 'notes' && !desktop && <ClipButton />}
               {current.id === 'calendar' && <><CalendarChoices /><CalendarAccounts /><CalendarLinks /></>}
               {current.id === 'reminders' && <Holidays />}
               {current.id === 'sync' && s.backup !== 'off' && <Backup username={p.username} local={isLocal(p.sync.address)} />}
               {current.id === 'keys' && <Shortcuts commands={p.commands} />}
-              {current.id === 'account' && <Account {...p} />}
+              {current.id === 'account' && (desktop ? <DesktopAccount username={p.username} /> : <Account {...p} />)}
             </>
           )}
         </div>
@@ -169,16 +170,19 @@ function Text({ id, value, placeholder, long, onSet, about }: { id: string; valu
 }
 
 function SyncPart({ sync, onSyncNow, onDownloadAgain, onDeleted, onExport, onCleanup, onChangeVault }: Props) {
+  const [folder, setFolder] = useState('')
+  useEffect(() => { void desktop?.folder().then(setFolder) }, [])
   return (
     <section>
       <h3>{t`Vault`}</h3>
       <dl className="facts">
         <dt>{t`Status`}</dt><dd className={sync.failed ? 'error' : ''}>{sync.status}</dd>
-        {isLocal(sync.address) ? <><dt>{t`Place`}</dt><dd>{t`On this server`}</dd></> : <><dt>{t`Address`}</dt><dd>{sync.address}</dd></>}
+        {isLocal(sync.address) ? <><dt>{t`Place`}</dt><dd>{desktop ? folder : t`On this server`}</dd></> : <><dt>{t`Address`}</dt><dd>{sync.address}</dd></>}
         <dt>{t`On this device`}</dt><dd>{t`${sync.notes} notes. There are also ${sync.files} other files.`}</dd>
       </dl>
       <div className="setting-actions">
         <button onClick={onSyncNow}>{t`Sync now`}</button>
+        {desktop && isLocal(sync.address) && <button onClick={() => void desktop!.openFolder()}>{t`Open the folder`}</button>}
         <button onClick={onDownloadAgain}>{t`Download everything again`}</button>
         <button onClick={onExport}>{t`Download as ZIP`}</button>
         <button onClick={onDeleted}>{t`Deleted notes`}</button>
@@ -232,6 +236,14 @@ function Shortcuts({ commands }: { commands: Command[] }) {
     </section>
   )
 }
+
+/** The desktop app logs in by itself. */
+const DesktopAccount = ({ username }: { username: string }) => (
+  <>
+    <p className="muted">{t`On this computer, Topaz needs no login. Whoever can use your account on the computer can also read your notes.`}</p>
+    <AccessTokens username={username} />
+  </>
+)
 
 function Account({ username, onLogout }: Props) {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
