@@ -110,6 +110,7 @@ function applyLook() {
   const root = document.documentElement
   const [, light, dark] = ACCENTS[s.accent]
   root.dataset.theme = s.theme
+  root.dataset.accent = s.accent
   root.dataset.density = s.density
   root.toggleAttribute('data-tinted', s.tinted)
   root.toggleAttribute('data-calm', s.reduceMotion)

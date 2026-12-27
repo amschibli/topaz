@@ -2134,6 +2134,8 @@ export const de: Record<string, string> = {
   Account: 'Konto',
   Malachite: 'Malachit',
   Lapis: 'Lapis',
+  Sapphire: 'Saphir',
+  'The last one, Sapphire, is the design of the Topaz website, with its own backgrounds and round buttons.': 'Die letzte, Saphir, ist das Design der Website von Topaz, mit eigenen Hintergründen und runden Knöpfen.',
   Amethyst: 'Amethyst',
   Garnet: 'Granat',
   Amber: 'Bernstein',

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { EditorState } from '@codemirror/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appendCapture } from '../src/capture.ts'
@@ -9,7 +10,7 @@ import { paletteHits } from '../src/Palette.tsx'
 import { readingHtml } from '../src/Reading.tsx'
 import { assign, comboOf, comboProblem, type Command } from '../src/settings/keys.ts'
 import { findSettings } from '../src/settings/find.ts'
-import { clean, DEFAULTS, ITEMS } from '../src/settings/schema.ts'
+import { ACCENTS, clean, DEFAULTS, ITEMS } from '../src/settings/schema.ts'
 import { openTasks, ticked } from '../src/tasks/tasks.ts'
 import { weekNumber } from '../src/time.ts'
 import { effectiveSettings } from '../src/vaultSettings.ts'
@@ -192,4 +193,27 @@ describe('new functions', () => {
       expect(getText(s)).toBe('---\na: 1\n---\r\nx')
     }
   })
+})
+
+it('has the colors of the website as Sapphire, and all of them are easy to read', () => {
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
+  const website = readFileSync(new URL('../../website/index.html', import.meta.url), 'utf8')
+  const pair = (text: string, name: string) => new RegExp(`--${name}: light-dark\\((#\\w+), (#\\w+)\\)`).exec(text)!.slice(1)
+  const sapphire = /:root\[data-accent=sapphire\] \{[^}]+\}/.exec(css)![0]
+  for (const [here, there] of [['bg', 'bg'], ['side', 'pale'], ['raised', 'card'], ['line', 'line'], ['text', 'ink'], ['muted', 'dim'], ['on-accent', 'on'], ['tint', 'tint']]) expect(pair(sapphire, here!), here).toEqual(pair(website, there!))
+  expect(ACCENTS.sapphire.slice(1)).toEqual(pair(website, 'accent'))
+
+  const light = (hex: string) => {
+    const full = hex.length === 4 ? hex.replace(/\w/g, '$&$&') : hex
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(full.slice(i, i + 2), 16) / 255).map(c => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4))
+    return .2126 * r! + .7152 * g! + .0722 * b!
+  }
+  const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x! + .05) / (y! + .05) }
+  for (const mode of [0, 1]) {
+    const c = (name: string) => pair(sapphire, name)[mode]!
+    const accent = ACCENTS.sapphire[mode + 1]!
+    for (const back of ['bg', 'side', 'raised', 'tint']) for (const front of [c('text'), c('muted'), accent]) expect(contrast(front, c(back)), `${front} on ${back}`).toBeGreaterThan(4.5)
+    expect(contrast(c('on-accent'), accent)).toBeGreaterThan(4.5)
+    for (const back of ['bg', 'side', 'raised']) expect(contrast(c('edge'), c(back)), `edge on ${back}`).toBeGreaterThan(3)
+  }
 })
