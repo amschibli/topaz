@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Both names are used by Capacitor, too. -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/page</item>
+    </style>
+    <style name="AppTheme.NoActionBar" parent="AppTheme" />
+</resources>

@@ -1,0 +1,43 @@
+# Topaz as an app for Android
+
+**This is a first test version.** The whole of Topaz runs on your phone or tablet: no server, no account and no internet. Notes, folders, pictures, drawings with
+the pen, tasks and flashcards work.
+
+**Use it only for notes that you can lose.** They are only in this app, and nothing copies them anywhere yet. Whoever deletes the app also deletes the notes.
+In the settings, under **Sync**, **Download as ZIP** saves all of them where you want.
+
+Not there yet: syncing with other devices, a folder of your own, reminders, the AI, mail, other calendars and plugins. If you have a server with Topaz, open it in the
+browser as before ([Topaz on your phone](phone.md)). The app knows nothing about it.
+
+## Install it
+
+1. On GitHub, open **Actions** > **Android**, choose the newest run with a green tick, and download **Topaz for Android** at the bottom. You have to be logged in for that.
+2. Unpack the ZIP file and open the file that ends in `.apk` on the tablet.
+3. Android asks whether this app (the browser or the file manager) may install others. Allow it once, and take the permission back afterwards if you like. Play Protect
+   may also warn, because it does not know the app.
+
+It needs Android 8 or newer, and an up-to-date **Android System WebView** or **Chrome** (version 120).
+
+## The key
+
+Android only takes an update if it is signed with the same key as the app before. Without a key of your own, each build gets another one: you have to delete the app
+with its notes before you can install the next. So make the key once:
+
+```sh
+android/key.sh
+```
+
+It makes the folder `topaz-android-key` in your home folder and says what to do with it. **Never put it into the repo.** Keep a copy in a safe place: without it, nobody
+can ever update the app again.
+
+## How it works
+
+The app is the same page and the same server as everywhere else (`web/` and `server/`). The server runs in a thread of the page, and `android/src/node` replaces the few parts
+of Node that it needs. SQLite is the version for browsers from its own authors. The notes are ordinary files in the storage of the app, which other apps cannot
+read. A small part in Java (`android/native`) reads and writes them.
+
+| Check | What it does |
+| --- | --- |
+| `npm test` in `android/` | runs the tests of the server on these replacements, and compares them with Node. With `TOPAZ_DISK=java`, the files go through the Java code (needs a JDK) |
+| `node test/app.mjs` in `android/`, after `npm run sync` | uses the finished page in a browser, and also stops it while it saves |
+| the **Android** workflow | builds the app, installs it on an emulated tablet and uses it there |

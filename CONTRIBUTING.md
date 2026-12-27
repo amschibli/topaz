@@ -52,6 +52,8 @@ They are the same server and the same page inside Electron, in `desktop/`, which
 
 The programs are not signed, because the certificates cost money every year. The version of Electron is in `desktop/package.json`.
 
+The app for Android is in `android/`, also with packages of its own. How it works and is checked is in [docs/android.md](docs/android.md).
+
 The image also contains Debian and Node. So publish a new version now and then, even if nothing has changed here, to pass on their security updates.
 
 Texts of the app are written in English in the code, as `` t`Deleted “${name}”.` ``, and in German in `web/src/de.ts`. The tests fail if a

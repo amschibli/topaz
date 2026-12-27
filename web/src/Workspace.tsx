@@ -1,5 +1,5 @@
 import { t } from './i18n.ts'
-import { beforeClosing, desktop } from './desktop.ts'
+import { alone, beforeClosing, desktop, phoneApp } from './desktop.ts'
 import type { EditorView } from '@codemirror/view'
 import { ArrowLeft, BookOpen, Columns2, Download, Ellipsis, FoldHorizontal, Minimize2, PanelLeft, PanelRight, PenLine, Signature, Sparkles, SquarePen, StickyNote, UnfoldHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -877,7 +877,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'own-tools', name: t`Own tools`, key: 'Alt+X', run: () => startTool(ownTools.length === 1 ? ownTools[0]! : null) },
     ...ownTools.map(x => ({ id: `own-tool-${x.id}`, name: t`Tool: ${x.name}`, run: () => startTool(x) })),
     ...running.flatMap(h => h.commands.map(c => ({ id: `plugin-${h.info.id}-${c.id}`, name: `${h.info.name}: ${c.name}`, run: () => h.runCommand(c.id) }))),
-    { id: 'assistant', name: t`Ask AI`, key: 'Alt+A', run: () => setAssistant(a => !a) },
+    { id: 'assistant', name: t`Ask AI`, key: 'Alt+A', when: !phoneApp, run: () => setAssistant(a => !a) },
     { id: 'reading', name: reading ? t`Edit this note` : t`Reading view`, key: 'Ctrl+E', run: toggleReading, when: onNote && !board },
     { id: 'beside', name: t`Open another note beside this one`, key: 'Alt+B', run: () => setPalette('beside'), when: !!shown && !phone },
     { id: 'other-half', name: t`Go to the other half of the window`, key: 'Alt+O', run: () => { activate(halves.find(h => h !== shown)!); requestAnimationFrame(() => view.current?.focus()) }, when: halves.length > 1 },
@@ -921,7 +921,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'compare-code', name: t`Compare two code blocks of this note`, run: () => setComparing(startWith(openPath!, openPath!)), when: !!note && codeBlocks(note.text).length > 1 },
     { id: 'expiries', name: t`Show expiry dates`, run: () => { location.hash = '#cleanup' }, when: expiries.length > 0 },
     { id: 'checked', name: t`Mark this note as checked today`, run: () => checked(openPath!), when: !!note && !!checkOf(note, prefs, null) },
-    { id: 'share', name: t`Share this note by link`, run: () => setSharing(openPath), when: onNote && !desktop },
+    { id: 'share', name: t`Share this note by link`, run: () => setSharing(openPath), when: onNote && !alone },
     { id: 'print', name: t`Print or save as PDF`, run: print, when: onNote && !board },
     { id: 'delete', name: t`Delete this note`, run: () => removeAll([shown!]), when: !!shown },
     { id: 'deleted', name: t`Deleted notes`, run: () => setDeletedOpen(true) },
@@ -1005,7 +1005,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               {!board && <button className="icon desktop-only" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
               {!board && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
               <button className="icon desktop-only beside-toggle" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
-              <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>
+              {!phoneApp && <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>}
               <button className="icon details-toggle" aria-label={t`Details`} title={hint('details', t`Outline, properties and links`)} aria-expanded={details} onClick={() => showDetails(!details)}><PanelRight /></button>
               <details className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.menu-items')) e.currentTarget.open = false }}
                 onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false }}>
@@ -1027,7 +1027,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   {(isMeeting(note.text) || recordingsIn(openPath).length > 0) && <button onClick={() => setMinutes(openPath)}>{t`Minutes with the AI`}</button>}
                   <button onClick={() => setVersionsOf(openPath)}>{t`Version history`}</button>
                   <button onClick={compare}>{t`Compare with…`}</button>
-                  {!desktop && <button onClick={() => setSharing(openPath)}>{t`Share by link`}</button>}
+                  {!alone && <button onClick={() => setSharing(openPath)}>{t`Share by link`}</button>}
                   {!board && <button onClick={print}>{t`Print or save as PDF`}</button>}
                   <button className="desktop-only" onClick={() => setFocusMode(true)}>{t`Focus mode`}</button>
                   <button className="danger" onClick={() => removeAll([openPath])}>{t`Delete`}</button>

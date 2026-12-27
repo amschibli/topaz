@@ -1,3 +1,4 @@
+import { phoneApp } from './desktop.ts'
 import { t } from './i18n.ts'
 import { Calendar, FileText, GalleryVerticalEnd, GraduationCap, House, ListTodo, Settings, Sparkles, StickyNote, Waypoints, type LucideIcon } from 'lucide-react'
 
@@ -21,7 +22,7 @@ export function Rail(p: Props) {
       {item('cards', t`Flashcards`, GalleryVerticalEnd, '', p.cards)}
       {item('learn', t`Learn`, GraduationCap, 'desktop-only')}
       {item('graph', t`Graph`, Waypoints, 'desktop-only')}
-      <button aria-expanded={p.assistant} onClick={p.onAssistant}><span className="glyph"><Sparkles /></span><span>{t`Ask AI`}</span></button>
+      {!phoneApp && <button aria-expanded={p.assistant} onClick={p.onAssistant}><span className="glyph"><Sparkles /></span><span>{t`Ask AI`}</span></button>}
       <button className="desktop-only" aria-expanded={p.scratch} onClick={p.onScratch}><span className="glyph"><StickyNote /></span><span>{t`Scratchpad`}</span></button>
       <button className="desktop-only last" onClick={p.onSettings}><span className="glyph"><Settings /></span><span>{t`Settings`}</span></button>
     </nav>

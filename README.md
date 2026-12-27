@@ -69,6 +69,8 @@ set up an [encrypted copy in another place](#encrypted-copy-in-another-place). W
 
 **For your phone,** follow [docs/phone.md](docs/phone.md), also without a domain of your own.
 
+**An app for Android** that needs no server is being made. There is a first version to try out, only for test notes: [docs/android.md](docs/android.md).
+
 For other devices, Topaz needs a name with HTTPS. **[docs/install.md](docs/install.md)** has examples for nginx, Caddy, Traefik and Nginx Proxy Manager, and other
 ways to install it: on a server over SSH, without Docker, or only the image. It also describes updates and all settings of the server.
 

@@ -1,5 +1,5 @@
 import { ClipButton } from '../clip/ClipButton.tsx'
-import { desktop } from '../desktop.ts'
+import { alone, desktop, phoneApp } from '../desktop.ts'
 import { TranscribePart } from '../recording/TranscribeDialog.tsx'
 import { t } from '../i18n.ts'
 import { Bell, Bot, Calendar, ChevronLeft, ChevronRight, CircleUser, FileText, GalleryVerticalEnd, Keyboard, Palette, PenLine, Plug, Puzzle, RefreshCw, Wrench, X, type LucideIcon } from 'lucide-react'
@@ -104,12 +104,14 @@ export function SettingsWindow(p: Props) {
               ))}
               {!found.length && <p className="muted">{t`No setting matches “${query.trim()}”.`}</p>}
             </>
+          ) : current && phoneApp && NOT_YET.has(current.id) ? (
+            <p className="muted">{current.id === 'account' ? t`On this device, Topaz needs no login. Whoever can unlock it can also read your notes.` : t`This is a first test version of the app. It works without any connection to the internet, so this part is not there yet.`}</p>
           ) : current && (
             <>
               {current.id === 'ai' && <section><h3>{t`Provider`}</h3><AiProvider /></section>}
               {current.id === 'reminders' && <ReminderDevice dbName={p.dbName} />}
               {current.id === 'sync' && <SyncPart {...p} />}
-              {current.id === 'sync' && <OfflinePart vault={p.vault} files={p.offline} />}
+              {current.id === 'sync' && !phoneApp && <OfflinePart vault={p.vault} files={p.offline} />}
               {current.groups.map(g => (
                 <section key={g.title}>
                   <h3>{g.title}</h3>
@@ -123,10 +125,10 @@ export function SettingsWindow(p: Props) {
               {current.id === 'connect' && <><GrammarPart s={s} /><NextcloudTasks /><IssueAccounts /><MailAccounts /></>}
               {current.id === 'tools' && <><OwnTools /><McpServers /></>}
               {current.id === 'plugins' && <PluginsPart />}
-              {current.id === 'notes' && !desktop && <ClipButton />}
-              {current.id === 'calendar' && <><CalendarChoices /><CalendarAccounts /><CalendarLinks /></>}
+              {current.id === 'notes' && !alone && <ClipButton />}
+              {current.id === 'calendar' && !phoneApp && <><CalendarChoices /><CalendarAccounts /><CalendarLinks /></>}
               {current.id === 'reminders' && <Holidays />}
-              {current.id === 'sync' && s.backup !== 'off' && <Backup username={p.username} local={isLocal(p.sync.address)} />}
+              {current.id === 'sync' && s.backup !== 'off' && !phoneApp && <Backup username={p.username} local={isLocal(p.sync.address)} />}
               {current.id === 'keys' && <Shortcuts commands={p.commands} />}
               {current.id === 'account' && (desktop ? <DesktopAccount username={p.username} /> : <Account {...p} />)}
             </>
@@ -181,7 +183,7 @@ function SyncPart({ sync, onSyncNow, onDownloadAgain, onDeleted, onExport, onCle
       <h3>{t`Vault`}</h3>
       <dl className="facts">
         <dt>{t`Status`}</dt><dd className={sync.failed ? 'error' : ''}>{sync.status}</dd>
-        {isLocal(sync.address) ? <><dt>{t`Place`}</dt><dd>{desktop ? folder : t`On this server`}</dd></> : <><dt>{t`Address`}</dt><dd>{sync.address}</dd></>}
+        {isLocal(sync.address) ? <><dt>{t`Place`}</dt><dd>{desktop ? folder : phoneApp ? t`In this app` : t`On this server`}</dd></> : <><dt>{t`Address`}</dt><dd>{sync.address}</dd></>}
         <dt>{t`On this device`}</dt><dd>{t`${sync.notes} notes. There are also ${sync.files} other files.`}</dd>
       </dl>
       <div className="setting-actions">
@@ -191,8 +193,9 @@ function SyncPart({ sync, onSyncNow, onDownloadAgain, onDeleted, onExport, onCle
         <button onClick={onExport}>{t`Download as ZIP`}</button>
         <button onClick={onDeleted}>{t`Deleted notes`}</button>
         <button onClick={onCleanup}>{t`Clean up`}</button>
-        {onChangeVault && <button onClick={onChangeVault}>{t`Connect another vault`}</button>}
+        {onChangeVault && !phoneApp && <button onClick={onChangeVault}>{t`Connect another vault`}</button>}
       </div>
+      {phoneApp && <p className="notice-text"><b>{t`The notes are only in this app.`}</b> {t`Whoever deletes the app also deletes the notes. Download them as ZIP from time to time, and keep the file somewhere else.`}</p>}
     </section>
   )
 }
@@ -240,6 +243,9 @@ function Shortcuts({ commands }: { commands: Command[] }) {
     </section>
   )
 }
+
+/** What needs a network or a login, neither of which the app for Android has yet. */
+const NOT_YET = new Set(['reminders', 'ai', 'connect', 'tools', 'plugins', 'account'])
 
 /** The desktop app logs in by itself. */
 const DesktopAccount = ({ username }: { username: string }) => (

@@ -1,0 +1,8 @@
+{
+  "appId": "app.topaz_notes",
+  "appName": "Topaz",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "server": { "androidScheme": "https", "errorPath": "old.html" },
+  "android": { "path": "native", "minWebViewVersion": 120, "webContentsDebuggingEnabled": false }
+}

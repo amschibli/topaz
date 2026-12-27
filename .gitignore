@@ -2,6 +2,13 @@ node_modules/
 dist/
 /desktop/out/
 /desktop/failed.png
+/android/www/
+/android/out/
+# Keys for the app never belong here
+*.p12
+*.jks
+*.keystore
+ANDROID_KEY*
 /data/
 /.dev-data/
 .env

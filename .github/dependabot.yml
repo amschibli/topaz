@@ -16,6 +16,12 @@ updates:
     directory: /desktop
     # Electron contains a whole browser, so its security updates matter.
     schedule: { interval: weekly, day: saturday }
+  - package-ecosystem: npm
+    directory: /android
+    schedule: { interval: monthly }
+    groups:
+      # The parts of Capacitor have to fit each other.
+      capacitor: { patterns: ["@capacitor/*"] }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: monthly }
