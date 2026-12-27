@@ -1961,16 +1961,18 @@ topaz task -d 2027-01-10 Renew certificate</pre>
           <ol style="margin-top:26px">
             <li>
               <h3>Try it with made-up notes</h3>
-              <p>Needs Node 24. Run this in the Topaz folder, open localhost:18000 and log in with demo and
+              <p>Needs Git and Node 24. Run this, open localhost:18000 and log in with demo and
                 demo-password.</p>
               <div class="cmd">
-                <pre class="term">npm install
+                <pre class="term">git clone https://github.com/amschibli/topaz topaz-demo
+cd topaz-demo
+npm install
 npm run demo</pre><button class="copy">Copy</button>
               </div>
             </li>
             <li>
               <h3>Or install it with Docker</h3>
-              <p>Then open localhost:18000, enter the setup code, and upload your notes or start empty.</p>
+              <p>The last command shows a setup code. Open localhost:18000, enter it, and upload your notes or start empty.</p>
               <div class="cmd">
                 <pre class="term" id="docker"></pre><button class="copy">Copy</button>
               </div>
@@ -2105,7 +2107,7 @@ npm run demo</pre><button class="copy">Copy</button>
       ask('')
 
       $('all').innerHTML = ['Search that forgives typing mistakes', 'Search by meaning, with a model on your server', 'Boards in the format of Kanban', 'Voice notes, written out by an AI', 'Two notes side by side, and tabs', 'Templates and a daily note', 'Save web pages without the adverts', 'Word and PowerPoint files to read and quote', 'Reminders on your phone, with quiet times', 'A focus timer and a daily goal', 'Weekly review', 'Notes for meetings, with open tasks carried over', 'Spelling and grammar with your own LanguageTool', 'Issues from GitHub, GitLab and Forgejo', 'Mails that become notes or tasks', 'Your own scripts as commands', 'Login with fingerprint, face or PIN', 'A shortcut for nearly everything'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
-      $('docker').textContent = `git clone ${REPO} topaz\ncd topaz\ndocker compose up -d --build --wait\ndocker compose logs | grep 'Setup code'`
+      $('docker').textContent = `mkdir topaz\ncd topaz\ncurl -fLO ${REPO.replace('github.com', 'raw.githubusercontent.com')}/main/examples/compose.yaml\ndocker compose up -d --wait\ndocker compose logs topaz`
       for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
         try {await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Copied'} catch {b.textContent = 'Select the text to copy it'}
         setTimeout(() => {b.textContent = 'Copy'}, 2000)
