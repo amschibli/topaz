@@ -1,7 +1,7 @@
 import { t } from './i18n.ts'
 import { beforeClosing, desktop } from './desktop.ts'
 import type { EditorView } from '@codemirror/view'
-import { ArrowLeft, BookOpen, Columns2, Download, Ellipsis, FoldHorizontal, Minimize2, PanelLeft, PanelRight, PenLine, Sparkles, SquarePen, StickyNote, UnfoldHorizontal } from 'lucide-react'
+import { ArrowLeft, BookOpen, Columns2, Download, Ellipsis, FoldHorizontal, Minimize2, PanelLeft, PanelRight, PenLine, Signature, Sparkles, SquarePen, StickyNote, UnfoldHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { forgetChats } from './ai/chats.ts'
@@ -397,11 +397,11 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
 
   // ---- Drawings ----
   const [drawing, setDrawing] = useState<Draft & { unsaved?: boolean } | null>(null)
-  const draw = () => {
-    if (!openPath) return
+  /** A new sheet of paper, for a note or for where quick notes go. */
+  const draw = (note = openPath) => {
     if (!vaultSettings) return settingsMissing()
     // As wide as the screen, so that the writing has its real size.
-    setDrawing({ id: 'open', note: openPath, path: null, etag: null, drawing: { width: Math.round(Math.max(340, Math.min(1000, innerWidth - 24))), paper: lastPaper(), strokes: [] } })
+    setDrawing({ id: 'open', note, path: null, etag: null, drawing: { width: Math.round(Math.max(340, Math.min(1000, innerWidth - 24))), paper: lastPaper(), strokes: [] } })
   }
   const openDrawing = async (address: string, editor: HTMLElement): Promise<boolean> => {
     const path = [...vault.files.keys()].find(p => vault.fileUrl(p) === address)
@@ -418,10 +418,11 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   openDrawingNow.current = openDrawing
   useEffect(() => {
     setDrawingOpener((address, editor) => openDrawingNow.current(address, editor))
-    void keptDraft(dbName).then(d => { if (d) setNotice({ text: t`A drawing was not saved when Topaz was closed.`, action: { label: t`Go on drawing`, run: () => { if (vault.notes.has(d.note)) open(d.note); setDrawing({ ...d, unsaved: true }) } } }) })
+    void keptDraft(dbName).then(d => { if (d) setNotice({ text: t`A drawing was not saved when Topaz was closed.`, action: { label: t`Go on drawing`, run: () => { if (d.note !== null && vault.notes.has(d.note)) open(d.note); setDrawing({ ...d, unsaved: true }) } } }) })
     return () => setDrawingOpener(null)
   }, [dbName])
   const removeDrawing = ({ note, path }: Draft) => {
+    if (note === null) return
     const before = vault.notes.get(note)?.text
     const after = before === undefined ? null : withoutPicture(before, x => vault.findFile(x, note) === path)
     if (before === undefined || after === null) return setNotice({ text: t`This drawing is not in the note anymore.` })
@@ -438,22 +439,31 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     if (await replaced(vault, of, file)) return
     if (!vaultSettings) throw new Error(t`The settings of your vault are not loaded yet. Try again in a moment.`)
     const stamp = formatDate(new Date(), 'YYYY-MM-DD HH.mm.ss')
+    const target = of.note
+    if (target === null) return keepDrawing(new File([file], `${t`Drawing`} ${stamp}.svg`, { type: file.type }))
     const old = of.path
-    const at = await vault.addFile([old ? folderOf(old) : attachmentFolder(vaultSettings.attachmentFolder, folderOf(of.note)), old ? besideName(old, stamp) : `${t`Drawing`} ${stamp}.svg`].filter(Boolean).join('/'), file)
+    const at = await vault.addFile([old ? folderOf(old) : attachmentFolder(vaultSettings.attachmentFolder, folderOf(target)), old ? besideName(old, stamp) : `${t`Drawing`} ${stamp}.svg`].filter(Boolean).join('/'), file)
     const short = at.split('/').at(-1)!
-    const link = vault.findFile(short, of.note) === at ? short : at
+    const link = vault.findFile(short, target) === at ? short : at
     if (old) setNotice({ text: t`The drawing is now in a new file, “${short}”, because the old one could not be changed: there was no connection, or it was changed elsewhere. The old file is still there.` })
-    const text = vault.notes.get(of.note)?.text
+    const text = vault.notes.get(target)?.text
     if (text === undefined) return setNotice({ text: t`The note of this drawing is not there anymore. The drawing is in “${at}”.` })
-    if (old && withPicture(text, x => vault.findFile(x, of.note) === old, link) !== null) return changeNote(of.note, now => withPicture(now, x => vault.findFile(x, of.note) === old, link) ?? now)
-    const v = views.current.get(of.note)
+    if (old && withPicture(text, x => vault.findFile(x, target) === old, link) !== null) return changeNote(target, now => withPicture(now, x => vault.findFile(x, target) === old, link) ?? now)
+    const v = views.current.get(target)
+    if (!v || readingOf(target)) {
+      changeNote(target, now => appendText(now, `![[${link}]]`))
+      const name = nameOf(target)
+      return setNotice({ text: t`The drawing is at the end of “${name}”.`, ...(!v && { action: { label: t`Open`, run: () => open(target) } }) })
+    }
+    // On a touch screen the keyboard would come up.
+    const focus = () => { if (matchMedia('(pointer: coarse)').matches) v.contentDOM.blur(); else v.focus() }
     // A note that was only opened has its cursor at the top, where the properties are.
-    const { head } = v?.state.selection.main ?? { head: 0 }
-    const top = v ? /^---\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(v.state.sliceDoc())?.[0].replace(/\r\n/g, '\n').length ?? 0 : 0
+    const { head } = v.state.selection.main
+    const top = /^---\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(v.state.sliceDoc())?.[0].replace(/\r\n/g, '\n').length ?? 0
     // The cursor goes below it, because the line with the cursor shows its text.
-    if (v && head > 0 && head >= top) { editing()!.insertBlock(v, [`![[${link}]]`, '', '|']); v.focus() }
-    else if (v) editNote(now => { const next = appendText(now, `![[${link}]]`).trimEnd() + (now.includes('\r\n') ? '\r\n\r\n' : '\n\n'); return { text: next, pos: next.length } }, v)
-    else changeNote(of.note, now => appendText(now, `![[${link}]]`))
+    if (head > 0 && head >= top) editing()!.insertBlock(v, [`![[${link}]]`, '', '|'])
+    else editNote(now => { const next = appendText(now, `![[${link}]]`).trimEnd() + (now.includes('\r\n') ? '\r\n\r\n' : '\n\n'); return { text: next, pos: next.length } }, v)
+    focus()
   }
 
   const insert = (what: 'template' | 'file' | 'table' | 'record' | 'drawing') => {
@@ -489,7 +499,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     vault, dbName, prefs, vaultSettings, settingsMissing, cardSettings, localDay, day, openPath, halves, phone, tabs, setTabs, setHashPath, setViewMode, view, views,
     setNotice, setAsk, setPicking, open, closeNote, askNew, editNote, changeNote,
   }
-  const { addTasks, addFiles, scratched, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus } = adding(desk, setWriteOut, setMinutes)
+  const { addTasks, addFiles, scratched, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, keepDrawing, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus } = adding(desk, setWriteOut, setMinutes)
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
   const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing })
@@ -891,7 +901,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'template', name: t`Insert template`, run: chooseTemplate, when: onNote },
     { id: 'notetable', name: t`Table from notes…`, run: () => insert('table'), when: writing },
     { id: 'clip', name: t`Save a web page`, run: () => inbox.set({ url: '', title: '', html: '', selection: '', state: 'address' }) },
-    { id: 'drawing', name: t`Insert a drawing`, key: 'Alt+Shift+D', run: draw, when: writing },
+    { id: 'drawing', name: t`Insert a drawing`, key: 'Alt+Shift+D', run: () => draw(), when: onNote && !board },
     { id: 'record', name: note ? t`Record a voice note into this note` : t`Record a voice note`, run: () => record(openPath), when: Recorder.possible() },
     { id: 'writeout', name: t`Write out a recording`, run: () => setWriteOut({ note: openPath!, files: recordingsIn(openPath!) }), when: !!note && recordingsIn(note.path).length > 0 },
     { id: 'runbook', name: t`Start a runbook`, run: chooseRunbook },
@@ -992,8 +1002,9 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               </span>
               {canBoard && <button className="details-toggle board-toggle" onClick={() => showBoard(openPath, !board)}>{board ? t`Text` : t`Board`}</button>}
               {!board && <button className="icon" aria-label={reading ? t`Edit` : t`Reading view`} title={hint('reading', reading ? t`Edit` : t`Reading view`)} onClick={toggleReading}>{reading ? <PenLine /> : <BookOpen />}</button>}
-              {!board && <button className="icon desktop-only" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
-              <button className="icon desktop-only" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
+              {!board && <button className="icon desktop-only" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
+              {!board && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
+              <button className="icon desktop-only beside-toggle" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
               <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>
               <button className="icon details-toggle" aria-label={t`Details`} title={hint('details', t`Outline, properties and links`)} aria-expanded={details} onClick={() => showDetails(!details)}><PanelRight /></button>
               <details className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.menu-items')) e.currentTarget.open = false }}
@@ -1002,6 +1013,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                 <div className="menu-items">
                   <button onClick={() => togglePin(openPath)}>{prefs.pins.includes(openPath) ? t`Unpin` : t`Pin`}</button>
                   <button onClick={() => askRename(openPath)}>{t`Rename or move`}</button>
+                  {!board && <button className="phone-only" onClick={() => draw()}>{t`Write by hand`}</button>}
                   <button onClick={() => filePicker.current!.click()}>{t`Insert image or file`}</button>
                   {writing && <button onClick={find}>{t`Find and replace`}</button>}
                   {writing && <button onClick={inEditor('toggleAllFolds')}>{t`Collapse or open all parts`}</button>}
@@ -1137,7 +1149,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
             <Calendar expiries={expiries} vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} onDaily={d => void openToday(d)} onTick={tick} onOpenTask={openTask} onLesson={o => void openLesson(o)} onPlan={setPlanning} onNotice={setNotice} />
         )}
         {hashPath && !shown && <p className="empty muted">{vault.notes.size ? t`There is no note “${nameOf(hashPath)}” here.` : t`Loading notes…`}</p>}
-        {home && <Home onSnippets={hasSnippets(vault.notes.values()) ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} focus={vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0} pins={pins} recent={recent} runs={[...vault.notes.values()].filter(n => runOf(n)?.running)} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
+        {home && <Home onSnippets={hasSnippets(vault.notes.values()) ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} focus={vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0} pins={pins} recent={recent} runs={[...vault.notes.values()].filter(n => runOf(n)?.running)} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: draw, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
           lessons={{ notes: toRepeat(lessonsToday, formatDate(new Date(), 'HH:mm')), onAsk: paths => askAi(repeatLessons(paths)), onCards: path => setDrafting({ path }), onOpen: path => open(path) }} onPlan={setPlanning} onReview={() => setReviewing(true)}
           onOpen={path => open(path)} onTick={tick} onOpenTask={openTask} onToday={() => void openToday()} />}
         </Crash>

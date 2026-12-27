@@ -290,7 +290,11 @@ the page is, is in Settings → Appearance.
 
 ### Handwriting and drawings
 
-Type `/drawing` in a note, or press Alt+Shift+D, for a sheet of paper that fills the screen: blank, with lines or with squares. Write with a pen, a finger or the mouse. There are a
+The button **Write by hand** above a note opens a sheet of paper that fills the screen: blank, with lines or with squares. You don't have to type anything first. On a phone it is in the
+note menu (⋯) and above the keyboard. In reading view, the drawing goes to the end of the note. The same button on the start page needs no open note: the page goes into today's note, or where your quick notes go.
+With a keyboard, type `/drawing` or press Alt+Shift+D.
+
+Write with a pen, a finger or the mouse. There are a
 **pen** (P), a **highlighter** (H), an **eraser** (E) for whole strokes and **shapes** (F): lines, arrows, rectangles and ellipses, with Shift for even ones. The paper grows as you write. **Save and close** puts the page into the note. A click on it in the
 note goes on with it. The trash can there takes it out of the note; its file stays until you delete it under **Clean up**.
 

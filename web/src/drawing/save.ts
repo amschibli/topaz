@@ -8,7 +8,8 @@ import type { Drawing } from './drawing.ts'
 /** A drawing that is open. It is kept on this device with every stroke, in case the app is closed before it is saved. */
 export interface Draft {
   id: 'open'
-  note: string
+  /** Null if it goes where quick notes go, because no note was open. */
+  note: string | null
   /** Null for a new one. */
   path: string | null
   /** The version of the file that was opened. */

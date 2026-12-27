@@ -48,7 +48,7 @@ const words = (text: () => string, select?: [from: number, to: number]): Command
   return true
 }
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return formatDate(d, 'YYYY-MM-DD') }
-const host = (what: 'template' | 'file' | 'table' | 'record' | 'drawing'): Command => view => { view.state.facet(linkHost)?.insert?.(what); return true }
+export const host = (what: 'template' | 'file' | 'table' | 'record' | 'drawing'): Command => view => { view.state.facet(linkHost)?.insert?.(what); return true }
 export const insertBlock = (view: EditorView, lines: string[]) => void block(...lines)(view)
 const callout = (kind: string) => block(`> [!${kind}] |`, '> ')
 

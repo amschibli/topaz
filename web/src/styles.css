@@ -560,6 +560,11 @@ nav .tag { display: flex; justify-content: space-between; gap: 8px; }
   .toolbar button { flex: 1 0 44px; white-space: nowrap; }
 }
 
+/* A tablet held upright: the title and the menu need the room more. Both buttons are in the list of commands, too. */
+@media (pointer: coarse) and (min-width: 721px) and (max-width: 1000px) {
+  .note-bar :is(.words, .wide-toggle, .beside-toggle) { display: none; }
+}
+
 /* The scratchpad lies above whatever is open. */
 .scratchpad { position: fixed; z-index: 7; right: 20px; bottom: 20px; display: flex; flex-direction: column; width: min(420px, calc(100vw - 40px)); height: min(460px, calc(100dvh - 40px)); min-width: 300px; min-height: 240px; max-width: calc(100vw - 40px); max-height: calc(100dvh - 40px); overflow: hidden; border: 1px solid var(--edge); border-radius: 16px; background: var(--raised); box-shadow: var(--shadow); --bg: var(--raised); }
 .scratchpad header { display: flex; align-items: center; gap: 2px; padding: 6px 8px 0 16px; }
@@ -601,6 +606,7 @@ nav .tag { display: flex; justify-content: space-between; gap: 8px; }
   .in-note .note-bar .back, .graph-page .note-bar .back { display: grid; }
   .workspace:not(.in-note) .note-title { padding-left: 10px; font-size: 1.2rem; }
   .phone-only { display: grid; place-items: center; }
+  .menu-items .phone-only { display: block; }
   /* The name of the note needs the room. */
   .note-bar:has(.board-toggle) .save[data-synced=true] { display: none; }
   .desktop-only { display: none !important; }

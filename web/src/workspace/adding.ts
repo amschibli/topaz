@@ -124,6 +124,13 @@ export function adding({ vault, dbName, prefs, vaultSettings, settingsMissing, o
     const files = recordingsIn(path).filter(f => nameOf(f).startsWith(file.name.replace(/\.\w+$/, '')))
     setNotice({ text: t`Recording saved in “${nameOf(path)}”.`, action: prefs.transcribeAi && files.length ? { label: t`Write out`, run: () => setWriteOut({ note: path, files }) } : { label: t`Open`, run: () => open(path) } })
   }
+  /** A drawing that was started without a note. */
+  const keepDrawing = async (file: File) => {
+    const path = await captureNote()
+    const { left, problem } = await capture({ text: '', files: [file] }, null)
+    if (left.length) throw new Error(problem)
+    setNotice({ text: t`Drawing saved in “${nameOf(path)}”.`, action: { label: t`Open`, run: () => open(path) } })
+  }
   const insertTranscript = (note: string, file: string, text: string) => {
     const before = vault.notes.get(note)?.text
     if (before === undefined) return
@@ -233,5 +240,5 @@ export function adding({ vault, dbName, prefs, vaultSettings, settingsMissing, o
 
   /** Files that belong to a note, with links at its end. Answers with what went wrong. */
   const addFiles = async (files: File[], note: string) => (await capture({ text: '', files }, note)).problem
-  return { addTasks, addFiles, scratched, dailyNote, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus }
+  return { addTasks, addFiles, scratched, dailyNote, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, keepDrawing, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus }
 }

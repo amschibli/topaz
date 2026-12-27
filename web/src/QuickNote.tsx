@@ -1,4 +1,4 @@
-import { FileText, Mic, Paperclip, X } from 'lucide-react'
+import { FileText, Mic, Paperclip, Signature, X } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { forgetShared, takeShared, type Draft } from './capture.ts'
 import { t } from './i18n.ts'
@@ -49,10 +49,12 @@ interface Props {
   onPickNote: (run: (path: string) => void) => void
   /** Starts a recording, into another note if one is chosen. */
   onRecord?: (path: string | null) => void
+  /** Opens a sheet of paper, for another note if one is chosen. */
+  onDraw: (path: string | null) => void
 }
 
 /** A place to note something quickly, also with pictures and files. */
-export function QuickNote({ draft, into, onSave, onPickNote, onRecord }: Props) {
+export function QuickNote({ draft, into, onSave, onPickNote, onRecord, onDraw }: Props) {
   const d = useSyncExternalStore(draft.subscribe, () => draft.value)
   const [target, setTarget] = useState<string | null>(null)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -82,6 +84,7 @@ export function QuickNote({ draft, into, onSave, onPickNote, onRecord }: Props) 
       <div>
         <span role="status" className={message?.error || failed ? 'error' : 'muted'}>{message?.text ?? (failed || (target ? t`Goes to “${nameOf(target)}”` : t`Goes to ${into}`))}</span>
         {!empty && <button type="button" onClick={() => (target ? setTarget(null) : onPickNote(p => { setTarget(p); setMessage(null) }))}>{target ? t`Not there` : t`Other note…`}</button>}
+        <button type="button" className="icon" aria-label={t`Write by hand`} title={t`Write by hand`} onClick={() => onDraw(target)}><Signature /></button>
         {onRecord && <button type="button" className="icon" aria-label={t`Record a voice note`} title={t`Record a voice note`} onClick={() => onRecord(target)}><Mic /></button>}
         <button type="button" className="icon" aria-label={t`Add pictures and files`} title={t`Add pictures and files`} onClick={() => picker.current?.click()}><Paperclip /></button>
         <button className="primary" disabled={empty || busy}>{t`Save`}</button>
