@@ -18,7 +18,7 @@ export interface SlashItem {
   words: string
   run: Command
   /** Only offered if the app around the editor can do it. */
-  needs?: 'template' | 'file' | 'search' | 'table' | 'record'
+  needs?: 'template' | 'file' | 'search' | 'table' | 'record' | 'drawing'
 }
 
 /** Puts lines on a line of their own, with empty lines around them. "|" marks where the cursor goes. */
@@ -48,7 +48,7 @@ const words = (text: () => string, select?: [from: number, to: number]): Command
   return true
 }
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return formatDate(d, 'YYYY-MM-DD') }
-const host = (what: 'template' | 'file' | 'table' | 'record'): Command => view => { view.state.facet(linkHost)?.insert?.(what); return true }
+const host = (what: 'template' | 'file' | 'table' | 'record' | 'drawing'): Command => view => { view.state.facet(linkHost)?.insert?.(what); return true }
 export const insertBlock = (view: EditorView, lines: string[]) => void block(...lines)(view)
 const callout = (kind: string) => block(`> [!${kind}] |`, '> ')
 
@@ -76,6 +76,7 @@ export const SLASH: SlashItem[] = [
   { name: t`Formula`, sign: '$$', words: 'formula math latex equation', run: block('$$', '|', '$$') },
   { name: t`Diagram`, sign: 'mermaid', words: 'diagram mermaid chart flowchart', run: block('```mermaid', 'graph LR', '\tA[|] --> B[]', '```') },
   { name: t`List of notes that match a search`, sign: '```query', words: 'query search live list notes', run: block('```query', '|', '```'), needs: 'search' },
+  { name: t`Drawing`, sign: '✎', words: 'draw drawing handwriting pen sketch ink paper write', run: host('drawing'), needs: 'drawing' },
   { name: t`Voice note`, sign: '🎙', words: 'record recording voice audio sound microphone lecture', run: host('record'), needs: 'record' },
   { name: t`Table from notes…`, sign: '```base', words: 'table base bases dataview properties notes', run: host('table'), needs: 'table' },
   { name: t`Footnote`, sign: '[^1]', words: 'footnote reference', run: insertFootnote },

@@ -513,6 +513,22 @@ nav .tag { display: flex; justify-content: space-between; gap: 8px; }
 .diagram svg { max-width: 100%; height: auto; }
 :is(.md-media, .md) img, .diagram:not(.failed) > svg { cursor: zoom-in; }
 :is(a, button) img { cursor: inherit; }
+/* A drawing is a page of writing, so all of it is shown. */
+:is(.md-media, .md) img[alt$='.svg' i] { max-height: none; }
+.drawing { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border-radius: 0; background: var(--side); overflow: hidden; }
+.drawing[open] { display: flex; flex-direction: column; }
+.drawing .pdf-tools { padding-top: max(4px, env(safe-area-inset-top)); background: var(--bg); }
+.drawing .pdf-tools select { width: auto; margin-left: 8px; }
+.drawing .pdf-steps { margin-left: auto; }
+@media (max-width: 720px) {
+  .drawing .pdf-tools { gap: 2px; }
+  .drawing .pdf-tools :is(.icon, .primary, select) { min-width: 36px; min-height: 38px; height: 38px; padding: 4px 6px; }
+  .drawing .pdf-tools .primary { padding-inline: 12px; }
+  .drawing .pdf-tools :is(.pdf-colors, .pdf-widths) { gap: 2px; padding-left: 4px; margin-left: 2px; }
+  .drawing .pdf-tools select { margin-left: 4px; }
+}
+.drawing-stage { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.drawing-stage > svg { display: block; margin: 0 auto; background: #fff; touch-action: none; user-select: none; cursor: crosshair; }
 .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border-radius: 0; background: rgb(12 16 15 / .95); color: #fff; overflow: hidden; }
 .viewer::backdrop { background: none; }
 .viewer[open] { display: flex; flex-direction: column; }

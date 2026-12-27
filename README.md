@@ -286,6 +286,18 @@ move with the mouse, a finger or the arrow keys. A click zooms in at that place,
 **Width of the text:** the button with the two arrows above a note, or Alt+Shift+W, switches between the width of a page and the full width. How wide
 the page is, is in Settings → Appearance.
 
+### Handwriting and drawings
+
+Type `/drawing` in a note, or press Alt+Shift+D, for a sheet of paper that fills the screen: blank, with lines or with squares. Write with a pen, a finger or the mouse. There are a
+**pen** (P), a **highlighter** (H) and an **eraser** (E) for whole strokes, and the paper grows as you write. **Save and close** puts the page into the note. A click on it in the
+note goes on with it.
+
+- As soon as a pen is used, fingers and the hand only scroll. The button with the hand changes that. While fingers draw, two of them scroll.
+- **Each drawing is an SVG file** next to your other pictures, so Obsidian and other programs show it, too. If one of them changes it, Topaz only shows it from then on.
+- Without a connection, new drawings wait on the device like other files. A changed one becomes a new file, and the note shows that one.
+- If the app is closed in the middle of a drawing, Topaz offers to go on with it the next time.
+- The search does not find handwriting, strokes cannot be moved, and the pressure of the pen makes no difference.
+
 ## Runbooks
 
 A runbook is a note with the tag `#runbook` and steps, written as tasks (`- [ ]`) or as a numbered list. The button **Start** above it makes

@@ -60,3 +60,13 @@ it('keeps the text that was read from the file', async () => {
   expect(texts).toMatchObject([{ rev: data.text!.rev, path: PATH, etag: data.etag, size: 20, pages: ['Calvin cycle'] }])
   expect((await save(PATH, data.etag, '%PDF-1.7 x')).data.text!.rev).toBeGreaterThan(data.text!.rev)
 })
+it('changes drawings of Topaz, but puts nothing else into an SVG file', async () => {
+  const svg = (more: string) => `<svg xmlns="http://www.w3.org/2000/svg" data-topaz-drawing="1" data-paper="blank">${more}</svg>`
+  mock.put('School/Drawing.svg', svg('1'))
+  const etag = await etagOf('School/Drawing.svg')
+  const { status, data } = await save('School/Drawing.svg', etag, svg('2'))
+  expect([status, mock.text('School/Drawing.svg'), data.etag]).toEqual([200, svg('2'), await etagOf('School/Drawing.svg')])
+  expect((await save('School/Drawing.svg', etag, svg('3'))).status).toBe(409)
+  for (const body of ['<svg/>', '%PDF-1.7', '<html>']) expect((await save('School/Drawing.svg', data.etag, body)).status).toBe(400)
+  expect(mock.text('School/Drawing.svg')).toBe(svg('2'))
+})

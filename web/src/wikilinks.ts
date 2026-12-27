@@ -27,7 +27,7 @@ export interface LinkHost {
   /** Uploads files and puts them where the cursor is. */
   attach(files: File[]): void
   /** Lets the user choose a template or a file. */
-  insert?(what: 'template' | 'file' | 'table' | 'record'): void
+  insert?(what: 'template' | 'file' | 'table' | 'record' | 'drawing'): void
   /** Ticks a line of a run, which also goes into its log. False for any other note. */
   tick?(raw: string, line: number): boolean
   /** Keeps what is collapsed for the next time. */

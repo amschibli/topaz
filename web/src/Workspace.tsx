@@ -12,7 +12,12 @@ import { useMails } from './mail/useMails.ts'
 import { pending, usePendingMarks } from './pdf/pending.ts'
 import { forgetIssues, taskOf, type Issue } from './tasks/issues.ts'
 import { useTodos } from './tasks/useTodos.ts'
-import { setPictureText } from './viewer.ts'
+import { setDrawingOpener, setPictureText } from './viewer.ts'
+import { lastPaper } from './drawing/paper.ts'
+import { appendText } from './capture.ts'
+import { attachmentFolder } from './vaultSettings.ts'
+import { readDrawing, svgOf, withPicture } from './drawing/drawing.ts'
+import { besideName, forgetDraft, keepDraft, keptDraft, replaced, type Draft } from './drawing/save.ts'
 import { useMeaning } from './useMeaning.ts'
 import { api } from './api.ts'
 import { forgetShared } from './capture.ts'
@@ -131,6 +136,7 @@ const PictureText = later(async () => (await import('./PictureText.tsx')).Pictur
 const Summary = later(async () => (await import('./learn/Summary.tsx')).Summary)
 const Snippets = later(async () => (await import('./Snippets.tsx')).Snippets)
 const Compare = later(async () => (await import('./Compare.tsx')).Compare)
+const DrawingDialog = later(async () => (await import('./drawing/DrawingDialog.tsx')).DrawingDialog)
 const TableDialog = later(async () => (await import('./bases/TableDialog.tsx')).TableDialog)
 const ShareDialog = later(async () => (await import('./share/ShareDialog.tsx')).ShareDialog)
 const ClipDialog = later(async () => (await import('./clip/ClipDialog.tsx')).ClipDialog)
@@ -391,7 +397,59 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   }, [])
   const settingsMissing = () => setNotice({ text: settingsError ? t`The settings of your vault could not be loaded: ${settingsError}` : t`The settings of your vault are still loading. Try again in a moment.` })
 
-  const insert = (what: 'template' | 'file' | 'table' | 'record') => { if (what === 'template') chooseTemplate(); else if (what === 'table') setTableAt({ note: openPath!, code: null }); else if (what === 'record') record(openPath); else filePicker.current!.click() }
+  // ---- Drawings ----
+  const [drawing, setDrawing] = useState<Draft & { unsaved?: boolean } | null>(null)
+  const draw = () => {
+    if (!openPath) return
+    if (!vaultSettings) return settingsMissing()
+    // As wide as the screen, so that the writing has its real size.
+    setDrawing({ id: 'open', note: openPath, path: null, etag: null, drawing: { width: Math.round(Math.max(340, Math.min(1000, innerWidth - 24))), paper: lastPaper(), strokes: [] } })
+  }
+  const openDrawing = async (address: string, editor: HTMLElement): Promise<boolean> => {
+    const path = [...vault.files.keys()].find(p => vault.fileUrl(p) === address)
+    const note = [...views.current].find(([, v]) => v.dom === editor)?.[0]
+    if (!path || !note || !vaultSettings) return false
+    try {
+      const res = await fetch(address)
+      const found = res.ok ? readDrawing(await res.text()) : null
+      if (found) setDrawing({ id: 'open', note, path, etag: vault.files.get(path) ?? null, drawing: found })
+      return !!found
+    } catch { return false }
+  }
+  const openDrawingNow = useRef(openDrawing)
+  openDrawingNow.current = openDrawing
+  useEffect(() => {
+    setDrawingOpener((address, editor) => openDrawingNow.current(address, editor))
+    void keptDraft(dbName).then(d => { if (d) setNotice({ text: t`A drawing was not saved when Topaz was closed.`, action: { label: t`Go on drawing`, run: () => { if (vault.notes.has(d.note)) open(d.note); setDrawing({ ...d, unsaved: true }) } } }) })
+    return () => setDrawingOpener(null)
+  }, [dbName])
+  const saveDrawing = async (of: Draft, next: Draft['drawing']) => {
+    const file = new File([svgOf(next)], 'drawing.svg', { type: 'image/svg+xml' })
+    if (await replaced(vault, of, file)) return
+    if (!vaultSettings) throw new Error(t`The settings of your vault are not loaded yet. Try again in a moment.`)
+    const stamp = formatDate(new Date(), 'YYYY-MM-DD HH.mm.ss')
+    const old = of.path
+    const at = await vault.addFile([old ? folderOf(old) : attachmentFolder(vaultSettings.attachmentFolder, folderOf(of.note)), old ? besideName(old, stamp) : `${t`Drawing`} ${stamp}.svg`].filter(Boolean).join('/'), file)
+    const short = at.split('/').at(-1)!
+    const link = vault.findFile(short, of.note) === at ? short : at
+    if (old) setNotice({ text: t`The drawing is now in a new file, “${short}”, because the old one could not be changed: there was no connection, or it was changed elsewhere. The old file is still there.` })
+    const text = vault.notes.get(of.note)?.text
+    if (text === undefined) return setNotice({ text: t`The note of this drawing is not there anymore. The drawing is in “${at}”.` })
+    if (old && withPicture(text, x => vault.findFile(x, of.note) === old, link) !== null) return changeNote(of.note, now => withPicture(now, x => vault.findFile(x, of.note) === old, link) ?? now)
+    const v = views.current.get(of.note)
+    // A note that was only opened has its cursor at the top, where the properties are.
+    const { head } = v?.state.selection.main ?? { head: 0 }
+    const top = v ? /^---\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(v.state.sliceDoc())?.[0].replace(/\r\n/g, '\n').length ?? 0 : 0
+    // The cursor goes below it, because the line with the cursor shows its text.
+    if (v && head > 0 && head >= top) { editing()!.insertBlock(v, [`![[${link}]]`, '', '|']); v.focus() }
+    else if (v) editNote(now => { const next = appendText(now, `![[${link}]]`).trimEnd() + (now.includes('\r\n') ? '\r\n\r\n' : '\n\n'); return { text: next, pos: next.length } }, v)
+    else changeNote(of.note, now => appendText(now, `![[${link}]]`))
+  }
+
+  const insert = (what: 'template' | 'file' | 'table' | 'record' | 'drawing') => {
+    if (what === 'drawing') return draw()
+    if (what === 'template') chooseTemplate(); else if (what === 'table') setTableAt({ note: openPath!, code: null }); else if (what === 'record') record(openPath); else filePicker.current!.click()
+  }
   /** Changes the open note as if typed, so it can be undone. Returns the position to put the cursor at. */
   const editNote = (change: (text: string, pos: number) => { text: string; pos?: number }, v = view.current) => {
     if (!v) return
@@ -611,6 +669,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       await pending.erase()
       forgetIssues()
       forgetOwnTools()
+      await forgetDraft(dbName)
       await forgetShared()
       forgetSettings(dbName)
       outbox.close()
@@ -834,6 +893,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'template', name: t`Insert template`, run: chooseTemplate, when: onNote },
     { id: 'notetable', name: t`Table from notes…`, run: () => insert('table'), when: writing },
     { id: 'clip', name: t`Save a web page`, run: () => inbox.set({ url: '', title: '', html: '', selection: '', state: 'address' }) },
+    { id: 'drawing', name: t`Insert a drawing`, key: 'Alt+Shift+D', run: draw, when: writing },
     { id: 'record', name: note ? t`Record a voice note into this note` : t`Record a voice note`, run: () => record(openPath), when: Recorder.possible() },
     { id: 'writeout', name: t`Write out a recording`, run: () => setWriteOut({ note: openPath!, files: recordingsIn(openPath!) }), when: !!note && recordingsIn(note.path).length > 0 },
     { id: 'runbook', name: t`Start a runbook`, run: chooseRunbook },
@@ -1131,6 +1191,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {writeOut && <TranscribeDialog vault={vault} files={writeOut.files} onInsert={(file, text) => insertTranscript(writeOut.note, file, text)} onAiSettings={() => { setWriteOut(null); setSettingsAt('ai') }} onClose={() => setWriteOut(null)} />}
       {showText && <PictureText key={`${showText.path} ${showText.page}`} vault={vault} texts={texts} {...showText} openPath={openPath} onOpen={(path, at) => open(path, { at })} onInsert={insertPictureText}
         onQuote={(text, page) => quotePdf(showText.path, text, { page, selection: null })} onAsk={(text, page) => askAboutText(showText.path, text, page)} onAiSettings={() => setSettingsAt('ai')} onClose={() => setShowText(null)} />}
+      {drawing && <DrawingDialog start={drawing.drawing} existing={!!drawing.path} unsaved={!!drawing.unsaved} onDraft={d => { const { unsaved: _, ...draft } = drawing; void keepDraft(dbName, { ...draft, drawing: d }) }} onSave={d => saveDrawing(drawing, d)} onClose={() => { setDrawing(null); void keepDraft(dbName, null) }} />}
       {tableAt && <TableDialog code={tableAt.code} files={baseFiles} folders={otherFolders()} tags={allTags(vault.notes.values())} onSave={saveTable} onClose={() => setTableAt(null)} />}
       {choosing && <PickFolder title={choosing.title} folders={choosing.folders} onPick={choosing.run} onClose={() => setChoosing(null)} />}
       {filling && <Fill code={filling.code} path={openPath ?? ''} text={(openPath && vault.notes.get(openPath)?.text) || ''} onDone={copied => { setFilling(null); filling.done(copied) }} />}

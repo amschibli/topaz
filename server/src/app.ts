@@ -716,19 +716,22 @@ export async function buildApp(opts: AppOptions) {
     return { path: await addAttachment(dav, path, req.body) }
   })
 
-  // Marks in a PDF. Never over a version that the user has not seen.
+  // Marks in a PDF, or a drawing. Never over a version that the user has not seen.
   app.put<{ Body: unknown; Querystring: { path?: string; etag?: string } }>('/api/attachment', large, async req => {
     const dav = requireDav(req)
     const path = checkAttachmentPath(req.query.path)
     const etag = text(req.query.etag, 'ETag')
-    if (!isPdf(path)) throw new HttpError(400, 'Only PDF files can be changed here')
-    if (!Buffer.isBuffer(req.body) || !req.body.subarray(0, 1024).includes('%PDF-')) throw new HttpError(400, 'This is not a PDF file')
+    const isDrawing = /\.svg$/i.test(path)
+    if (!isPdf(path) && !isDrawing) throw new HttpError(400, 'Only PDF files and drawings can be changed here')
+    if (isDrawing && (!Buffer.isBuffer(req.body) || !/^<svg [^>]*data-topaz-drawing="1"/.test(req.body.subarray(0, 1024).toString()))) throw new HttpError(400, 'This is not a drawing')
+    if (!isDrawing && (!Buffer.isBuffer(req.body) || !req.body.subarray(0, 1024).includes('%PDF-'))) throw new HttpError(400, 'This is not a PDF file')
     let now: string | null
-    try { now = await dav.write(path, req.body, etag) } catch (e) {
+    const body = req.body as Buffer
+    try { now = await dav.write(path, body, etag) } catch (e) {
       if (e instanceof PreconditionFailed || (e instanceof DavError && e.status === 404)) throw new HttpError(409, 'This file was changed in the meantime')
       throw e
     }
-    const size = req.body.length
+    const size = body.length
     // Some servers do not say which version they have made of it.
     now ??= (await dav.list(path.split('/').slice(0, -1).join('/'))).find(e => e.path === path && e.size === size)?.etag ?? null
     if (!now) throw new HttpError(502, 'The WebDAV server sends no ETags, so conflicts could not be detected')

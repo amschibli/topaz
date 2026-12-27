@@ -42,6 +42,9 @@ const button = (label: string, text: string, run: () => void) => {
 /** Shows the text of a picture. Only set where someone is logged in. */
 let onText: ((address: string) => void) | null = null
 export const setPictureText = (fn: typeof onText) => { onText = fn }
+/** Opens a drawing of Topaz to go on with it. Answers false for any other picture. */
+let onDrawing: ((address: string, editor: HTMLElement) => Promise<boolean>) | null = null
+export const setDrawingOpener = (fn: typeof onDrawing) => { onDrawing = fn }
 
 /** `at` is where it was clicked, from 0 to 1 across the picture. */
 export function openViewer(source: HTMLImageElement | SVGSVGElement, at: { x: number; y: number }, onEdit?: () => void) {
@@ -175,6 +178,8 @@ export function startViewer() {
     const place = { x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height }
     if (!view) return openViewer(picture, place)
     const from = view.posAtDOM(picture)
-    openViewer(picture, place, () => { view.dispatch({ selection: { anchor: Math.min(from, view.state.doc.length) }, scrollIntoView: true, userEvent: 'select' }); view.focus() })
+    const large = () => openViewer(picture, place, () => { view.dispatch({ selection: { anchor: Math.min(from, view.state.doc.length) }, scrollIntoView: true, userEvent: 'select' }); view.focus() })
+    if (onDrawing && picture instanceof HTMLImageElement && /\.svg$/i.test(picture.alt)) void onDrawing(picture.getAttribute('src') ?? '', editor).then(is => { if (!is) large() })
+    else large()
   }, true)
 }
