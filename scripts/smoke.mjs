@@ -315,6 +315,31 @@ try {
     const { notes } = readApkg(await (await import('node:fs/promises')).readFile(await download.path()))
     assert.deepEqual(notes.find(n => n.front.includes('ir</strong> ' + id))?.schedules, [{ due: '2030-01-01', interval: 9, ease: 210 }, null])
   })
+  await step('PC: import and export a table with flashcards', async () => {
+    await rail('Flashcards').click()
+    const dialog = page.getByRole('dialog')
+    // As old versions of Excel write it: with semicolons, and "ü" in the encoding of Windows.
+    const buffer = Buffer.from(`Nr;Frage;Antwort\r\n1;Hülle ${id};"Zelle; innen"\r\n2;Kern ${id};DNA\r\n3;leer ${id};\r\n`, 'latin1')
+    const take = async () => {
+      await page.getByRole('button', { name: 'Import a table…' }).click()
+      await page.getByLabel('Table with flashcards').setInputFiles({ name: `Table${id}.csv`, mimeType: 'text/csv', buffer })
+      await dialog.getByRole('cell', { name: 'Zelle; innen' }).waitFor()
+    }
+    await take()
+    await shot('pc-table-import')
+    await dialog.getByRole('button', { name: 'Import', exact: true }).click()
+    await page.getByText('Imported 2 cards into 1 note').waitFor()
+    await page.getByText('is missing or cannot be converted: 1.').waitFor()
+    await eventually(() => remote(`Flashcards/Table${id}.md`), new RegExp(`Hülle ${id}::Zelle; innen\\n\\nKern ${id}::DNA\\n`), 'note of the table')
+    await take()
+    await dialog.getByRole('button', { name: 'Import', exact: true }).click()
+    await page.getByText('nothing new to import').waitFor()
+    await page.getByRole('button', { name: 'Export as a table…' }).click()
+    await dialog.getByLabel('Deck').selectOption(`flashcards/Table${id}`)
+    const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Export 2 cards' }).click()])
+    assert.equal(download.suggestedFilename(), `Table${id}.csv`)
+    assert.equal(await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'), `\uFEFFHülle ${id},Zelle; innen\r\nKern ${id},DNA\r\n`)
+  })
   await step('PC: AI settings are locked in development', async () => {
     await rail('Settings').click()
     await page.locator('.settings-list').getByRole('button', { name: 'AI', exact: true }).click()

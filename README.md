@@ -551,6 +551,12 @@ Decks that were imported before, all into one folder, are also shown as subdecks
 Images and audio are stored in `Flashcards/media`. The export contains all cards with their due dates, images and audio.
 Clozes become a cloze note, with one card for each number. In older exports each was a basic card, which you can delete in Anki.
 
+**card2brain, Quizlet, Excel and others:** "Import a table…" takes a CSV file, or text that you paste, with one card per line. Topaz finds out how the columns are
+separated and which ones are the question and the answer; both can be changed, with a preview. The cards become a note in the folder `Flashcards`. If you import the same table
+again, only new cards are added. A card that you changed in one of the two places counts as new. "Export as a table…" writes the cards of one deck or of all into a CSV file,
+which these programs can read. Due dates and pictures do not go along in either direction. Topaz does not log in to these services: you export the
+cards there yourself, for which some of them want a paid account.
+
 **Statistics** below the decks show the cards due in the next 30 days, your answers per day, days in a row and how much you
 remembered. "Learned well" means an interval of three weeks or more. Answers are counted from now on and only in Topaz, because
 the `SR` comments hold no history. The counts are stored in `topaz.db`, not in the notes.
