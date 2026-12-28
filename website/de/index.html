@@ -1849,6 +1849,26 @@
           <div class="info"><b>Gliederung</b><span>Lichtreaktionen</span><span>Calvin-Zyklus</span><b>Verlinkt von</b><span class="lnk">Pflanzenzellen</span><span class="lnk">Laborbericht</span><b>Eigenschaften</b><span>fach: Biologie</span><span>exam: 2027-01-22</span></div>
         </div>
         <p class="small mid">Vereinfachte Darstellung mit Beispielnotizen.</p>
+        <div class="facts">
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-list-checks" />
+            </svg>
+            <h3>Zeigt nur, was du brauchst</h3>
+            <p>Beim Start wählst du Schule, IT oder alles. Jeden Bereich kannst du später ein- oder ausschalten.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-users" />
+            </svg>
+            <h3>Mehrere Personen auf einem Server</h3>
+            <p>Lade Familie oder Mitschüler per Link ein. Alle erhalten ein eigenes Konto mit eigenen Notizen.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-archive-restore" />
+            </svg>
+            <h3>Aus Versehen gelöscht?</h3>
+            <p>Gelöschte Notizen, Bilder und PDFs kannst du zurückholen, normalerweise mindestens 30 Tage lang.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1948,7 +1968,7 @@
               <use href="#i-users" />
             </svg>
             <h3>Mit der Klasse teilen</h3>
-            <p>Teile eine Notiz oder ein ganzes Kapitel per Link. Zum Lesen ist kein Konto nötig, und bearbeiten kannst nur du.</p>
+            <p>Teile eine Notiz, ein Kapitel oder einen ganzen Stapel per Link. Zum Lesen und Lernen ist kein Konto nötig, und bearbeiten kannst nur du.</p>
           </div>
         </div>
       </div>
@@ -2326,7 +2346,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
       }
       ask('')
 
-      $('all').innerHTML = ['Suche, die Tippfehler verzeiht', 'Suche nach Bedeutung statt Wortlaut, mit einem Modell auf deinem Server', 'Kanban-Boards', 'Sprachnotizen, von einer KI in Text umgewandelt', 'Tabs und zwei Notizen nebeneinander', 'Vorlagen und Tagesnotizen', 'Webseiten ohne Werbung speichern', 'Aus Word- und PowerPoint-Dateien zitieren', 'Erinnerungen auf dem Handy, mit Ruhezeiten', 'Fokus-Timer und Tagesziel', 'Plugins, die nur das dürfen, was du erlaubst', 'Wochenrückblick', 'Sitzungsnotizen, die offene Aufgaben übernehmen', 'Rechtschreib- und Grammatikprüfung mit eigenem LanguageTool', 'Issues aus GitHub, GitLab und Forgejo', 'Aus Mails werden Notizen oder Aufgaben', 'Eigene Skripte als Befehle', 'Anmelden mit Fingerabdruck, Gesicht oder PIN', 'Tastenkürzel für fast alles'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
+      $('all').innerHTML = ['Suche, die Tippfehler verzeiht', 'Suche nach Bedeutung statt Wortlaut, mit einem Modell auf deinem Server', 'Kanban-Boards', 'Sprachnotizen, von einer KI in Text umgewandelt', 'Tabs und zwei Notizen nebeneinander', 'Vorlagen und Tagesnotizen', 'Webseiten ohne Werbung speichern', 'Aus Word- und PowerPoint-Dateien zitieren', 'Erinnerungen auf dem Handy, mit Ruhezeiten', 'Fokus-Timer und Tagesziel', 'Plugins, die nur das dürfen, was du erlaubst', 'Wochenrückblick', 'Sitzungsnotizen, die offene Aufgaben übernehmen', 'Rechtschreib- und Grammatikprüfung mit eigenem LanguageTool', 'Issues aus GitHub, GitLab und Forgejo', 'Aus Mails werden Notizen oder Aufgaben', 'Eigene Skripte als Befehle', 'Anmelden mit Fingerabdruck, Gesicht oder PIN', 'Tastenkürzel für fast alles', 'Karteikarten pausieren, die du gerade nicht brauchst'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
       $('docker').textContent = `mkdir topaz\ncd topaz\ncurl -fLO ${REPO.replace('github.com', 'raw.githubusercontent.com')}/main/examples/compose.yaml\ndocker compose up -d --wait\ndocker compose logs topaz`
       for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
         try {await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Kopiert'} catch {b.textContent = 'Bitte von Hand markieren und kopieren'}

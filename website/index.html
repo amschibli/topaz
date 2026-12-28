@@ -1853,6 +1853,26 @@
               Biology</span><span>exam: 2027-01-22</span></div>
         </div>
         <p class="small mid">Simplified view with example notes.</p>
+        <div class="facts">
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-list-checks" />
+            </svg>
+            <h3>Shows only what you need</h3>
+            <p>When you start, choose school, IT or everything. You can switch each part on or off later.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-users" />
+            </svg>
+            <h3>Several people on one server</h3>
+            <p>Invite your family or classmates with a link. They all get an account and notes of their own.</p>
+          </div>
+          <div class="fact"><svg class="ic" aria-hidden="true">
+              <use href="#i-archive-restore" />
+            </svg>
+            <h3>Deleted by mistake?</h3>
+            <p>You can bring back deleted notes, pictures and PDFs, normally for at least 30 days.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1957,7 +1977,7 @@
               <use href="#i-users" />
             </svg>
             <h3>For the whole class</h3>
-            <p>Share a note or a whole chapter with a link. Your classmates can read it without an account, but not change it.</p>
+            <p>Share a note, a chapter or a whole deck with a link. Your classmates can read it and study the cards without an account, but not change anything.</p>
           </div>
         </div>
       </div>
@@ -2345,7 +2365,7 @@ npm run demo</pre><button class="copy">Copy</button>
       }
       ask('')
 
-      $('all').innerHTML = ['Search that forgives typing mistakes', 'Search by meaning, with a model on your server', 'Kanban boards', 'Voice notes, turned into text by an AI', 'Two notes side by side, and tabs', 'Templates and a daily note', 'Save web pages without the ads', 'Word and PowerPoint files to read and quote', 'Reminders on your phone, with quiet times', 'A focus timer and a daily goal', 'Plugins that can only do what you allow', 'Weekly review', 'Notes for meetings, with open tasks carried over', 'Spelling and grammar with your own LanguageTool', 'Issues from GitHub, GitLab and Forgejo', 'Mails that become notes or tasks', 'Your own scripts as commands', 'Login with fingerprint, face or PIN', 'A shortcut for nearly everything'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
+      $('all').innerHTML = ['Search that forgives typing mistakes', 'Search by meaning, with a model on your server', 'Kanban boards', 'Voice notes, turned into text by an AI', 'Two notes side by side, and tabs', 'Templates and a daily note', 'Save web pages without the ads', 'Word and PowerPoint files to read and quote', 'Reminders on your phone, with quiet times', 'A focus timer and a daily goal', 'Plugins that can only do what you allow', 'Weekly review', 'Notes for meetings, with open tasks carried over', 'Spelling and grammar with your own LanguageTool', 'Issues from GitHub, GitLab and Forgejo', 'Mails that become notes or tasks', 'Your own scripts as commands', 'Login with fingerprint, face or PIN', 'A shortcut for nearly everything', 'Pause flashcards you do not need for now'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
       $('docker').textContent = `mkdir topaz\ncd topaz\ncurl -fLO ${REPO.replace('github.com', 'raw.githubusercontent.com')}/main/examples/compose.yaml\ndocker compose up -d --wait\ndocker compose logs topaz`
       for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
         try {await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Copied'} catch {b.textContent = 'Select the text to copy it'}
