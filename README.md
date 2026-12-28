@@ -319,7 +319,7 @@ the page is, is in Settings → Appearance.
 
 ### Handwriting and drawings
 
-The button **Write by hand** above a note opens a sheet of paper that fills the screen: blank, with lines or with squares. You don't have to type anything first. On a phone it is also
+The button **Write by hand** above a note opens a sheet of paper that fills the screen: blank, with lines or with squares. You don't have to type anything first. On a phone it is in the menu and
 above the keyboard. In reading view, the drawing goes to the end of the note. The same button on the start page needs no open note: the page goes into today's note, or where your quick notes go.
 With a keyboard, type `/drawing` or press Alt+Shift+D.
 
@@ -338,7 +338,7 @@ note goes on with it. The trash can there takes it out of the note; its file sta
 - **Search in handwriting:** once an AI may read pictures (Settings → AI → [Text in pictures and files](#text-in-pictures-and-files)), it also reads your drawings, and the search and the chat find
   what you wrote. The button **Handwriting as text** in an open drawing shows the text, to copy it or put it into the note. After a change, the drawing is read again: by itself if that is turned on,
   otherwise with that button or **Read all now**. Long pages are cut into several pictures. Each one is a request to the AI.
-- **Write on the page of a note** (new, beside the window for drawings): the notebook button above a note lets you write with a pen over, beside and between the text. A finger still scrolls,
+- **Write on the page of a note** (new, beside the window for drawings): the notebook button above a note, also on a phone, lets you write with a pen over, beside and between the text. A finger still scrolls,
   and you can go on typing. The writing belongs to the line you began at and moves with it. In an empty line it has a place of its own, and what follows makes room.
   The note stays a text file: a line like `![[Handwriting ….svg|ink]]` below the text shows the picture, also in other programs.
 

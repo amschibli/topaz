@@ -1934,9 +1934,12 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 /* ---- Simple mode ---- */
 .workspace.simple .rail button[aria-expanded] { display: none; }
 .workspace.simple .capture .by-hand, .workspace.simple .note-bar > :is(.beside-toggle, .details-toggle, .phone-only.icon:not(.back)) { display: none; }
-.simple-bar { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+.simple-bar { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
 .simple-bar button { display: inline-flex; align-items: center; gap: 6px; border-color: transparent; background: none; }
 .simple-bar button:hover { background: var(--hover); }
+/* On an upright tablet the names have no room. */
+@container (max-width: 720px) { .simple-bar button { padding-inline: 9px; } .simple-bar button:not(.make-card) span { display: none; } }
+@container (max-width: 520px) { .simple-bar:not(.on-phone) .make-card svg { display: none; } }
 .simple-bar .make-card { margin-left: auto; background: var(--tint); color: var(--accent); font-weight: 600; }
 .simple-bar.on-phone { display: none; padding: 2px 4px; gap: 0; border: 0; border-top: 1px solid var(--line); background: var(--side); }
 .note-body:has(.editor:focus-within) + .simple-bar.on-phone { display: flex; }
@@ -1948,3 +1951,5 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .md-schedule, .md-schedule * { font-size: 9px; opacity: .55; }
 @media (min-width: 721px) { .packs { grid-template-columns: 1fr 1fr; } }
 .settings.few .beyond-simple { display: none; }
+/* On a phone the drawing window is in the menu and above the keyboard. */
+@media (max-width: 720px) { .note-bar > .draw-toggle { display: none; } }

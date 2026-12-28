@@ -147,5 +147,11 @@ const step = (forward: boolean) => (view: EditorView) => {
 export const richBlocks = [
   field,
   EditorView.focusChangeEffect.of((_, focused) => setFocus.of(focused)),
+  // After a quick change between reading and writing, the news that the focus is gone can arrive after it is back.
+  // Then a click on a formula, table or diagram would no longer lead to its text.
+  EditorView.updateListener.of(({ view }) => {
+    const wrong = () => view.state.field(field, false)?.focused === !view.hasFocus
+    if (wrong()) setTimeout(() => { if (view.dom.isConnected && wrong()) view.dispatch({ effects: setFocus.of(view.hasFocus) }) }, 20)
+  }),
   keymap.of([{ key: 'ArrowDown', run: step(true) }, { key: 'ArrowUp', run: step(false) }]),
 ]

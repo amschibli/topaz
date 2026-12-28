@@ -1096,8 +1096,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               </span>
               {canBoard && <button className="details-toggle board-toggle" onClick={() => showBoard(openPath, !board)}>{board ? t`Text` : t`Board`}</button>}
               {!board && <button className="icon" aria-label={reading ? t`Edit` : t`Reading view`} title={hint('reading', reading ? t`Edit` : t`Reading view`)} onClick={toggleReading}>{reading ? <PenLine /> : <BookOpen />}</button>}
-              {!board && !simple && <button className="icon" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
-              {!board && !simple && <button className="icon desktop-only" aria-label={t`Write on the page`} title={t`Write on the page, over and between the text`} aria-pressed={inkOn} onPointerDown={e => e.preventDefault()} onClick={toggleInk}><NotebookPen /></button>}
+              {!board && !simple && <button className="icon draw-toggle" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
+              {!board && !simple && <button className="icon" aria-label={t`Write on the page`} title={t`Write on the page, over and between the text`} aria-pressed={inkOn} onPointerDown={e => e.preventDefault()} onClick={toggleInk}><NotebookPen /></button>}
               {!board && !simple && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
               <button className="icon desktop-only beside-toggle" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
               <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>
@@ -1113,7 +1113,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   <button className="danger" onClick={() => removeAll([openPath])}><Trash2 />{t`Delete`}</button>
                 </div> : <div className="menu-items">
                   <button className="phone-only" onClick={() => showDetails(!details)}><PanelRight />{t`Details`}</button>
-                  {!board && <button className="phone-only" onClick={toggleInk}><NotebookPen />{t`Write on the page`}</button>}
+                  {!board && <button className="phone-only" onClick={() => draw()}><Signature />{t`Write by hand`}</button>}
                   <button onClick={() => togglePin(openPath)}>{prefs.pins.includes(openPath) ? <><PinOff />{t`Unpin`}</> : <><Pin />{t`Pin`}</>}</button>
                   <button onClick={() => askRename(openPath)}><FolderInput />{t`Rename or move`}</button>
                   <button onClick={() => void duplicate(openPath)}><Copy />{t`Duplicate`}</button>
