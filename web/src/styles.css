@@ -973,7 +973,8 @@ dialog form.password, dialog form.ai-provider { max-width: 420px; gap: 14px; jus
   .home h1 { font-size: 1.667rem; }
   .reading { padding: 10px 16px 30vh; }
   .palette { margin-top: 12px; }
-  .settings { width: 100%; max-width: none; height: 100dvh; margin: 0; border-radius: 0; }
+  /* In the app, the clock lies above the page. */
+  .settings { box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; margin: 0; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); border-radius: 0; }
   .settings[open] { grid-template-columns: minmax(0, 1fr); }
   .settings-list { background: none; }
   .settings.in-section .settings-list, .settings:not(.in-section) .settings-body { display: none; }

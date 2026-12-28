@@ -26,7 +26,8 @@ It needs Android 8 or newer, and an up-to-date **Android System WebView** or **C
 In the settings, under **Sync** > **Daily copy**, choose a folder. Topaz then writes a ZIP file with all notes, pictures and drawings into it: once a day while the app is open, and only if
 something has changed. It keeps the last 5 and never touches other files. Without a folder, it reminds you once a week.
 
-- Android does not allow "Downloads" itself or the whole storage. Create a folder, for example in "Documents".
+- Android does not allow "Downloads" itself or the whole storage. Choose "Documents" or a new folder.
+- To see the files, open the folder on the device itself (in Files: the menu, then the name of the device). The collection "Documents" there only shows PDFs and texts, no ZIP files.
 - A folder on the device stays when the app is deleted, but it gets lost with the device. An SD card is safer, or a folder that another app takes to your computer or cloud.
 - The settings of Topaz are not in the copy.
 

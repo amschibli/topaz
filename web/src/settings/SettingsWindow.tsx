@@ -1,7 +1,7 @@
 import { ClipButton } from '../clip/ClipButton.tsx'
 import { alone, desktop, phoneApp } from '../desktop.ts'
 import { TranscribePart } from '../recording/TranscribeDialog.tsx'
-import { t } from '../i18n.ts'
+import { notesText, t } from '../i18n.ts'
 import { Bell, Bot, Calendar, ChevronLeft, ChevronRight, CircleUser, FileText, GalleryVerticalEnd, Keyboard, LayoutGrid, Palette, PenLine, Plug, Puzzle, RefreshCw, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { api } from '../api.ts'
@@ -216,7 +216,7 @@ function SyncPart({ sync, onSyncNow, onDownloadAgain, onDeleted, onExport, onRes
       <dl className="facts">
         <dt>{t`Status`}</dt><dd className={sync.failed ? 'error' : ''}>{sync.status}</dd>
         {isLocal(sync.address) ? <><dt>{t`Place`}</dt><dd>{desktop ? folder : phoneApp ? t`In this app` : t`On this server`}</dd></> : <><dt>{t`Address`}</dt><dd>{sync.address}</dd></>}
-        <dt>{t`On this device`}</dt><dd>{t`${sync.notes} notes. There are also ${sync.files} other files.`}</dd>
+        <dt>{t`On this device`}</dt><dd>{notesText(sync.notes)}. {sync.files === 1 ? t`There is also 1 other file.` : t`There are also ${sync.files} other files.`}</dd>
       </dl>
       <div className="setting-actions">
         <button onClick={onSyncNow}>{t`Sync now`}</button>

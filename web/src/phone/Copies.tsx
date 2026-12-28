@@ -28,17 +28,17 @@ export function Copies({ vault }: { vault: Vault }) {
       {folder && (
         <dl className="facts">
           <dt>{t`Folder`}</dt><dd className={folder.ok ? '' : 'error'}>{folder.ok ? folder.name : t`Topaz can no longer write into the folder “${folder.name}”. Choose it again.`}</dd>
-          <dt>{t`Last copy`}</dt><dd>{last ? `${when(last.at)} · ${notesText(last.notes)} · ${NUMBER.format(last.bytes / 2 ** 20)} MB` : t`None yet`}</dd>
+          <dt>{t`Last copy`}</dt><dd>{last ? `${when(last.at)} · ${notesText(last.notes)} · ${last.bytes < 2 ** 20 ? `${Math.ceil(last.bytes / 1024)} KB` : `${NUMBER.format(last.bytes / 2 ** 20)} MB`}` : t`None yet`}</dd>
           {problem && folder.ok && !message && <><dt>{t`Problem`}</dt><dd className="error">{problem.text}</dd></>}
         </dl>
       )}
-      <div className="setting-actions">
-        <button type="button" className={folder === null ? 'primary' : ''} disabled={busy || folder === undefined} onClick={() => void choose()}>{folder ? t`Another folder…` : t`Choose a folder…`}</button>
+      {folder !== undefined && <div className="setting-actions">
+        <button type="button" className={folder === null ? 'primary' : ''} disabled={busy} onClick={() => void choose()}>{folder ? t`Another folder…` : t`Choose a folder…`}</button>
         {folder && <button type="button" disabled={busy || !folder.ok} onClick={() => void run(copy)}>{busy ? t`Writing the copy…` : t`Copy now`}</button>}
         {folder && <button type="button" disabled={busy} onClick={() => void run(async () => { await place.forget(); startAgain(); setFolder(null) })}>{t`No more copies`}</button>}
-      </div>
+      </div>}
       {message && <p className={message.error ? 'error' : 'muted'} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
-      <p className="muted">{t`Topaz writes a ZIP file while it is open, if something has changed, and keeps the last ${KEEP}. Android wants a folder of its own for this, so create one, for example in “Documents”. If the device gets lost, so does that folder: an SD card or a folder that another app takes to your computer or cloud is safer.`}</p>
+      <p className="muted">{t`Topaz writes a ZIP file while it is open, if something has changed, and keeps the last ${KEEP}. Android does not allow “Downloads” itself, so choose “Documents” or a new folder. If the device gets lost, so does that folder: an SD card or a folder that another app takes to your computer or cloud is safer.`}</p>
     </section>
   )
 }

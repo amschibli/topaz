@@ -434,9 +434,9 @@ export const SECTIONS: Section[] = [
     { title: t`Version history`, note: t`Before you change or delete a note, its old text is kept, encrypted, on the server of Topaz.`, items: [
       { key: 'versionDays', label: t`Keep old versions`, hint: t`A shorter time removes older versions at once.`, type: 'select', options: [['30', t`30 days`], ['90', t`90 days`], ['365', t`1 year`], ['off', t`Never`]] },
     ] },
-    { title: t`Nightly backup`, note: t`Each night the server of Topaz copies your notes, accounts and settings, and reads the copy back to be sure that it works.`, items: [
+    ...(phoneApp ? [] : [{ title: t`Nightly backup`, note: t`Each night the server of Topaz copies your notes, accounts and settings, and reads the copy back to be sure that it works.`, items: [
       { key: 'backup', label: t`What to copy`, type: 'select', options: [['all', t`Notes and all other files`], ['notes', t`Only notes`], ['off', t`Nothing`]] },
-    ] },
+    ] } satisfies Group]),
   ] },
   { id: 'keys', title: t`Shortcuts`, groups: [] },
   { id: 'account', title: t`Account`, groups: [] },
