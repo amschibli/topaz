@@ -3,7 +3,7 @@
  *
  *   TOOL_SECRET=something-long node own-tool.mjs
  *
- * In Topaz, under Settings → Own tools → Add a tool:
+ * In Topaz, under Settings → Extensions → Add a tool:
  *   Address          http://SERVER:8099/check-port
  *   Secret           something-long
  *   What it asks you Host

@@ -222,6 +222,11 @@ export class WebDav {
     })
   }
 
+  /** Puts a file aside, in a place that nobody else uses. */
+  async discard(path: string, ifMatch: string, to: string) {
+    await this.mkdirs(to.split('/').slice(0, -1).join('/'))
+    await this.request('MOVE', path, { headers: { Destination: this.#cfg.baseUrl + encodePath(to), Overwrite: 'F', 'If-Match': ifMatch } })
+  }
   async remove(path: string, ifMatch: string) {
     await this.request('DELETE', path, { headers: { 'If-Match': ifMatch } })
   }

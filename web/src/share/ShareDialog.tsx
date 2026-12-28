@@ -7,7 +7,7 @@ import { nameOf } from '../links.ts'
 import { secretsOf } from '../secrets.ts'
 import { useAction, useLoad } from '../settings/useAction.ts'
 import { isWaiting, type Vault } from '../vault.ts'
-import { isFolder, linkOf, ShareList } from './Shares.tsx'
+import { isFolder, linkOf, MadeLink, noteLink, ShareList, ValidFor } from './Shares.tsx'
 
 /** Makes a link to one note or folder, and ends those that are there. */
 export function ShareDialog({ vault, path, onClose }: { vault: Vault; path: string; onClose: () => void }) {
@@ -41,16 +41,15 @@ export function ShareDialog({ vault, path, onClose }: { vault: Vault; path: stri
       <p className="muted">{t`The link works only where Topaz can be reached, for example in your network or over VPN. Properties and comments are left out.`}</p>
       {secrets > 0 && <p className="share-secrets">{secrets === 1 ? t`Something in it looks like a password or key. Visitors do not see it.` : t`${secrets} places in it look like passwords or keys. Visitors do not see them.`}</p>}
       {made ? (
-        <div className="copy-line"><pre>{made}</pre>{'share' in navigator && <button type="button" onClick={() => void navigator.share({ title: nameOf(path), url: made }).catch(() => {})}>{t`Send…`}</button>}
-          <button type="button" onClick={() => void toClipboard(made).then(() => action.setMessage({ text: t`The link is copied.` }))}>{t`Copy`}</button></div>
+        <MadeLink url={made} title={nameOf(path)} action={action} />
       ) : (
         <form onSubmit={e => { e.preventDefault(); void create() }}>
-          <label>{t`Valid for`}<select value={days} onChange={e => setDays(e.target.value)}>{[['1', t`1 day`], ['7', t`7 days`], ['30', t`30 days`], ['90', t`90 days`], ['365', t`1 year`]].map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label>
+          <ValidFor days={days} onChange={setDays} />
           <button className="primary" disabled={action.busy}>{t`Create link`}</button>
         </form>
       )}
       <p role="status" className={action.message?.error ? 'error' : 'muted'}>{action.message?.text}</p>
-      {list.length > 0 && <><h3>{folder ? t`Links to this folder` : t`Links to this note`}</h3><ShareList list={list} onChange={load} action={action} /></>}
+      {list.length > 0 && <><h3>{folder ? t`Links to this folder` : t`Links to this note`}</h3><ShareList list={list.map(noteLink)} onChange={load} action={action} /></>}
       <div className="actions"><button type="button" onClick={() => ref.current!.close()}>{t`Close`}</button></div>
     </dialog>
   )

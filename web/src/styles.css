@@ -134,6 +134,9 @@ aside header { padding: 12px 12px 6px 6px; display: grid; gap: 6px; }
 .search > .lucide { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
 .search input[type=search] { padding-left: 36px; border-color: var(--line); background: var(--raised); }
 aside .new { display: flex; gap: 2px; }
+aside .new button:has(span) { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .933rem; white-space: nowrap; }
+aside .new button > span { overflow: hidden; text-overflow: ellipsis; }
+aside .new button:not(:has(span), .phone-only) { flex: none; margin-left: auto; }
 .empty-vault { display: grid; gap: 8px; padding: 8px 0 80px; }
 .empty-vault p { margin: 0; }
 aside footer { display: flex; align-items: center; gap: 4px; padding: 4px 12px 8px; font-size: 0.867rem; }
@@ -159,7 +162,6 @@ aside nav [role=checkbox][aria-checked=true]:not(.mark) { background: color-mix(
 nav .file[role=checkbox] { padding-left: 8px; }
 .tree { min-height: 100%; }
 .tree .over, .tree.over { border-radius: 8px; box-shadow: inset 0 0 0 2px var(--accent); }
-aside .new [aria-pressed=true] { background: var(--tint); color: var(--accent); }
 .marked { display: flex; align-items: center; gap: 2px; margin: 0 8px 0 6px; padding: 4px 4px 4px 12px; border-radius: 10px; background: var(--tint); }
 .marked span { margin-right: auto; }
 .marked .icon:not(:disabled) { color: var(--text); }
@@ -227,8 +229,6 @@ kbd { font: inherit; font-size: 0.833rem; color: var(--muted); border: 1px solid
 .cm-line.md-h { font-weight: 700; line-height: 1.3; padding-top: .5em; }
 .md-h1 { font-size: 1.8em; letter-spacing: -.015em; } .md-h2 { font-size: 1.4em; letter-spacing: -.01em; } .md-h3 { font-size: 1.18em; }
 .cm-editor .cm-gutters { background: var(--bg); color: var(--muted); border: 0; font-family: var(--mono); font-size: .8em; }
-.cm-editor .cm-activeLine { background: var(--hover); }
-.cm-editor .cm-activeLineGutter { background: none; color: var(--text); }
 .property-line { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 4px 2px 10px; color: var(--muted); font-family: var(--ui-font); font-size: 0.933rem; line-height: 1.5; cursor: pointer; }
 .property-line span span { margin-right: 6px; }
 .property-line > span { color: var(--text); }
@@ -1132,6 +1132,15 @@ dialog form.password, dialog form.ai-provider { max-width: 420px; gap: 14px; jus
 .share-dialog form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0 0; }
 .share-dialog form label { flex: 1; margin: 0; }
 .share-dialog .copy-line { margin: 16px 0 0; }
+.deck-name .share { margin-left: auto; color: var(--muted); }
+.forgotten summary { color: var(--muted); font-size: .933rem; cursor: pointer; }
+.forgotten p { margin: 8px 0 0; font-size: .933rem; }
+.forgotten pre { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--code); font-size: .867rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.shared-page > .shared-deck { padding-top: 24px; }
+.shared-page > .shared-study { display: flex; flex-direction: column; gap: 12px; height: calc(100% - 70px); padding-block: 12px 20px; }
+.shared-page .shared-study > p { margin: 0; text-align: right; }
+.shared-page .shared-study > .primary { justify-content: center; padding-block: 12px; }
+.shared-page .shared-study .ratings button { justify-content: center; }
 .share-dialog h3 { margin: 20px 0 0; font-size: 1rem; }
 .share-dialog [role=status]:empty { display: none; }
 .share-secrets { padding: 10px 14px; border-radius: 12px; background: var(--tint); }
@@ -1225,23 +1234,6 @@ dialog form.password, dialog form.ai-provider { max-width: 420px; gap: 14px; jus
 .base-page { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
 .base-page .live-list { margin: 0; }
 
-/* A canvas of Obsidian */
-.canvas-bar { display: flex; align-items: center; gap: 4px; padding: 2px 10px; border-bottom: 1px solid var(--line); font-size: .867rem; }
-.canvas-bar span { min-width: 4em; text-align: center; }
-.canvas-box { flex: 1; min-height: 0; overflow: auto; background: var(--bg); cursor: grab; overscroll-behavior: contain; }
-.canvas-box:active { cursor: grabbing; }
-.canvas-box > div { overflow: hidden; }
-.canvas-sheet { position: relative; transform-origin: 0 0; }
-.canvas-sheet > svg { position: absolute; inset: 0; pointer-events: none; }
-.canvas-sheet path { fill: none; stroke: var(--color, var(--muted)); stroke-width: 3; }
-.canvas-sheet polygon { fill: var(--color, var(--muted)); }
-.canvas-node { position: absolute; box-sizing: border-box; padding: 10px 16px; overflow: auto; border: 2px solid var(--color, var(--line)); border-radius: 10px; background: var(--raised); color: var(--text); cursor: auto; overflow-wrap: anywhere; }
-.canvas-node.group { padding: 0; overflow: visible; background: color-mix(in srgb, var(--color, var(--muted)) 8%, transparent); cursor: inherit; }
-.canvas-node.group > strong { position: absolute; bottom: 100%; left: 4px; padding-bottom: 4px; white-space: nowrap; color: var(--color, var(--muted)); font-size: 1.2rem; }
-.canvas-node img, .canvas-node video { max-width: 100%; }
-.canvas-node.file > a > img { width: 100%; height: 100%; object-fit: contain; }
-.canvas-title { display: block; color: var(--accent); font-weight: 600; text-decoration: none; }
-.canvas-label { position: absolute; transform: translate(-50%, -50%); padding: 2px 8px; border-radius: 6px; background: var(--bg); color: var(--muted); }
 .base table { width: 100%; margin: 6px 0 0; border-collapse: collapse; font-size: .933rem; }
 .base :is(th, td) { overflow-wrap: normal; padding: 6px 14px 6px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; vertical-align: top; }
 .base tr:last-child td { border-bottom: 0; }
@@ -1800,3 +1792,54 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 }
 /* A small window on the PC: the name of the note is worth more than its number of words. */
 @media (max-width: 1100px) { .note-bar .words { display: none; } }
+
+/* Areas and the settings that few people need */
+.packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 12px 0; }
+.packs button { display: grid; gap: 2px; padding: 12px 14px; border-color: var(--line); background: var(--raised); text-align: left; }
+.packs button:hover { border-color: var(--edge); }
+.packs small { color: var(--muted); font-size: .867rem; line-height: 1.4; }
+.welcome h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 1.5rem; outline: 0; }
+.welcome h2 img { width: 36px; height: 36px; }
+.welcome h3 { margin: 24px 0 0; }
+.welcome p { margin: 4px 0; }
+.tips { display: grid; gap: 16px; margin: 20px 0; padding: 0; list-style: none; }
+.tips li { display: flex; gap: 14px; }
+.tips svg { flex: none; margin-top: 2px; color: var(--accent); }
+.tips p { margin: 2px 0 0; color: var(--muted); }
+.advanced { margin-top: 24px; }
+.advanced > summary { width: fit-content; padding: 6px 0; font-weight: 600; cursor: pointer; }
+.advanced > summary .muted { margin-left: 8px; font-weight: 400; }
+/* Cards that are due and the goal of the day belong together. */
+.due-today { margin: 12px 0; border-radius: 14px; background: var(--tint); }
+.due-today > .due-cards { background: none; }
+.due-today > .goal { margin: 0; border: 0; }
+.due-today > .due-cards + .goal { padding-top: 0; }
+
+/* The sidebar and the chat also take room, so what counts is the width that is left, not that of the window. */
+.calendar-box { flex: 1; min-height: 0; display: flex; container: calendar / inline-size; }
+.calendar-box > .calendar { min-width: 0; }
+@media (min-width: 721px) {
+  .note-body { position: relative; container: note-body / inline-size; }
+  @container calendar (max-width: 760px) {
+    .calendar { display: block; overflow: auto; }
+    .month { overflow: visible; }
+    .days { grid-auto-rows: 84px; }
+    .by-hours .month { overflow: visible; }
+    .hours { flex: none; height: max(340px, 100dvh - 260px); }
+    .agenda { overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
+  }
+  @container calendar (max-width: 480px) {
+    .days { grid-auto-rows: 70px; }
+    .weekdays span { padding-inline: 4px; }
+    .week-number { display: none; }
+    .hours { --scale: 44px; }
+    .hours-date { flex-direction: column; gap: 0; }
+  }
+  /* Beside the text there would be no room for the text. */
+  @container note-body (max-width: 660px) {
+    .details { position: absolute; inset: 0 0 0 auto; z-index: 5; width: min(330px, 100%); background: var(--bg); box-shadow: -8px 0 24px rgb(0 0 0 / .18); }
+  }
+}
+.no-view { max-width: 440px; text-align: center; }
+.no-view a { display: inline-block; margin-top: 8px; padding: 8px 16px; border: 1px solid var(--edge); border-radius: 8px; color: var(--text); text-decoration: none; }
+.no-view a:hover { background: var(--hover); }

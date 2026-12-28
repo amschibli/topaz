@@ -58,8 +58,40 @@ export const Login = (p: { onDone: () => void; note?: string; passkeys?: boolean
     onSubmit={f => api.login({ username: f.username!, password: f.password! })}>
     <Field label={t`Username`} name="username" autoComplete="username" />
     <Field label={t`Password`} name="password" type="password" autoComplete="current-password" />
+    <details className="forgotten">
+      <summary>{t`Password forgotten?`}</summary>
+      <p>{t`Ask the person who runs this Topaz for a link to choose a new password.`}</p>
+      <p>{t`If that is you, run this on the server, in the folder with compose.yaml. It shows a new password.`}</p>
+      <pre>{'docker compose exec topaz node server/src/password.ts'}</pre>
+    </details>
   </Form>
 )
+
+/** For someone with a link: a new account, or a new password for the one they have. */
+export function Invite({ secret, onDone }: { secret: string; onDone: () => void }) {
+  const [state, setState] = useState<{ username: string | null } | { problem: string } | null>(null)
+  useEffect(() => {
+    void (async () => {
+      const s = await api.session()
+      // The notes of someone else would stay on this device.
+      if (s.state === 'ready') return setState({ problem: t`You are logged in as ${s.username} here. Log out first, or open the link in a private window.` })
+      setState(await api.invite(secret))
+    })().catch(e => setState({ problem: e instanceof Error ? e.message : t`Something went wrong` }))
+  }, [secret])
+  if (!state) return <main className="gate" />
+  if ('problem' in state) return <main className="gate"><div className="card"><p role="alert">{state.problem}</p><button className="primary" onClick={onDone}>{t`Open Topaz`}</button></div></main>
+  const { username } = state
+  return (
+    <main className="gate">
+      <Form title={username ? t`New password` : t`Welcome to Topaz`} submit={username ? t`Save` : t`Create account`} onDone={onDone}
+        intro={username ? t`Choose a new password for ${username}. All your other devices are logged out.` : t`Someone has invited you. Choose a name and a password. Your notes are yours alone, the other people here do not see them.`}
+        onSubmit={f => api.useInvite(secret, { username: username ?? f.username!, password: f.password! })}>
+        {username ? <input type="text" name="username" autoComplete="username" value={username} readOnly hidden /> : <Field label={t`Username`} name="username" autoComplete="username" />}
+        <Field label={t`Password`} name="password" type="password" autoComplete="new-password" minLength={10} hint={t`At least 10 characters`} />
+      </Form>
+    </main>
+  )
+}
 
 export const Setup = (p: { onDone: () => void }) => (
   <Form title={t`Set up Topaz`} intro={t`Create your account. The setup code is in the server's log.`} submit={t`Create account`} onDone={p.onDone}

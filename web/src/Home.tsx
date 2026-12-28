@@ -9,7 +9,8 @@ import { GoalBar } from './learn/GoalBar.tsx'
 import { LessonsToday } from './learn/LessonsToday.tsx'
 import type { Planning } from './calendar/CalendarDialogs.tsx'
 import { stepsOf } from './runs/runs.ts'
-import { useSettings } from './settings/store.ts'
+import { isOn } from './settings/areas.ts'
+import { useActive } from './settings/store.ts'
 import { TaskRow } from './tasks/Tasks.tsx'
 import { byPerson, namesText } from './tasks/people.ts'
 import type { Groups, Task } from './tasks/tasks.ts'
@@ -28,6 +29,8 @@ interface Props {
   lessons: ComponentProps<typeof LessonsToday>
   onPlan: (what: Planning) => void
   onReview: () => void
+  /** Opens the settings of the daily goal. */
+  onGoal: () => void
   tasks: Groups
   due: number
   /** Cards that are due or new. Null while that is not known. */
@@ -54,7 +57,8 @@ interface Props {
 
 /** What matters today, and a place to note something quickly. */
 export function Home(p: Props) {
-  const prefs = useSettings()
+  const prefs = useActive()
+  const [cards, learn] = [isOn(prefs, 'cards'), isOn(prefs, 'learn')]
   const goal = goalOf(prefs, useReviewCounts(p.dbName)[p.day], p.focus, p.left ?? 1)
   const now = [...p.tasks.overdue, ...p.tasks.today]
   const owed = byPerson(p.tasks.waiting.filter(x => x.due && x.due <= p.day))
@@ -72,13 +76,15 @@ export function Home(p: Props) {
         <div className="home-columns">
           <div>
             <Suspense><DayOverview dbName={p.dbName} vault={p.vault} tasks={p.tasks} onLesson={p.onLesson} onTick={p.onTick} onOpenTask={p.onOpenTask} onPlan={p.onPlan} /></Suspense>
-            <LessonsToday {...p.lessons} />
+            {learn && <LessonsToday {...p.lessons} />}
             {prefs.reviewDay !== 'off' && new Date().getDay() === { friday: 5, saturday: 6, sunday: 0 }[prefs.reviewDay] && <button className="learn-link" onClick={p.onReview}><NotebookPen />{t`Look back on your week`}</button>}
-            {p.due > 0 && (
+            {(goal || (cards && p.due > 0)) && <div className="due-today">
+              {cards && p.due > 0 && (
               <section className="due-cards"><p><strong>{p.due}</strong> {p.due === 1 ? t`flashcard is due` : t`flashcards are due`}</p><button className="primary" onClick={() => { location.hash = '#review/' }}>{t`Review`}</button></section>
             )}
-            {goal && <GoalBar goal={goal} />}
-            <button className="learn-link" onClick={() => { location.hash = '#learn' }}><GraduationCap />{t`Learn: exams, focus timer and more`}</button>
+              {goal && <GoalBar goal={goal} onSettings={p.onGoal} />}
+            </div>}
+            {learn && <button className="learn-link" onClick={() => { location.hash = '#learn' }}><GraduationCap />{t`Learn: exams, focus timer and more`}</button>}
             {p.onSnippets && <button className="learn-link" onClick={p.onSnippets}><SquareTerminal />{t`Find a command or code`}</button>}
             {p.checks > 0 && <button className="learn-link" onClick={() => { location.hash = '#cleanup' }}><ClipboardCheck />{p.checks === 1 ? t`1 note has not been checked for long` : t`${p.checks} notes have not been checked for long`}</button>}
             {p.expiring.length > 0 && (

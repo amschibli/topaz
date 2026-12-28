@@ -59,3 +59,19 @@ it('still shows a single note, and says when a link has ended', async () => {
   await show()
   expect(box.querySelector('[role=alert]')!.textContent).toMatch(/no longer valid/)
 })
+it('goes through the cards of a deck until each was known once', async () => {
+  const card = (front: string, back: string) => ({ front, back, cloze: false, files: {} })
+  answers = { '/api/shared': { title: 'Biology', expires: 2e12, text: '', files: [], cards: [card('Q1', 'A1'), card('Q2', 'A2')] } }
+  await show()
+  const press = (name: string) => act(async () => { [...box.querySelectorAll('button')].find(b => b.textContent === name)!.click() })
+  await press('Study')
+  const first = box.querySelector('.question')!.textContent
+  expect(box.querySelector('.answer')).toBeNull()
+  await press('Show answer')
+  expect(box.querySelector('.answer')!.textContent!.trim()).toBe(first!.trim().replace('Q', 'A'))
+  await press('Not known')
+  for (let i = 0; i < 2; i++) { await press('Show answer'); await press('Known') }
+  expect(box.textContent).toContain('You knew 1 of 2 at the first try')
+  await press('Study again')
+  expect(box.querySelector('.flashcard')).not.toBeNull()
+})

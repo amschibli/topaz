@@ -3,6 +3,8 @@ import { LARGEST, readPlugin, wantsMore, type PluginInfo, type Right } from '../
 import { api } from '../api.ts'
 import { t, translateMessage } from '../i18n.ts'
 import { usePlugins } from '../plugins/plugins.ts'
+import { McpServers } from './McpServers.tsx'
+import { OwnTools } from './OwnTools.tsx'
 import { settings } from './store.ts'
 import { useAction, useLoad } from './useAction.ts'
 
@@ -27,7 +29,17 @@ function Wants({ info }: { info: PluginInfo }) {
 
 const showIt = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
 
-export function PluginsPart() {
+/** The three ways to make Topaz do more. */
+export const PluginsPart = () => (
+  <>
+    <p className="muted">{t`There are three ways to make Topaz do more: plugins that others have written, scripts of your own, and tools that the AI may use.`}</p>
+    <Plugins />
+    <OwnTools />
+    <McpServers />
+  </>
+)
+
+function Plugins() {
   const all = usePlugins()
   const [asked, setAsked] = useState<{ info: PluginInfo; code: string } | null>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -47,6 +59,7 @@ export function PluginsPart() {
   const old = asked && all.installed.find(p => p.info.id === asked.info.id)
   return (
     <section>
+      <h3>{t`Plugins`}</h3>
       <p className="muted">{t`Plugins add commands and panels that others have written. Each one runs locked away from Topaz, and can only do what you allow when you install it.`}</p>
       {all.installed.length > 0 && (
         <ul className="plugins">

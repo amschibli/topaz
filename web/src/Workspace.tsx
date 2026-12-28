@@ -60,10 +60,12 @@ import { RecordingBar } from './recording/RecordingBar.tsx'
 import { RunBar } from './runs/RunBar.tsx'
 import { finishRun, isRunbook, runOf, stepsOf, type Step } from './runs/runs.ts'
 import { isPhone, onPhone, type How } from './screen.ts'
+import { Welcome } from './Welcome.tsx'
 import { find as search } from './search.ts'
 import { comboOf, keyOf, type Command } from './settings/keys.ts'
 import { hasOwnColors } from './settings/schema.ts'
-import { isDark, settings, useSettings } from './settings/store.ts'
+import { commandOn, isOn, type Area } from './settings/areas.ts'
+import { isDark, settings, useActive } from './settings/store.ts'
 import { toggleWidth, useWide } from './width.ts'
 import { PluginPanel } from './plugins/PluginPanel.tsx'
 import { plugins, usePlugins } from './plugins/plugins.ts'
@@ -128,7 +130,7 @@ const DraftCards = later(async () => (await import('./cards/DraftCards.tsx')).Dr
 const Graph = later(async () => (await import('./Graph.tsx')).Graph, <PageLoads />)
 const Cleanup = later(async () => (await import('./Cleanup.tsx')).Cleanup, <PageLoads />)
 const History = later(async () => (await import('./History.tsx')).History)
-const DeletedNotes = later(async () => (await import('./History.tsx')).DeletedNotes)
+const Deleted = later(async () => (await import('./History.tsx')).Deleted)
 const RunTool = later(async () => (await import('./own/RunTool.tsx')).RunTool)
 const Fill = later(async () => (await import('./Fill.tsx')).Fill)
 const PictureText = later(async () => (await import('./PictureText.tsx')).PictureText)
@@ -185,7 +187,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const [boardText, setBoardText] = useState<ReadonlySet<string>>(new Set())
   const cardSettings = useCardSettings(dbName)
   const { settings: obsidianSettings, error: settingsError } = useStoredSettings('topaz-vault:', dbName, api.vaultSettings, readVaultSettings)
-  const prefs = useSettings()
+  const prefs = useActive()
+  const on = (area: Area) => isOn(prefs, area)
   const vaultSettings = useMemo(() => effectiveSettings(obsidianSettings, prefs), [obsidianSettings, prefs])
   /** The notes whose view was switched by hand, and to what. */
   const [viewModes, setViewModes] = useState<ReadonlyMap<string, boolean>>(new Map())
@@ -517,7 +520,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { addTasks, addFiles, scratched, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, keepDrawing, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus } = adding(desk, setWriteOut, setMinutes)
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
-  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing })
+  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
   const followNow = useRef(follow)
   followNow.current = follow
   const actions = useRef({ attach, insert, tickStep })
@@ -705,10 +708,11 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const due = allCards?.due ?? 0
 
   const tasks = openTasks(vault.notes.values(), localDay, vaultSettings?.templates.folder, { ignore: prefs.ignoreTaskFolders, boards: prefs.boardTasks, undated: prefs.undatedTasks, me: prefs.myNames })
-  useMails(vault, { folder: prefs.mailFolder, addTasks, addFiles, setNotice, open })
+  useMails(vault, on('mail'), { folder: prefs.mailFolder, addTasks, addFiles, setNotice, open })
   useTodos({ vault, tasks, day: localDay, doneDate: prefs.doneDate, changeNote, addTasks, setNotice })
   const checks = useMemo(() => dueChecks(vault.notes.values(), prefs, vault.times, localDay, vaultSettings?.templates.folder), [vault, vault.textVersion, vault.listVersion, prefs.checkTags, prefs.checkMonths, localDay, vaultSettings])
-  const expiries = useMemo(() => allExpiries(vault.notes.values(), Number(prefs.expiryDays), vaultSettings?.templates.folder), [vault, vault.textVersion, vault.listVersion, prefs.expiryDays, vaultSettings])
+  const upkeep = on('upkeep')
+  const expiries = useMemo(() => (upkeep ? allExpiries(vault.notes.values(), Number(prefs.expiryDays), vaultSettings?.templates.folder) : []), [upkeep, vault, vault.textVersion, vault.listVersion, prefs.expiryDays, vaultSettings])
   const expiring = useMemo(() => expiries.filter(e => e.warn <= localDay), [expiries, localDay])
   const expiringHere = expiring.filter(e => e.path === openPath)
   const checkHere = checks.find(c => c.path === openPath)
@@ -860,7 +864,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     return () => clearTimeout(timer)
   }, [running, running.length, openPath, openText])
   const allTasks = [...tasks.overdue, ...tasks.today, ...tasks.later, ...tasks.none]
-  const commands: Command[] = [
+  const allCommands: Command[] = [
     { id: 'palette', name: t`Find a command or note`, key: 'Ctrl+P', run: () => { selected.current = getSelection()?.toString() ?? ''; setPalette('here') } },
     { id: 'search', name: t`Search in notes`, key: 'Ctrl+K', run: () => {
       // At once, or the first letters typed would still go into the note.
@@ -939,7 +943,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'share', name: t`Share this note by link`, run: () => setSharing(openPath), when: onNote && !alone },
     { id: 'print', name: t`Print or save as PDF`, run: print, when: onNote && !board },
     { id: 'delete', name: t`Delete this note`, run: () => removeAll([shown!]), when: !!shown },
-    { id: 'deleted', name: t`Deleted notes`, run: () => setDeletedOpen(true) },
+    { id: 'deleted', name: t`Deleted notes and files`, run: () => setDeletedOpen(true) },
     { id: 'cleanup', name: t`Clean up: broken links, unused files and more`, run: go('#cleanup') },
     { id: 'export', name: t`Download all notes as ZIP`, run: () => void exportZip() },
     { id: 'random', name: t`Open a random note`, run: () => { const all = [...vault.notes.keys()]; if (all.length) open(all[Math.floor(Math.random() * all.length)]!) } },
@@ -949,6 +953,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'sync', name: t`Sync now`, key: 'Ctrl+S', run: () => void vault.sync() },
     { id: 'settings', name: t`Settings`, key: 'Ctrl+,', run: () => setSettingsAt('') },
   ]
+  const commands = allCommands.filter(c => commandOn(prefs, c.id))
   const commandsNow = useRef(commands)
   commandsNow.current = commands
   useEffect(() => {
@@ -989,13 +994,13 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
 
   return (
     <div className={`workspace ${shown || cards || graph || page ? 'has-note' : ''} ${inNote ? 'in-note' : ''} ${graph ? 'graph-page' : ''} ${details && openPath ? 'has-details' : ''} ${sidebarShown ? '' : 'no-sidebar'} ${assistant ? 'has-assistant' : ''} ${focusMode ? 'focus-mode' : ''}`}>
-      <Rail view={current} assistant={assistant} tasks={tasks.overdue.length + tasks.today.length} cards={due}
+      <Rail off={prefs.areasOff} view={current} assistant={assistant} tasks={tasks.overdue.length + tasks.today.length} cards={due}
         onView={v => { location.hash = v === 'notes' ? '' : '#' + v }} onAssistant={() => setAssistant(a => !a)} scratch={scratchOpen} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} />
       <Sidebar vault={vault} meaning={meaning} texts={texts} onPicture={path => setShowText({ path })} openPath={shown} reveal={reveal} searchBox={searchBox} status={status} failed={s.kind === 'error'}
         onOpen={open} onCreate={askNew} onNewNote={newNote} onNewFolder={() => newFolder()} files={fileActions} pins={pins} searches={prefs.searches}
         onSaveSearch={saveSearch} onForgetSearch={query => settings.set('searches', prefs.searches.filter(x => x.query !== query))}
         query={query} onQuery={setQuery} onRenameTag={askRenameTag} onToday={() => void openToday()}
-        onGraph={go('#graph')} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} onSync={() => void vault.sync()} />
+        onGraph={on('graph') ? go('#graph') : null} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} onSync={() => void vault.sync()} />
       <main>
         {(tabs.current.tabs.length > 1 || halves.length > 1) && !phone && <TabBar open={tabs.current} shown={shown} onOpen={open} onClose={closeTab} onMove={(path, to) => setTabs(o => moved(o, path, to))} onNew={() => setPalette('tab')} />}
         <header className="note-bar">
@@ -1033,16 +1038,16 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   <button onClick={() => askRename(openPath)}><FolderInput />{t`Rename or move`}</button>
                   {writing && <button onClick={find}><Search />{t`Find and replace`}</button>}
                   {writing && <button onClick={inEditor('toggleAllFolds')}><ListCollapse />{t`Collapse or open all parts`}</button>}
-                  <button onClick={showGraph}><Waypoints />{t`Show in graph`}</button>
+                  {on('graph') && <button onClick={showGraph}><Waypoints />{t`Show in graph`}</button>}
                   <hr />
                   <button onClick={() => filePicker.current!.click()}><ImagePlus />{t`Insert image or file`}</button>
                   <button onClick={chooseTemplate}><LayoutTemplate />{t`Insert template`}</button>
                   <button className="phone-only" onClick={() => void toggleScratch()}><StickyNote />{t`Scratchpad`}</button>
-                  {ownTools.length > 0 && <button onClick={() => startTool(null)}><Wrench />{t`Own tools`}</button>}
-                  {isRunbook(note) && <button onClick={() => beginRun(openPath)}><Play />{t`Start a run of this note`}</button>}
+                  {ownTools.length > 0 && on('tools') && <button onClick={() => startTool(null)}><Wrench />{t`Own tools`}</button>}
+                  {isRunbook(note) && on('runbooks') && <button onClick={() => beginRun(openPath)}><Play />{t`Start a run of this note`}</button>}
                   <hr />
-                  <button onClick={() => setDrafting({ path: openPath })}><GalleryVerticalEnd />{t`Create flashcards with AI`}</button>
-                  <button onClick={() => setHiding(openPath)}><EyeOff />{t`Hide parts of a picture as flashcards`}</button>
+                  {on('cards') && <button onClick={() => setDrafting({ path: openPath })}><GalleryVerticalEnd />{t`Create flashcards with AI`}</button>}
+                  {on('cards') && <button onClick={() => setHiding(openPath)}><EyeOff />{t`Hide parts of a picture as flashcards`}</button>}
                   {(isMeeting(note.text) || recordingsIn(openPath).length > 0) && <button onClick={() => setMinutes(openPath)}><Mic />{t`Minutes with the AI`}</button>}
                   <hr />
                   <button onClick={() => setVersionsOf(openPath)}><HistoryIcon />{t`Version history`}</button>
@@ -1086,7 +1091,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
             <button onClick={() => setNotice(null)}>{t`Dismiss`}</button>
           </div>
         )}
-        <ExamDay vault={vault} config={cardSettings} day={day} />
+        {on('learn') && <ExamDay vault={vault} config={cardSettings} day={day} />}
         <ReminderSync vault={vault} dbName={dbName} config={cardSettings} templates={vaultSettings?.templates.folder} />
         {vaultSettings && <FocusBar dbName={dbName} onEnd={endFocus} />}
         {review && (!review.due || review.due <= day) && (
@@ -1102,7 +1107,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
             <button onClick={() => checked(openPath)}>{t`Checked today`}</button>
           </div>
         )}
-        {openPath && note && !run && isRunbook(note) && <div className="notice"><span>{t`This is a runbook.`}</span><button onClick={() => beginRun(openPath)}>{t`Start`}</button></div>}
+        {openPath && note && !run && isRunbook(note) && on('runbooks') && <div className="notice"><span>{t`This is a runbook.`}</span><button onClick={() => beginRun(openPath)}>{t`Start`}</button></div>}
         {openPath && run?.running && <RunBar key={'run ' + openPath} run={run} steps={steps} onMark={(step, state) => mark(openPath, step, state)} onShow={openStep} onFinish={() => {
           // The text itself, because the bar follows it with a short delay.
           const left = stepsOf(vault.notes.get(openPath)?.text ?? '').filter(s => s.state === 'open').length
@@ -1177,7 +1182,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
             <Calendar expiries={expiries} vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} onDaily={d => void openToday(d)} onTick={tick} onOpenTask={openTask} onLesson={o => void openLesson(o)} onPlan={setPlanning} onNotice={setNotice} />
         )}
         {hashPath && !shown && <p className="empty muted">{vault.notes.size ? t`There is no note “${nameOf(hashPath)}” here.` : t`Loading notes…`}</p>}
-        {home && <Home onSnippets={hasSnippets(vault.notes.values()) ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} focus={vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0} pins={pins} recent={recent} runs={[...vault.notes.values()].filter(n => runOf(n)?.running)} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: draw, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
+        {home && <Home onGoal={() => setSettingsAt('cards')} onSnippets={on('runbooks') && hasSnippets(vault.notes.values()) ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} focus={vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0} pins={pins} recent={recent} runs={[...vault.notes.values()].filter(n => runOf(n)?.running)} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: draw, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
           lessons={{ notes: toRepeat(lessonsToday, formatDate(new Date(), 'HH:mm')), onAsk: paths => askAi(repeatLessons(paths)), onCards: path => setDrafting({ path }), onOpen: path => open(path) }} onPlan={setPlanning} onReview={() => setReviewing(true)}
           onOpen={path => open(path)} onTick={tick} onOpenTask={openTask} onToday={() => void openToday()} />}
         </Crash>
@@ -1205,11 +1210,12 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {objectives && <Objectives vault={vault} texts={texts} cards={cardSettings.problem ? null : cardSettings.settings} day={day} templates={vaultSettings?.templates.folder || 'Templates'} start={objectives}
         onPick={(title, paths, run) => setPicking({ title, paths, run })} onOpen={path => open(path)} onAiSettings={() => { setObjectives(null); setSettingsAt('ai') }} onClose={() => setObjectives(null)} />}
       {planning && <CalendarDialogs key={planning.kind} what={planning} dbName={dbName} tasks={allTasks} onChange={setPlanning} onNotice={setNotice} onClose={() => setPlanning(p => (p === planning ? null : p))} />}
+      {prefs.welcome && !clip && <Welcome onClose={() => settings.set('welcome', false)} />}
       {deciding && <OutboxDialog onClose={() => setDeciding(false)} />}
       {reviewing && vaultSettings && <WeekReview vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} expiries={expiries} today={localDay} onOpen={path => open(path)} onClose={() => setReviewing(false)} />}
       {minutes && <MinutesDialog vault={vault} path={minutes} today={localDay} silent={prefs.transcribeAi ? silentRecordings(minutes) : []} onWriteOut={files => { setMinutes(null); setWriteOut({ note: minutes, files }) }}
         onInsert={m => { changeNote(minutes, text => withMinutes(text, m, prefs.myNames)); if (openPath !== minutes) open(minutes) }} onAiSettings={() => { setMinutes(null); setSettingsAt('ai') }} onClose={() => setMinutes(null)} />}
-      {tooling && <RunTool tools={ownTools} start={tooling.tool} source={tooling.source} onSettings={() => { setTooling(null); setSettingsAt('tools') }} onClose={() => setTooling(null)}
+      {tooling && <RunTool tools={ownTools} start={tooling.tool} source={tooling.source} onSettings={() => { setTooling(null); setSettingsAt('plugins') }} onClose={() => setTooling(null)}
         onPlace={(how, text) => {
           const { path, spot } = tooling.source
           const v = path && views.current.get(path)
@@ -1219,7 +1225,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         }} onTask={scratched.task} onNote={scratched.note} />}
       {snippets && <Snippets vault={vault} onOpen={(path, at) => open(path, { at })} onClose={() => setSnippets(false)} />}
       {comparing && <Compare vault={vault} start={comparing} onPick={pickNote} onClose={() => setComparing(null)} />}
-      {deletedOpen && <DeletedNotes vault={vault} onRestore={restoreDeleted} onClose={() => setDeletedOpen(false)} />}
+      {deletedOpen && <Deleted vault={vault} onRestore={restoreDeleted} onRestored={path => { if (isPage(path)) open(path); setNotice({ text: t`“${nameOf(path)}” is back.` }) }} onClose={() => setDeletedOpen(false)} />}
       {palette && <Palette how={palette} commands={commands} paths={[...vault.notes.keys(), ...[...vault.files.keys()].filter(isPage)]} aliases={[...vault.notes.values()].flatMap(n => aliasesOf(n).map((a): [string, string] => [a, n.path]))} recent={recent} onOpen={(path, how) => open(path, {}, how)} onClose={() => setPalette(null)} />}
       {hiding && <OcclusionDialog vault={vault} path={hiding} config={cardSettings} onClose={() => setHiding(null)} onSaved={n => setNotice({ text: n === 1 ? t`The picture has 1 flashcard now.` : t`The picture has ${n} flashcards now.`, brief: true })} />}
       {drafting && <DraftCards vault={vault} {...drafting} config={cardSettings} onClose={() => setDrafting(null)}

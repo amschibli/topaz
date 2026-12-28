@@ -158,6 +158,7 @@ export function Calendar({ expiries, vault, dbName, settings, tasks: groups, onD
   const waiting = open14.filter(x => !times.has(x))
 
   return (
+    <div className="calendar-box">
     <div className={`calendar ${shown === 'month' ? '' : 'by-hours'}`} ref={root}>
       <div className="month">
         <div className="month-bar">
@@ -258,6 +259,7 @@ export function Calendar({ expiries, vault, dbName, settings, tasks: groups, onD
         )}
       </section>
       {open && <EventDialog calendars={calendars} {...open} onClose={() => setOpen(null)} onSaved={async m => { await reload(); setMessage(m) }} />}
+    </div>
     </div>
   )
 }

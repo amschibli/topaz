@@ -16,7 +16,7 @@ import { useTextsVersion } from './useFileTexts.ts'
 import { pageName, type Place } from './pdf/place.ts'
 import type { SavedSearch } from './queries.ts'
 import { Marked } from './Marked.tsx'
-import { howOf, type How } from './screen.ts'
+import { howOf, isPhone, type How } from './screen.ts'
 
 const order = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 const WIDTH = 'topaz-sidebar-width'
@@ -38,7 +38,8 @@ interface Props {
   onNewNote: () => void
   onNewFolder: () => void
   onToday: () => void
-  onGraph: () => void
+  /** Null if the user has switched it off. */
+  onGraph: (() => void) | null
   onScratch: () => void
   onSettings: () => void
   onSync: () => void
@@ -150,15 +151,13 @@ export function Sidebar(p: Props) {
         </div>
         {filters && <Filters vault={p.vault} query={query} onQuery={q => { setQuery(q); setSelected(0) }} />}
         <div className={`new ${searching && !marked ? 'desktop-only' : ''}`}>
-          <button className="icon" onClick={p.onNewNote} aria-label={t`New note`} title={t`New note`}><FilePlus2 /><span className="phone-only">{t`New note`}</span></button>
-          <button className="icon desktop-only" onClick={p.onNewFolder} aria-label={t`New folder`} title={t`New folder`}><FolderPlus /></button>
-          <button className="icon desktop-only" onClick={e => setMenu(menuAt(e, t`Upload`, uploadMenu(p.files, '')))} aria-label={t`Upload`} title={t`Upload files or a folder from this device`}><Upload /></button>
-          <button className="icon" onClick={p.onToday} aria-label={t`Today's note`} title={t`Today's note`}><CalendarPlus /><span className="phone-only">{t`Today's note`}</span></button>
-          <button className="icon desktop-only" onClick={() => (marked ? setChosen(null) : marks.onStart())} aria-label={t`Select several`} title={t`Select several, to move, tag or delete them`} aria-pressed={!!marked}><CopyCheck /></button>
-          {/* A row of eight pictures says little, so the phone shows the rest with words. */}
-          <button className="icon phone-only" aria-label={t`More`} onClick={e => setMenu(menuAt(e, t`More`, [
+          <button className="icon" onClick={p.onNewNote} aria-label={t`New note`} title={t`New note`}><FilePlus2 /><span>{t`New note`}</span></button>
+          <button className="icon" onClick={p.onToday} aria-label={t`Today's note`} title={t`Today's note`}><CalendarPlus /><span>{t`Today's note`}</span></button>
+          {/* A row of pictures says little, so the rest is here with words. */}
+          <button className="icon" aria-label={t`More`} title={t`More`} onClick={e => setMenu(menuAt(e, t`More`, [
             { name: t`New folder`, run: p.onNewFolder }, ...uploadMenu(p.files, ''), { name: t`Select several`, run: () => marks.onStart() },
-            { name: t`Scratchpad`, run: p.onScratch }, { name: t`Graph`, run: p.onGraph },
+            // On a PC these are at the left.
+            ...(isPhone() ? [{ name: t`Scratchpad`, run: p.onScratch }, ...(p.onGraph ? [{ name: t`Graph`, run: p.onGraph }] : [])] : []),
           ]))}><Ellipsis /></button>
           <button className="icon phone-only" onClick={p.onSettings} aria-label={t`Settings`}><Settings /></button>
         </div>

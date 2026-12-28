@@ -1,5 +1,5 @@
 import type { Note, Vault } from '../vault.ts'
-import { locate, noteEase, parseNote, writeSchedule, type Card, type Question } from './parse.ts'
+import { locate, noteEase, parseNote, writePaused, writeSchedule, type Card, type Question } from './parse.ts'
 import { nextFsrs, usesFsrs } from './fsrs.ts'
 import { addDays, calculate, daysBetween, initialEase, type Histogram, type Rating, type Schedule } from './schedule.ts'
 import type { CardSettings } from './settings.ts'
@@ -132,6 +132,18 @@ export function answer(vault: Vault, item: Item, next: Schedule, s: CardSettings
     if (!q || !q.cards[item.index] || q.cards[item.index]!.locked) return text
     undo = { q, before: text.slice(q.from, q.to) }
     return writeSchedule(text, q, item.index, next, s)
+  })
+  return undo
+}
+/** Pauses a card or continues it. Null if it is gone, or has a schedule that Topaz does not know. */
+export function pauseCard(vault: Vault, item: Item, paused: boolean, s: CardSettings): Undo | null {
+  let undo: Undo | null = null
+  vault.update(item.q.path, text => {
+    const q = locate(text, item.q, s)
+    const card = q?.cards[item.index]
+    if (!q || !card || card.locked === 'unknown' || (card.locked === 'suspended') === paused) return text
+    undo = { q, before: text.slice(q.from, q.to) }
+    return writePaused(text, q, item.index, paused, s)
   })
   return undo
 }

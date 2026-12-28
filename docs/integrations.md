@@ -14,7 +14,7 @@ Topaz writes notes in the same way as Obsidian, so both can use one folder. It r
 - **Links to a place in a PDF** and `==highlighted text==` are written in the same way.
 - **Tasks** use the format of the plugin Tasks, for dates (`📅 2026-12-25`) and priorities (`🔺 ⏫ 🔼 🔽 ⏬`). Repeating tasks with a rule Topaz does not know have to be ticked in Obsidian.
 - **Boards** use the format of the plugin Kanban.
-- **Canvas:** `.canvas` files open in Topaz, but can only be looked at.
+- **Canvas:** Topaz does not show `.canvas` files. They stay as they are. If you rename a note in Topaz, a canvas that shows it still has the old name.
 - Plugins for Obsidian do not work in Topaz.
 
 ### Flashcards
@@ -51,7 +51,7 @@ Your notes can be in a folder on Nextcloud. Topaz connects to it over WebDAV wit
 - **Tasks:** your open tasks can appear in a list of Nextcloud Tasks (Settings → Connections). Tasks that repeat by a rule of Nextcloud are left out; those that repeat in a note (🔁) work.
 - **Edit in Nextcloud** opens Word, PowerPoint and Excel files there, for example in OnlyOffice or Collabora. If your server reaches Nextcloud by another address than your browser does, enter
   that of the browser in Settings → Connections. The button is only there if your notes are in Nextcloud.
-- **Deleted files** other than notes can be brought back from the deleted files of Nextcloud.
+- **Deleted files** stay in Topaz for 30 days, in the hidden folder `.deleted-files` of the vault. After that, they are in the deleted files of Nextcloud, as long as it keeps them.
 - **Encrypted backups** can go to the Nextcloud with your notes, or better to another one.
 - **Looking for changes** costs one request when there are none, because Nextcloud and ownCloud give a folder a new ETag when anything below it changes. In external storage of
   Nextcloud, Topaz looks into every folder each time, because changes made there by others do not reach the ETags.

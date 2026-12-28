@@ -68,12 +68,17 @@ afterEach(async () => { await ctx.app.close(); await mock.close(); rmSync(dir, {
 
 describe('without a login', () => {
   it('every address is closed that is not meant to be open', async () => {
-    const source = ['app.ts', 'shares.ts'].map(f => readFileSync(join(import.meta.dirname, '../src', f), 'utf8')).join('\n')
+    const source = ['app.ts', 'shares.ts', 'accounts.ts', 'deletedFiles.ts'].map(f => readFileSync(join(import.meta.dirname, '../src', f), 'utf8')).join('\n')
     const routes = [...source.matchAll(/app\.(get|post|put|patch|delete)(?:<.*>)?\('(\/api[^']*)'/g)].map(m => [m[1]!.toUpperCase(), m[2]!] as const)
     expect(routes.length).toBeGreaterThan(60)
     const open: string[] = []
     for (const [method, url] of routes) if ((await call(method as 'GET', url, method === 'GET' ? undefined : {}, {}, {})).status !== 401) open.push(url)
-    expect([...new Set(open)].sort()).toEqual(['/api/login', '/api/login/passkey', '/api/login/passkey/options', '/api/logout', '/api/session', '/api/setup', '/api/shared', '/api/shared/file'])
+    expect([...new Set(open)].sort()).toEqual(['/api/invite', '/api/login', '/api/login/passkey', '/api/login/passkey/options', '/api/logout', '/api/session', '/api/setup', '/api/shared', '/api/shared/deck', '/api/shared/file'])
+    // Those for people with a link give nothing without one.
+    for (const secret of ['', 'Bearer ', 'Bearer made-up-made-up-made-up-made-up']) {
+      for (const url of ['/api/shared', '/api/shared/deck', '/api/shared/file?target=a.png', '/api/invite']) expect((await call('GET', url, undefined, { authorization: secret }, {})).status).toBe(404)
+      expect((await call('POST', '/api/invite', { username: 'new', password: PASSWORD }, { authorization: secret }, {})).status).toBe(404)
+    }
   })
   it('refuses a large file before it is sent', async () => {
     await ctx.app.listen({ port: 0, host: '127.0.0.1' })

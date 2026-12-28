@@ -1636,11 +1636,6 @@
       <path d="M16 13H8" />
       <path d="M16 17H8" />
     </symbol>
-    <symbol id="i-workflow" viewBox="0 0 24 24">
-      <rect width="8" height="8" x="3" y="3" rx="2" />
-      <path d="M7 11v4a2 2 0 0 0 2 2h4" />
-      <rect width="8" height="8" x="13" y="13" rx="2" />
-    </symbol>
     <symbol id="i-table-2" viewBox="0 0 24 24">
       <path d="M3 9h18" />
       <path d="M9 3v18" />
@@ -2191,7 +2186,7 @@ npm run demo</pre><button class="copy">Copy</button>
               Tailscale, or with nginx, Caddy and Traefik.</li>
             <li>An AI is not included. Claude, Gemini and OpenAI need an API key, which costs money. A model of your own
               doesn’t.</li>
-            <li>Word, PowerPoint and canvas files can be read, but not edited, in Topaz.</li>
+            <li>Word and PowerPoint files can be read, but not edited, in Topaz.</li>
             <li>The app speaks English and German.</li>
             <li>It is free and open source, under the AGPL 3.0. <a href="https://github.com/amschibli/topaz">Read the code on GitHub</a>.</li>
           </ul>
@@ -2326,10 +2321,8 @@ npm run demo</pre><button class="copy">Copy</button>
       })
 
       // The files.
-      const node = (x, y, w, t, c) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="8" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x + w / 2}" y="${y + 34}" text-anchor="middle" font-size="19" fill="var(--ink)">${t}</text>`
       const FILES = [
         ['Photosynthesis.md', 'A note', `<h3>Photosynthesis</h3><p>Plants turn light, water and CO₂ into glucose and oxygen. This happens in the <mark>chloroplasts</mark>, see <span class="lnk">Plant cells</span>.</p><blockquote><b>For the exam</b><br>Know the two stages: light reactions and Calvin cycle.</blockquote><p class="small">Links, tags, tables, formulas, diagrams and code with colours. A graph shows how your notes connect.</p>`],
-        ['Biology.canvas', 'A canvas', `<h3>Biology</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: Light leads to Light reactions, then to Calvin cycle, then to Sugar"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Light', 'var(--dim)')}${node(190, 20, 180, 'Light reactions', 'var(--accent)')}${node(330, 143, 180, 'Calvin cycle', 'var(--accent)')}${node(60, 143, 140, 'Sugar', 'var(--dim)')}</svg><p class="small">Cards, notes, pictures, groups and arrows. To look at, not to edit.</p>`],
         ['Exams.base', 'A table made from notes', `<h3>Exams</h3><table><thead><tr><th>Note</th><th>Date</th><th>Room</th></tr></thead><tbody><tr><td class="lnk">Maths</td><td>15 Jan</td><td>204</td></tr><tr><td class="lnk">Biology</td><td>22 Jan</td><td>Lab 2</td></tr><tr><td class="lnk">Physics</td><td>5 Feb</td><td>204</td></tr></tbody></table><p class="small">It reads the properties of your notes and follows every change. Click a column to sort.</p>`],
         ['Lecture 4.pdf', 'A PDF with your marks', `<h3>Lecture 4, page 12</h3><p>The light reactions take place in the thylakoid membrane. <mark>Water is split, and oxygen is released.</mark> The energy is stored in ATP and NADPH.</p><blockquote>“Water is split, and oxygen is released.”<br><span class="lnk">Lecture 4, page 12</span></blockquote><p class="small">Highlight, draw and write in PDFs. A quote goes into your note with a link back to its page, and the marks are saved in the PDF itself.</p>`],
         ['Lab report.md', 'Tasks inside a note', `<h3>Lab report</h3><ul><li><label><input type="checkbox" id="k1" checked> Write down the results</label></li><li><label><input type="checkbox" id="k2"> Draw the diagram 📅 2027-01-11</label></li><li><label><input type="checkbox" id="k3"> Ana: Send the photos</label></li></ul><p class="small">All open tasks also appear on one page, sorted by date. Tasks for other people are listed by name.</p>`],
@@ -2338,7 +2331,7 @@ npm run demo</pre><button class="copy">Copy</button>
         $('view').innerHTML = FILES[i][2]
           ;[...$('tree').children].forEach((b, n) => b.setAttribute('aria-pressed', n === i))
       }
-      const ICONS = ['notebook-text', 'workflow', 'table-2', 'file-text', 'list-checks']
+      const ICONS = ['notebook-text', 'table-2', 'file-text', 'list-checks']
       $('tree').innerHTML = FILES.map(([n, what], i) => `<button><svg class="ic" aria-hidden="true"><use href="#i-${ICONS[i]}"/></svg><span><b>${n}</b><small>${what}</small></span></button>`).join('')
         ;[...$('tree').children].forEach((b, i) => {b.onclick = () => show(i)})
       show(0)

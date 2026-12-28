@@ -48,9 +48,28 @@ Open `http://localhost:18000` on the same computer and enter the setup code. The
 - **On this server**: Topaz keeps them itself, and nothing else is needed. Start empty, or upload your files and folders.
 - **A WebDAV server**, such as Nextcloud: connect the folder with your notes; use a copy of it while you try Topaz out.
 
+At the first start, the home page asks what you use Topaz for: school, IT or everything. It then shows only [the parts you need](#home-commands-and-settings).
+
+### Several people
+
+Family or classmates can have accounts on the same server. **Settings → Account → Other people → Invite someone…** makes a link that works once and for 7 days. Whoever opens
+it chooses a name and a password. Each account has its own notes, flashcards, settings and nightly backup, and nobody sees the notes of the others in Topaz. Whoever runs the server can
+reach all files on it, though.
+
+The first account manages the others. It can make a link for a new password, and remove an account. Notes on this server are then only put aside, in a folder that Topaz names.
+
+### Password forgotten
+
+Someone else's: the first account makes a link for a new password (Settings → Account). Your own: a command on the server, in the folder with `compose.yaml`:
+
+    docker compose exec topaz node server/src/password.ts
+
+It shows a new password and logs out all your devices. With several accounts, add the name at the end. Notes and settings stay as they are.
+Without Docker, see [docs/install.md](docs/install.md#without-docker).
+
 ### Uploading files and folders
 
-The upload button at the top of the sidebar takes files or a whole folder with everything below it. So does the menu of a folder (right mouse button, or a
+**⋯ → Upload files…** and **Upload a folder…** at the top of the sidebar take files or a whole folder with everything below it. So does the menu of a folder (right mouse button, or a
 long press), and on a PC you can drag files and folders into the sidebar. This works wherever your notes are.
 
 - Notes and files that are there already stay as they are. So you can upload the same folder again after an interruption.
@@ -155,14 +174,20 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   keeps the old text before a change, at most every ten minutes per note (always if much text goes away), up to 50 versions for 90 days.
   The time can be changed or the history turned off in Settings → Sync. The versions are encrypted in `topaz.db`. Changes made in
   other apps are not recorded, except for what a merge in Topaz replaces.
-- A note deleted in Topaz can be brought back with **Undo**, or later with the command **Deleted notes**.
+- A note deleted in Topaz can be brought back with **Undo**, or later with the command **Deleted notes and files** (also in
+  Settings → Sync). Deleted pictures, PDFs, drawings and other files stay there for 30 days. They wait in the hidden folder `.deleted-files` of the vault, so they need space until then, and
+  they are not in the backup or the ZIP. If you keep no old versions of notes, Topaz keeps no deleted files either.
 - **Download as ZIP** (Settings → Sync) saves all notes and files as they are in the vault, up to 4 GB. Hidden folders
   are left out.
 - **Two notes side by side** (Alt+B, or the button above a note): for example a runbook on the left and your log on the right. Drag the line
   between them. Ctrl+click on a note in the sidebar opens it in a **tab**; in the list of Ctrl+P, Ctrl+Enter does that and Alt+Enter
   opens it beside. Tabs and halves are kept per device. A phone shows one note at a time.
+- **Areas** (Settings → Areas) switch off what you do not need: flashcards, learning, graph, meetings, runbooks, checks and expiry dates, issues, mail and extensions. A new account starts without runbooks, issues and mail,
+  and a welcome window asks once what you need.
+  They then disappear from the navigation, the menus, the commands and the settings. Nothing is deleted. Mails are not fetched and nothing is reminded of while their area is off.
 - **Settings** (Ctrl+,) covers look, editor, notes, calendar, flashcards, AI, sync, shortcuts and account. They are stored in your
-  account, so all devices share them. Sizes, spacing and the start page are kept per device and marked as such.
+  account, so all devices share them. Sizes, spacing and the start page are kept per device and marked as such. What few people change
+  is under **Advanced** at the end of a section, and the search finds it, too.
 - **Staying logged in:** each start of Topaz extends the login of that device to 30 days. Reminders on that
   device end with the login. Changing the password logs out all other devices. If someone else may have known
   it, also remove the passkeys, access tokens and links there, and look under Sync where encrypted copies go.
@@ -244,8 +269,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 
   Topaz knows the usual functions and says so if it does not know one. If there are several views, you choose one above the table; cards and lists are also shown
   as a table. Files that end with `.base` open like notes, to look at. **Change table** is only for blocks in notes, and for their first view.
-- **Canvas:** `.canvas` files open too, with their cards, notes, pictures, groups and arrows. Drag to move, Ctrl and the mouse wheel to zoom. They can
-  only be looked at. Web pages in them are shown as a link. If you rename a note in Topaz, a canvas that shows it still has the old name.
+- **Canvas:** Topaz does not show `.canvas` files. They stay in the vault as they are and are in the list of notes, where you can move, delete and download them.
 - **Save web pages** as clean notes: pull the button **Save to Topaz** (Settings, Notes) into the bookmarks bar. On any page, a click opens
   the article as a note, without menus and advertising, with its code, tables and formulas, and with address, author and date as
   properties. If text is selected, only that is taken. Nothing is saved before you choose Save. Pictures stay links to the web. The page goes
@@ -464,7 +488,7 @@ Mails in one folder of your mailbox become notes, with their attachments. Make a
 
 ## Your own tools
 
-Settings → **Own tools** connects what you have written yourself. [docs/own-tools.md](docs/own-tools.md) explains both ways, with an example.
+Settings → **Extensions** connects what you have written yourself. [docs/own-tools.md](docs/own-tools.md) explains both ways, with an example.
 
 - **Scripts and services** behind a web address (Python, Node, n8n, Node-RED…) become commands: Alt+X, Ctrl+P, **Tools** above selected text, or a key you choose. Topaz sends what you allow for each one:
   nothing, the selected text or the open note, and what you fill in. It shows the answer, and you put it into the note, make a task of it or close it.
@@ -518,6 +542,9 @@ Cards are written in the notes themselves, below a tag:
 If a note has a tag with a topic, such as `#flashcards/biology`, and cards below two or more headings, each heading is a subdeck that you can
 review by itself. Only the highest level of headings counts. The arrow in front of a deck shows its subdecks, and each device remembers which are open. The note stays as it is.
 
+**Another way to write cards:** Settings → Flashcards → Advanced has the tags and the signs between question and answer. An empty field means what the Obsidian plugin
+Spaced Repetition is set to, or what you see above. Cards that are written in another way are then no longer found, so change it before you have many.
+
 **Pictures with hidden parts:** "Hide parts of a picture as flashcards" in the menu of a note. Draw boxes over a picture of the note and write what is below them.
 Each box is a card of its own: it asks for one, and the others stay covered. The same place changes them later, and boxes that stay keep their dates. In the note this is
 
@@ -535,7 +562,7 @@ Single cards with a schedule
 Topaz does not know, and clozes inside formulas, are skipped and left as they are. If the same card was reviewed on two devices before
 they synced, the earlier due date wins.
 
-**Anki decks** (`.apkg`) are imported as one note per deck in the folder `Flashcards`, with due dates, images and audio. If you import a deck again, new cards are added, and cards that
+**Import and export…** below the decks has everything for Anki and tables. **Anki decks** (`.apkg`) are imported as one note per deck in the folder `Flashcards`, with due dates, images and audio. If you import a deck again, new cards are added, and cards that
 were changed there get their new text and keep the due dates they have in Topaz. Cards that you changed in Topaz as well are never overwritten, only counted. The export contains
 all cards with their due dates, images and audio. The details are in [Topaz with other programs](docs/integrations.md).
 
@@ -566,6 +593,13 @@ where the browser allows that.
 **Edit a card while you learn:** the pencil above the card, or E. It changes the card in its note, and when it comes back stays the same. If you remove a gap from a sentence, the other gaps keep
 their dates. Pictures with hidden parts are changed in the note.
 
+**Pause a card:** the button above the card, or P. It is not asked until you choose **Continue** under "Paused cards" below the decks, and keeps its date. In the note, the
+schedule ends with `,suspended`, as the Spaced Repetition plugin writes it.
+
+**Share a deck:** the button beside a deck makes a link. Whoever has it can study the cards in the browser without an account, or download them for Anki and for their own Topaz.
+They do not see your notes, your dates, comments, or what looks like a password. The link shows the cards as they were when you made it; **Update** takes over your changes.
+It works only where Topaz can be reached.
+
 **Difficult cards** below the decks are those you often answered with Again or Hard. The button with the stars next to one asks the AI for a clearer
 card, or for several smaller ones. You can edit or leave out each of them, and the old card stays until you choose Replace. The new ones start
 from the beginning.
@@ -577,7 +611,7 @@ changed sentence share. That is why it can miss a change, or show a card that is
 
 ## Learning
 
-**Learn** (Alt+L) shows what to do today and how the last days went:
+**Learn** (Alt+L) is for planning and looking back: your week, exams and how the last days went. What is due right now is on the home page.
 
 - **Exams:** enter a date and a deck, or pick an exam from your calendar. Topaz says how many new cards to learn each day, so that
   all are known two days before. **Learn now** offers just that many. What you have learned today is taken off, on all your devices.
@@ -592,7 +626,7 @@ changed sentence share. That is why it can miss a change, or show a card that is
 - **Lessons without notes:** the lessons of the last two weeks that have no note yet, or an empty one, for example after you were ill. One click makes the note, and
   **Ask someone for notes** copies the list as a message. Topaz counts all events of a calendar that is set to lessons, and otherwise those whose subject already
   has notes. The × hides a lesson, and then offers to leave out the whole subject.
-- **Daily goal:** a number of cards or minutes per day (Settings → Flashcards). Minutes count the focus timer and the time spent on
+- **Daily goal:** a number of cards or minutes per day (Settings → Flashcards). The home page shows how far you are. Minutes count the focus timer and the time spent on
   flashcards, at most two minutes for each card. The goal also counts as reached when no cards are left.
 - **Notes to read again:** notes with the tag `#review` come back after growing breaks. Dates are stored as `sr-due`, `sr-interval` and
   `sr-ease` in the properties, like the Spaced Repetition plugin does it.

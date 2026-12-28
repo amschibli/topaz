@@ -1,7 +1,8 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { api } from '../api.ts'
 import { chooseLanguage, language, locale } from '../i18n.ts'
 import { COLORS, MORE_COLORS, type PluginTheme } from '../../../shared/plugins.ts'
+import { withAreas } from './areas.ts'
 import { ACCENTS, SAPPHIRE, clean, DEFAULTS, DEVICE_KEYS, type Key, type Settings } from './schema.ts'
 
 const STORED = 'topaz-settings'
@@ -37,10 +38,10 @@ class SettingsStore {
     clearTimeout(this.#timer)
     this.#timer = setTimeout(() => void this.sync(), 600)
   }
-  /** Back to the defaults. Pinned notes, saved searches, holidays and exams stay, because they are content rather than settings. */
+  /** Back to the defaults. Pinned notes, saved searches, holidays and exams stay, because they are content rather than settings. So do the areas, or mails would come in again. */
   reset() {
-    const { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords } = this.#current
-    const kept = { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords }
+    const { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords, areasOff } = this.#current
+    const kept = { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords, areasOff }
     this.#update({ values: kept, pending: Object.keys(DEFAULTS).filter(k => !DEVICE_KEYS.has(k) && !(k in kept)) })
     void this.sync()
   }
@@ -89,6 +90,11 @@ class SettingsStore {
 export const settings = new SettingsStore()
 
 export const useSettings = () => useSyncExternalStore(settings.subscribe, settings.get)
+/** Without what belongs to areas that are off. For everything but the settings themselves. */
+export function useActive(): Settings {
+  const s = useSettings()
+  return useMemo(() => withAreas(s), [s])
+}
 
 const THEME = 'topaz-theme'
 /** Themes of plugins, by the value of the setting. The chosen one is also kept on the device, so that it is there at once and without a connection. */

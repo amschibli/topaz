@@ -75,6 +75,8 @@ const inFolder = async (folder, name) => {
   if (await button.getAttribute('aria-expanded') === 'false') await button.click()
   await page.locator('aside').getByRole('button', { name, exact: true }).first().click()
 }
+const listMenu = async name => { await page.locator('aside').getByRole('button', { name: 'More', exact: true }).click(); await page.getByRole('menuitem', { name }).click() }
+const deckMenu = async name => { await page.getByRole('button', { name: 'Import and export…' }).click(); await page.getByRole('menuitem', { name }).click() }
 /** Opens all groups of the tasks page. */
 const openGroups = async () => { await page.locator('.task-group').first().waitFor(); await page.evaluate(() => { for (const d of document.querySelectorAll('.task-group:not([open]) > summary')) d.click() }) }
 const typeAtEnd = async (text, p = page) => { await editor(p).click(); await p.keyboard.press('Control+End'); await p.keyboard.type(text) }
@@ -124,12 +126,31 @@ try {
     await title('Photosynthesis')
     await page.goBack()
     await title('Welcome')
+    // Also if the account is from an earlier run.
+    await page.evaluate(() => fetch('/api/preferences', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ welcome: true, areasOff: ['issues', 'mail', 'runbooks'] }) }))
+    await page.reload()
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Topaz' })
+    await welcome.waitFor()
+    await shot('pc-welcome')
+    await welcome.getByRole('button', { name: /^School/ }).click()
+    const begin = page.getByRole('dialog', { name: 'This is how you begin' })
+    assert.equal(await begin.getByText('Runbooks', { exact: true }).count(), 0)
+    await begin.getByRole('button', { name: 'Back' }).click()
+    // The steps below need all areas.
+    await welcome.getByRole('button', { name: /^Everything/ }).click()
+    await begin.getByText('Runbooks', { exact: true }).waitFor()
+    await begin.getByRole('button', { name: 'Let’s go' }).click()
+    await eventually(() => page.evaluate(async () => JSON.stringify(await (await fetch('/api/preferences')).json())), /"welcome":false/, 'welcome only once')
+    await page.reload()
+    await title('Welcome')
+    assert.equal(await page.locator('.welcome').count(), 0)
   })
   await step('PC: keyboard only: new note, link completion, search', async () => {
     await page.keyboard.press('Alt+n')
     await page.locator('dialog input').fill(name)
     await page.keyboard.press('Enter')
     await title(name)
+    await page.locator('.cm-content:focus').waitFor()
     await page.keyboard.type('one\ntwo\nthree\nfour\n[[Gard')
     await page.locator('.cm-tooltip-autocomplete').waitFor()
     await page.waitForTimeout(150) // CodeMirror ignores Enter right after the list opens
@@ -331,7 +352,7 @@ try {
     await page.getByLabel('Anki deck').setInputFiles({ name: 'x.apkg', mimeType: 'application/octet-stream', buffer })
     await page.getByText('nothing new to import').waitFor()
     await shot('pc-decks')
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export all to Anki' }).click()])
+    const [download] = await Promise.all([page.waitForEvent('download'), deckMenu('Export all to Anki')])
     const { notes } = readApkg(await (await import('node:fs/promises')).readFile(await download.path()))
     assert.deepEqual(notes.find(n => n.front.includes('ir</strong> ' + id))?.schedules, [{ due: '2030-01-01', interval: 9, ease: 210 }, null])
   })
@@ -341,7 +362,7 @@ try {
     // As old versions of Excel write it: with semicolons, and "ü" in the encoding of Windows.
     const buffer = Buffer.from(`Nr;Frage;Antwort\r\n1;Hülle ${id};"Zelle; innen"\r\n2;Kern ${id};DNA\r\n3;leer ${id};\r\n`, 'latin1')
     const take = async () => {
-      await page.getByRole('button', { name: 'Import a table…' }).click()
+      await deckMenu('Import a table…')
       await page.getByLabel('Table with flashcards').setInputFiles({ name: `Table${id}.csv`, mimeType: 'text/csv', buffer })
       await dialog.getByRole('cell', { name: 'Zelle; innen' }).waitFor()
     }
@@ -354,7 +375,7 @@ try {
     await take()
     await dialog.getByRole('button', { name: 'Import', exact: true }).click()
     await page.getByText('nothing new to import').waitFor()
-    await page.getByRole('button', { name: 'Export as a table…' }).click()
+    await deckMenu('Export as a table…')
     await dialog.getByLabel('Deck').selectOption(`flashcards/Table${id}`)
     const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Export 2 cards' }).click()])
     assert.equal(download.suggestedFilename(), `Table${id}.csv`)
@@ -576,7 +597,7 @@ try {
     await eventually(() => remote(`${box}/One ${id}.md`), 'first', 'dragged note after undo')
     assert.equal(await remote(`${two}/One ${id}.md`), null)
     // Several: from one to another with Shift, a tag, and to a new folder.
-    await page.getByRole('button', { name: 'Select several' }).click()
+    await listMenu('Select several')
     await row('One').click()
     await row('Two').click({ modifiers: ['Shift'] })
     await page.getByText('4 selected').waitFor()
@@ -585,7 +606,7 @@ try {
     await page.getByLabel('Tag for the selected notes').fill('sorted')
     await page.keyboard.press('Enter')
     await eventually(() => remote(`${box}/Three ${id}.md`), /old\n? *-? *,? *sorted|old, sorted/, 'tag in the properties')
-    await page.getByRole('button', { name: 'Select several' }).click()
+    await listMenu('Select several')
     await page.getByRole('checkbox', { name: `Everything in ${box}` }).click()
     await page.getByRole('button', { name: 'Move to folder…' }).click()
     await page.getByLabel('Find or create a folder').fill(`${two}/Deep`)
@@ -1033,10 +1054,10 @@ The disk is small.
     await elsewhere(path, `- [ ] Job ${id} 📅 ${localDay()}\n`)
     await page.keyboard.press('Alt+t')
     await page.reload()
-    // The task arrives with the sync, and its group starts closed too.
+    // The task arrives with the sync, and only the groups that matter now start open.
     await page.locator('aside').getByRole('button', { name: `Tasks ${id}`, exact: true }).waitFor()
     await page.locator('.task-group').first().waitFor()
-    assert.equal(await page.locator('.task-group[open]').count(), 0, 'task groups start closed')
+    assert.deepEqual((await page.locator('.task-group[open] > summary h2').allInnerTexts()).filter(x => !['Overdue', 'Today'].includes(x)), [], 'only what matters now starts open')
     assert.equal(await page.locator('aside button.folder[aria-expanded=true]').count(), 0, 'folders start closed')
     await openGroups()
     const box = page.getByRole('checkbox', { name: `Done: Job ${id}` })
@@ -1410,12 +1431,85 @@ The disk is small.
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
     await eventually(() => remote(own + '.md'), null, 'deleted note')
     await page.keyboard.press('Control+p')
-    await page.getByLabel('Find a command or note').fill('deleted notes')
+    await page.getByLabel('Find a command or note').fill('deleted notes and')
     await page.keyboard.press('Enter')
     await shot('pc-deleted')
     await page.locator('.deleted-notes li', { hasText: own }).getByRole('button', { name: 'Restore' }).click()
     await title(own)
     await eventually(() => remote(own + '.md'), start, 'note back from the deleted ones')
+  })
+  await step('PC: bring back a deleted file', async () => {
+    const name = `Plan ${id}.pdf`
+    assert((await dav(name, 'PUT', Buffer.from('%PDF-1.4 made up'))).ok)
+    await page.keyboard.press('Control+s')
+    const file = page.locator('aside .file', { hasText: name })
+    await file.click({ button: 'right' })
+    page.once('dialog', d => { assert.match(d.message(), /30 days/); void d.accept() })
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await eventually(() => remote(name), null, 'deleted file')
+    await page.locator('.notice').getByRole('button', { name: 'Show deleted' }).click()
+    await page.locator('.deleted-notes li', { hasText: name }).getByRole('button', { name: 'Restore' }).click()
+    await eventually(() => remote(name), '%PDF-1.4 made up', 'file that came back')
+    await file.waitFor()
+    await page.keyboard.press('Escape')
+  })
+  await step('PC: share a deck, pause a card', async () => {
+    const path = `Shared deck ${id}.md`
+    assert((await dav(path, 'PUT', `#flashcards/shared${id}\n\nCapital of ${id}?::Bern\n<!--SR:!2030-01-01,9,210-->\n\nSecond ${id}?::Two\n`)).ok)
+    await page.keyboard.press('Control+s')
+    await rail('Flashcards').click()
+    await page.getByRole('button', { name: `Share the deck “shared${id}”` }).click()
+    await page.getByRole('button', { name: 'Create link' }).click()
+    const link = await page.locator('.copy-line pre').innerText()
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    const visitor = await (await browser.newContext()).newPage()
+    await visitor.goto(link)
+    await visitor.getByText('2 cards').waitFor()
+    await visitor.getByRole('button', { name: 'Study', exact: true }).click()
+    for (let i = 0; i < 2; i++) { await visitor.getByRole('button', { name: 'Show answer' }).click(); await visitor.getByRole('button', { name: 'Known', exact: true }).click() }
+    await visitor.getByText('You knew all of them').waitFor()
+    await visitor.context().close()
+    await page.goto(app + '/#review/' + encodeURIComponent(`flashcards/shared${id}`))
+    await page.getByText(`Second ${id}?`).waitFor()
+    await page.keyboard.press('p')
+    await eventually(() => remote(path), /Two\n<!--SR:![^>]*,suspended-->/, 'paused card')
+    await rail('Flashcards').click()
+    await page.getByRole('button', { name: `Continue: Second ${id}?` }).click()
+    await eventually(() => remote(path), /Two\n<!--SR:![\d,-]+-->\n/, 'card that goes on')
+  })
+  await step('PC: calendar and details in a small window with the chat', async () => {
+    const before = page.viewportSize()
+    await page.setViewportSize({ width: 1260, height: 1000 })
+    await rail('Ask AI').click()
+    await page.goto(app + '/#calendar')
+    const day = await page.locator('.day').first().boundingBox()
+    assert(day.width > 50, `a day is ${day.width} wide`)
+    await shot('pc-calendar-small')
+    await page.goto(app + '/#/Welcome.md')
+    const details = page.locator('.details')
+    if (!await details.count()) await page.locator('button.details-toggle[aria-label="Details"]').click()
+    const [text, side, chat] = await Promise.all(['.halves-box', '.details', '.assistant:not([hidden])'].map(x => page.locator(x).boundingBox()))
+    assert(text.width > 400, `the text is ${text.width} wide`)
+    assert(side.x + side.width <= chat.x + 1, 'the details stay beside the chat')
+    await shot('pc-details-small')
+    await page.locator('button.details-toggle[aria-label="Details"]').click()
+    await rail('Ask AI').click()
+    await page.setViewportSize(before)
+  })
+  await step('PC: switch off areas', async () => {
+    const area = name => page.getByRole('switch', { name, exact: true })
+    const open = async () => { await rail('Settings').click(); await page.locator('.settings-list').getByRole('button', { name: 'Areas' }).click() }
+    await open()
+    await area('Graph').uncheck()
+    await area('Extensions').uncheck()
+    assert.equal(await page.locator('.settings-list').getByRole('button', { name: 'Extensions' }).count(), 0)
+    await shot('pc-areas')
+    await page.keyboard.press('Escape')
+    assert.equal(await rail('Graph').count(), 0)
+    await open()
+    await page.locator('.settings .packs button', { hasText: 'Everything' }).click()
+    await page.keyboard.press('Escape')
+    await rail('Graph').waitFor()
   })
   await step('PC: find and replace, tables, callouts, footnotes, aliases', async () => {
     const own = `Rich ${id}`
@@ -2428,7 +2522,7 @@ The disk is small.
   })
   const ownTools = async () => {
     await rail('Settings').click()
-    await page.locator('.settings-list').getByRole('button', { name: 'Own tools' }).click()
+    await page.locator('.settings-list').getByRole('button', { name: 'Extensions' }).click()
   }
   const removeOwn = async name => {
     page.once('dialog', d => d.accept())
@@ -2615,7 +2709,7 @@ The disk is small.
   await step('PC: plugins, and what a bad one cannot do', async () => {
     const panel = page.locator('.plugin-panel')
     const head = (name, more = {}) => `/* topaz-plugin\n${JSON.stringify({ id: name, name, version: '1', ...more })}\n*/\n`
-    const plugins = async () => { await rail('Settings').click(); await page.locator('.settings-list').getByRole('button', { name: 'Plugins' }).click() }
+    const plugins = async () => { await rail('Settings').click(); await page.locator('.settings-list').getByRole('button', { name: 'Extensions' }).click() }
     const install = async code => {
       await page.getByLabel('File of the plugin').setInputFiles({ name: 'plugin.js', mimeType: 'text/javascript', buffer: Buffer.from(code) })
       await page.getByRole('button', { name: 'Allow and install' }).click()

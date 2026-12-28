@@ -396,11 +396,17 @@ export function replaceQuestion(path: string, text: string, q: Question, body: s
 }
 
 /** Puts the new schedule of one card into the note. Everything else stays exactly as it is. */
-export function writeSchedule(text: string, q: Question, index: number, next: Schedule, s: CardSettings): string {
+export const writeSchedule = (text: string, q: Question, index: number, next: Schedule, s: CardSettings): string =>
+  writeSegment(text, q, index, () => (next.fsrs ? writeFsrs({ ...next, fsrs: next.fsrs }) : `${next.due},${next.interval},${next.ease}`), s)
+/** Takes a card out of the reviews, or back in. When it comes back stays as it is. */
+export const writePaused = (text: string, q: Question, index: number, paused: boolean, s: CardSettings): string =>
+  writeSegment(text, q, index, old => old.replace(/,suspended$/, '') + (paused ? ',suspended' : ''), s)
+
+function writeSegment(text: string, q: Question, index: number, change: (old: string) => string, s: CardSettings): string {
   const raw = text.slice(q.from, q.to)
   const all = segments(COMMENT.exec(raw)?.[1] ?? '')
   while (all.length < q.cards.length) all.push(`${NEW_DATE},1,${s.baseEase}`)
-  all[index] = next.fsrs ? writeFsrs({ ...next, fsrs: next.fsrs }) : `${next.due},${next.interval},${next.ease}`
+  all[index] = change(all[index]!)
   const comment = `<!--SR:${all.map(x => '!' + x).join('')}-->`
   const put = (r: string) => text.slice(0, q.from) + r + text.slice(q.to)
   if (COMMENT.test(raw)) return put(raw.replace(COMMENT, () => comment))
