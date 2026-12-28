@@ -55,10 +55,12 @@ interface Props {
   onToday: () => void
 }
 
+const NO_TASKS: Groups = { overdue: [], today: [], later: [], none: [], waiting: [] }
 /** What matters today, and a place to note something quickly. */
 export function Home(p: Props) {
   const prefs = useActive()
   const [cards, learn] = [isOn(prefs, 'cards'), isOn(prefs, 'learn')]
+  const { simple } = prefs
   const goal = goalOf(prefs, useReviewCounts(p.dbName)[p.day], p.focus, p.left ?? 1)
   const now = [...p.tasks.overdue, ...p.tasks.today]
   const owed = byPerson(p.tasks.waiting.filter(x => x.due && x.due <= p.day))
@@ -75,7 +77,7 @@ export function Home(p: Props) {
         <QuickNote {...p.capture} />
         <div className="home-columns">
           <div>
-            <Suspense><DayOverview dbName={p.dbName} vault={p.vault} tasks={p.tasks} onLesson={p.onLesson} onTick={p.onTick} onOpenTask={p.onOpenTask} onPlan={p.onPlan} /></Suspense>
+            <Suspense><DayOverview dbName={p.dbName} vault={p.vault} tasks={simple ? NO_TASKS : p.tasks} onLesson={p.onLesson} onTick={p.onTick} onOpenTask={p.onOpenTask} onPlan={p.onPlan} /></Suspense>
             {learn && <LessonsToday {...p.lessons} />}
             {prefs.reviewDay !== 'off' && new Date().getDay() === { friday: 5, saturday: 6, sunday: 0 }[prefs.reviewDay] && <button className="learn-link" onClick={p.onReview}><NotebookPen />{t`Look back on your week`}</button>}
             {(goal || (cards && p.due > 0)) && <div className="due-today">
@@ -94,18 +96,18 @@ export function Home(p: Props) {
                 {p.expiring.length > 5 && <button className="link" onClick={() => { location.hash = '#cleanup' }}>{t`${p.expiring.length - 5} more`}</button>}
               </section>
             )}
-            {p.runs.length > 0 && (
+            {!simple && p.runs.length > 0 && (
               <section>
                 <h2><ListChecks />{t`Runbooks in progress`}</h2>
                 <ul className="note-links">{p.runs.map(r => { const steps = stepsOf(r.text); return <li key={r.path}><button onClick={() => p.onOpen(r.path)}><ListChecks /><span>{nameOf(r.path)}</span><small>{t`${steps.filter(s => s.state !== 'open').length} of ${steps.length} steps`}</small></button></li> })}</ul>
               </section>
             )}
-            <section>
+            {!simple && <section>
               <h2>{t`Tasks for today`}</h2>
               {now.length ? <ul className="tasks">{now.slice(0, 8).map(t => <TaskRow key={`${t.path}/${t.line}`} task={t} onTick={p.onTick} onOpen={p.onOpenTask} showDate={t.due !== p.tasks.today[0]?.due} />)}</ul> : <p className="muted">{t`Nothing due.`}</p>}
               {owed.length > 0 && <button className="learn-link" onClick={() => { location.hash = '#tasks' }}><Hourglass />{t`Due from others: ${namesText(owed.map(o => o.name))}`}</button>}
               {now.length > 8 && <button className="link" onClick={() => { location.hash = '#tasks' }}>{t`${now.length - 8} more`}</button>}
-            </section>
+            </section>}
           </div>
           <div>
             {p.pins.length > 0 && <section><h2><Pin />{t`Pinned`}</h2>{notes(p.pins)}</section>}

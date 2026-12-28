@@ -150,6 +150,8 @@ export interface Settings {
   backup: 'all' | 'notes' | 'off'
   /** What the user does not need, see areas.ts. */
   areasOff: Area[]
+  /** Shows only notes, flashcards and the calendar, with few buttons and settings, see areas.ts. Set by server/src/store.ts for a new account. */
+  simple: boolean
   /** Set by server/src/store.ts for a new account, until it has been greeted. */
   welcome: boolean
   /** In the words of the user. Empty is as in the Obsidian plugin, see ownCardSettings. */
@@ -175,7 +177,7 @@ export interface Settings {
   keys: Record<string, string>
 }
 export const DEFAULTS: Settings = {
-  areasOff: [], welcome: false, cardTags: '', cardReviewTags: '', cardLeaveOut: '', cardInline: '', cardInlineBoth: '', cardLines: '', cardLinesBoth: '', cardFolders: 'auto', cardBury: 'auto',
+  areasOff: [], simple: false, welcome: false, cardTags: '', cardReviewTags: '', cardLeaveOut: '', cardInline: '', cardInlineBoth: '', cardLines: '', cardLinesBoth: '', cardFolders: 'auto', cardBury: 'auto',
   language: 'auto', theme: 'system', accent: 'malachite', tinted: true, uiSize: 15, density: 'comfortable', reduceMotion: false, graphFloat: true,
   textFont: 'atkinson', textSize: 17, lineHeight: 'normal', textWidth: 'normal', markup: 'live', propertiesInText: 'compact', openReading: false,
   lineNumbers: false, spellcheck: true, warnSecrets: true, wordCount: true, linkPreviews: true, selectionBar: true,
@@ -441,6 +443,10 @@ export function sectionsFor(s: Settings, hasPlugins = false): (Section & { more:
   const part = (x: Section, advanced: boolean) => x.groups.filter(g => anyOn(s, g.area)).map(g => ({ ...g, items: g.items.filter(i => !!i.advanced === advanced && anyOn(s, i.area) && (!i.when || i.when(s))) })).filter(g => g.items.length)
   return SECTIONS.filter(x => anyOn(s, x.area) || (x.id === 'plugins' && hasPlugins)).map(x => ({ ...x, groups: part(x, false), more: part(x, true) })).filter(x => x.id !== 'cards' || x.groups.length)
 }
+/** What the simple mode shows. The rest is behind “Show more settings”. */
+const FEW = new Set<Key>(['language', 'theme', 'accent', 'uiSize', 'textSize', 'spellcheck', 'weekStart', 'newCards', 'cardSize', 'goalKind', 'goalCards', 'goalMinutes', 'remindTime', 'remindCards', 'remindEvents'])
+const ALONE: SectionId[] = ['areas', 'calendar', 'account']
+export const fewSections = (all: ReturnType<typeof sectionsFor>) => all.map(x => ({ ...x, more: [], groups: x.groups.map(g => ({ ...g, items: g.items.filter(i => FEW.has(i.key)) })).filter(g => g.items.length) })).filter(x => x.groups.length || ALONE.includes(x.id))
 export const ITEMS = SECTIONS.flatMap(s => s.groups.flatMap(g => g.items))
 export const DEVICE_KEYS = new Set<string>(ITEMS.filter(i => i.device).map(i => i.key))
 const byKey = new Map(ITEMS.map(i => [i.key as string, i]))

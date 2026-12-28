@@ -7,7 +7,8 @@ import type { Drawing } from './drawing.ts'
 
 /** A drawing that is open. It is kept on this device with every stroke, in case the app is closed before it is saved. */
 export interface Draft {
-  id: 'open'
+  /** `ink:` and the path for writing on the page of a note, see ink/store.ts. */
+  id: 'open' | `ink:${string}`
   /** Null if it goes where quick notes go, because no note was open. */
   note: string | null
   /** Null for a new one. */
@@ -18,7 +19,10 @@ export interface Draft {
 }
 const db = (dbName: string) => smallDb<Draft>(dbName + '-drawing', 'drafts', 'id')
 export const keepDraft = (dbName: string, draft: Draft | null) => db(dbName).use('readwrite', s => { if (draft) s.put(draft); else s.delete('open') }).then(() => {}, () => { /* storage is blocked */ })
-export const keptDraft = async (dbName: string): Promise<Draft | null> => (await db(dbName).all().catch(() => []))[0] ?? null
+const allDrafts = (dbName: string) => db(dbName).all().catch((): Draft[] => [])
+export const keptDraft = async (dbName: string): Promise<Draft | null> => (await allDrafts(dbName)).find(d => d.id === 'open') ?? null
+export const keptInk = async (dbName: string): Promise<Draft[]> => (await allDrafts(dbName)).filter(d => d.id !== 'open')
+export const dropInk = (dbName: string, path: string) => db(dbName).use('readwrite', s => { s.delete('ink:' + path) }).then(() => {}, () => { /* storage is blocked */ })
 
 type Files = Pick<Vault, 'files' | 'placeOf' | 'fileSaved' | 'fileUrl' | 'sync'>
 /**

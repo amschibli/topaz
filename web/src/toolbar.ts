@@ -22,3 +22,5 @@ export const toolbar: { label: string; title: string; /** How the label looks. *
   { label: '↶', title: t`Undo`, run: undo },
   { label: '↷', title: t`Redo`, run: redo },
 ]
+/** The buttons of the simple mode. */
+export const simple = { bold, heading, list, undo }

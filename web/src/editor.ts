@@ -9,6 +9,7 @@ import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@co
 import { classHighlighter, tags as tag } from '@lezer/highlight'
 import { compactProperties, richBlocks } from './blocks.ts'
 import { languageOf } from './code.ts'
+import { inkOnPage } from './ink/editor.ts'
 import { codeTools } from './codeTools.ts'
 import { bold, italic } from './commands.ts'
 import { folding } from './fold.ts'
@@ -18,6 +19,7 @@ import { livePreview, untouched } from './livePreview.ts'
 import { tableTools } from './tableEdit.ts'
 import { grammar } from './grammar/underline.ts'
 import { DEFAULTS, type Settings } from './settings/schema.ts'
+import { schedules } from './simple/schedules.ts'
 import { completeSlash } from './slash.ts'
 import { completeLink, linkHost, linkLook, linkTools, type LinkHost } from './wikilinks.ts'
 
@@ -35,8 +37,9 @@ const optionsFor = (s: Settings) => [
   // Two underlines below the same word would only confuse.
   EditorView.contentAttributes.of({ spellcheck: String(s.spellcheck && !checksGrammar(s)) }),
   checksGrammar(s) ? grammar : [],
-  s.markup === 'live' ? [livePreview, richBlocks, linkLook, compactProperties.of(s.propertiesInText === 'compact')] : [],
+  s.markup === 'live' ? [livePreview, richBlocks, linkLook, inkOnPage, compactProperties.of(s.propertiesInText === 'compact')] : [],
   s.lineNumbers ? lineNumbers() : [],
+  s.simple ? schedules : [],
   s.selectionBar ? selectionBar : [],
 ]
 export const applyOptions = (view: EditorView, s: Settings) => view.dispatch({ effects: options.reconfigure(optionsFor(s)) })

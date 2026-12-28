@@ -51,6 +51,7 @@ export function sectionOf(text: string, target: string): string | null {
 
 /** Words a reader reads, without properties and comments. */
 export function countWords(text: string): number {
+  text = text.replace(/^[\s>]*!\[\[[^\]\n]+\|ink\]\][ \t]*$/gim, '')
   const lines = text.split(/\r?\n/)
   return (lines.slice(frontmatterLines(lines)).join('\n').replace(/<!--[\s\S]*?-->|%%[\s\S]*?%%/g, '').match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []).length
 }

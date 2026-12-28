@@ -185,6 +185,8 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 - **Two notes side by side** (Alt+B, or the button above a note): for example a runbook on the left and your log on the right. Drag the line
   between them. Ctrl+click on a note in the sidebar opens it in a **tab**; in the list of Ctrl+P, Ctrl+Enter does that and Alt+Enter
   opens it beside. Tabs and halves are kept per device. A phone shows one note at a time.
+- **Simple mode:** shows only notes, flashcards and your calendar, with short menus, few settings and buttons for bold text, headings, lists, pictures and **Create flashcard**, which asks for
+  a question and its answer. New accounts start with it and can choose something else in the window that greets them. It only hides things: you switch it off in Settings → Areas.
 - **Areas** (Settings → Areas) switch off what you do not need: flashcards, learning, graph, meetings, runbooks, checks and expiry dates, issues, mail and extensions. A new account starts without runbooks, issues and mail,
   and a welcome window asks once what you need.
   They then disappear from the navigation, the menus, the commands and the settings. Nothing is deleted. Mails are not fetched and nothing is reminded of while their area is off.
@@ -319,7 +321,7 @@ the page is, is in Settings → Appearance.
 
 ### Handwriting and drawings
 
-The button **Write by hand** above a note opens a sheet of paper that fills the screen: blank, with lines or with squares. You don't have to type anything first. On a phone it is also
+The button **Write by hand** above a note opens a sheet of paper that fills the screen: blank, with lines or with squares. You don't have to type anything first. On a phone it is in the menu and
 above the keyboard. In reading view, the drawing goes to the end of the note. The same button on the start page needs no open note: the page goes into today's note, or where your quick notes go.
 With a keyboard, type `/drawing` or press Alt+Shift+D.
 
@@ -338,6 +340,9 @@ note goes on with it. The trash can there takes it out of the note; its file sta
 - **Search in handwriting:** once an AI may read pictures (Settings → AI → [Text in pictures and files](#text-in-pictures-and-files)), it also reads your drawings, and the search and the chat find
   what you wrote. The button **Handwriting as text** in an open drawing shows the text, to copy it or put it into the note. After a change, the drawing is read again: by itself if that is turned on,
   otherwise with that button or **Read all now**. Long pages are cut into several pictures. Each one is a request to the AI.
+- **Write on the page of a note** (new, beside the window for drawings): the notebook button above a note, also on a phone, lets you write with a pen over, beside and between the text. A finger still scrolls,
+  and you can go on typing. The writing belongs to the line you began at and moves with it. In an empty line it has a place of its own, and what follows makes room.
+  The note stays a text file: a line like `![[Handwriting ….svg|ink]]` below the text shows the picture, also in other programs.
 
 ## Runbooks
 

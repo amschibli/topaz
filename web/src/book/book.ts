@@ -94,8 +94,9 @@ function tidy(root: HTMLElement) {
   for (const m of root.querySelectorAll<HTMLElement>('audio, video')) m.replaceWith(`[${m.tagName === 'AUDIO' ? t`Recording` : t`Video`}]`)
 }
 
-/** Draws formulas and diagrams, and waits for the pictures. One that never comes must not hold up everything. */
-export async function finish(root: HTMLElement): Promise<void> {
+/** Draws formulas and diagrams, and waits for the pictures. Word cannot put writing over a text, so there it is a picture below it. One that never comes must not hold up everything. */
+export async function finish(root: HTMLElement, word = false): Promise<void> {
+  if (word) for (const img of root.querySelectorAll('img.ink')) img.classList.remove('ink')
   await enrich(root, true, true)
   tidy(root)
   for (const b of root.querySelectorAll('.copy-code, .live-list button')) b.remove()

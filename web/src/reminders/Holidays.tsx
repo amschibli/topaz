@@ -19,7 +19,7 @@ export function Holidays() {
     setName('')
   }
   return (
-    <section>
+    <section className="beyond-simple">
       <h3>{t`Holidays`}</h3>
       {s.remindTime !== 'off' && isNight(s.remindTime, s) && <p className="muted">{t`The overview of the day is set to ${s.remindTime}, which is in the quiet time. It comes at ${s.quietTo} instead.`}</p>}
       {s.remindEvening !== 'off' && isNight(s.remindEvening, s) && <p className="muted">{t`The reminder in the evening is set to ${s.remindEvening}, which is in the quiet time. It does not come.`}</p>}

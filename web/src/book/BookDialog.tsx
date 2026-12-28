@@ -37,7 +37,7 @@ export function BookDialog({ vault, start, tags, onDone, onClose }: { vault: Vau
     let printing = false
     try {
       fillBook(root, vault, { title: name, paths: chosen, titlePage, contents, tags })
-      await finish(root)
+      await finish(root, kind === 'word')
       if (gone.current) return
       if (kind === 'word') {
         const { pictures, failed } = await picturesOf(root)

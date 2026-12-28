@@ -6,6 +6,7 @@ import { isPhone } from './screen.ts'
 import { isOn, type Area } from './settings/areas.ts'
 import { Packs } from './settings/AreasPart.tsx'
 import { useSettings } from './settings/store.ts'
+import { SimpleTips } from './simple/SimpleTips.tsx'
 
 const TIPS: { icon: typeof Search; name: string; about: () => string; area?: Area }[] = [
   { icon: PenLine, name: t`Write`, about: () => t`“New note” starts a note. Type [[ in it to link to another one, and / to insert a table, a picture or something else.` },
@@ -41,7 +42,7 @@ export function Welcome({ onClose }: { onClose: () => void }) {
           <Packs onChosen={() => setChosen(true)} />
           <div className="actions"><button onClick={() => ref.current!.close()}>{t`Skip`}</button></div>
         </>
-      ) : (
+      ) : s.simple ? <SimpleTips heading={heading} onBack={() => setChosen(false)} onDone={() => ref.current!.close()} /> : (
         <>
           <h2 id="welcome-title" ref={heading} tabIndex={-1}>{t`This is how you begin`}</h2>
           <ul className="tips">

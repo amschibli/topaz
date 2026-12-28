@@ -28,7 +28,7 @@ export function CalendarChoices() {
   }
   if (calendars && !calendars.length) return null
   return (
-    <section>
+    <section className="beyond-simple">
       <h3>{t`For each calendar`}</h3>
       <p className="muted">{t`Get a reminder before every event, also of lessons that repeat. A tap on it opens the note for the event.`}</p>
       {devices === 0 && Object.keys(eventReminders).length > 0 && <p className="error">{t`Reminders are not switched on for any device yet. You can do that in the settings under Reminders.`}</p>}

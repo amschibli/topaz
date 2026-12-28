@@ -6,7 +6,7 @@ import { t } from './i18n.ts'
 import { alone } from './desktop.ts'
 import { folderOf, isBase, isCanvas, isEditable, isPage, isPdf, isSlides, nameOf } from './links.ts'
 import { howOf, isPhone, type How } from './screen.ts'
-import { useSettings } from './settings/store.ts'
+import { settings, useSettings } from './settings/store.ts'
 import { canPickFolders, dropped } from './upload.ts'
 import type { Vault } from './vault.ts'
 
@@ -45,9 +45,13 @@ export const uploadMenu = (files: FileActions, folder: string): MenuItem[] => [
   ...(canPickFolders() ? [{ name: t`Upload a folder…`, run: () => files.upload('folder', folder) }] : []),
 ]
 
+/** The simple mode has short menus. */
+const shorter = (menu: MenuItem[]): MenuItem[] => (settings.get().simple ? menu.filter(i => FEW.has(i.name)) : menu)
+const FEW = new Set([t`Open in Nextcloud`, t`Edit in Nextcloud`, t`New note here`, t`New folder here`, t`Upload files…`, t`Export as one document…`, t`Rename`, t`Move to folder…`, t`Pin`, t`Unpin`, t`Share by link`, t`Delete`])
+
 export function fileMenu(path: string, files: FileActions, onOpen: Props['onOpen'], onStart: Marks['onStart']): MenuItem[] {
   const note = !isPage(path)
-  return [
+  return shorter([
     ...(isPhone() ? [] : [{ name: t`Open in a new tab`, run: () => onOpen(path, {}, 'tab') }, { name: t`Open beside`, run: () => onOpen(path, {}, 'beside') }]),
     ...(files.inNextcloud && !/\.md$/i.test(path) ? [{ name: isEditable(path) ? t`Edit in Nextcloud` : t`Open in Nextcloud`, run: () => files.inNextcloud!(path) }] : []),
     { name: t`Rename`, run: () => files.askRename(path) },
@@ -56,7 +60,7 @@ export function fileMenu(path: string, files: FileActions, onOpen: Props['onOpen
     ...(note ? [{ name: files.isPinned(path) ? t`Unpin` : t`Pin`, run: () => files.togglePin(path) }] : []),
     { name: t`Select several`, run: () => onStart(path) },
     { name: t`Delete`, run: () => files.remove([path]), danger: true },
-  ]
+  ])
 }
 
 export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, onToggle, onStart }: Props) {
@@ -167,7 +171,7 @@ export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, o
             <li key={f} className={over === f ? 'over' : ''} {...target(f)}>
               <div className="row">
                 <button className="folder" aria-expanded={shown.has(f)} draggable={movable} onDragStart={drag({ folder: f }, '')} onDragEnd={leave}
-                  onContextMenu={e => setMenu(menuAt(e, f.split('/').at(-1)!, folderMenu(f)))}
+                  onContextMenu={e => setMenu(menuAt(e, f.split('/').at(-1)!, shorter(folderMenu(f))))}
                   onClick={() => setShown(s => { const n = new Set(s); if (!n.delete(f)) n.add(f); return n })}><ChevronRight />{f.split('/').at(-1)}</button>
                 {inside && inside.length > 0 && <button className="mark" role="checkbox" aria-checked={count === inside.length ? true : count ? 'mixed' : false} aria-label={t`Everything in ${f.split('/').at(-1)}`}
                   onClick={() => onMark(inside, count < inside.length)}><MarkBox state={count === inside.length ? true : count ? 'some' : false} /></button>}

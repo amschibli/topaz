@@ -1911,3 +1911,45 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
   .book table { width: auto; max-width: 100%; }
   .book .code-box pre { padding-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+/* ---- Writing by hand on the page of a note ---- */
+.note-bar .icon[aria-pressed='true'] { background: var(--tint); color: var(--accent); }
+.ink-svg { position: absolute; z-index: 1; max-width: none; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ink-marker { opacity: .45; }
+.cm-content > .ink-line { position: relative; height: 0; }
+.cm-editor .cm-line.ink-held { box-sizing: border-box; }
+.ink-live { inset: 0; z-index: 2; width: 100%; height: 100%; }
+.ink-on .cm-scroller { cursor: crosshair; }
+.ink-on .cm-content { user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.ink-on.ink-erase :is(.cm-scroller, .cm-content) { cursor: cell; }
+.ink-on:is(.ink-near, .ink-finger) .cm-scroller, .ink-on:is(.ink-near, .ink-finger) .cm-scroller * { touch-action: none; }
+.ink-over { position: relative; }
+.ink-bar .swatch.as-text { --ink: var(--text) !important; }
+@media (max-width: 720px) {
+  .ink-bar .icon { min-width: 36px; min-height: 38px; height: 38px; padding: 4px 6px; }
+  .ink-bar :is(.pdf-colors, .pdf-widths) { gap: 0; padding-left: 4px; margin-left: 2px; }
+  .ink-bar .primary { min-height: 38px; padding-inline: 12px; }
+}
+
+/* ---- Simple mode ---- */
+.workspace.simple .rail button[aria-expanded] { display: none; }
+.workspace.simple .capture .by-hand, .workspace.simple .note-bar > :is(.beside-toggle, .details-toggle, .phone-only.icon:not(.back)) { display: none; }
+.simple-bar { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+.simple-bar button { display: inline-flex; align-items: center; gap: 6px; border-color: transparent; background: none; }
+.simple-bar button:hover { background: var(--hover); }
+/* On an upright tablet the names have no room. */
+@container (max-width: 720px) { .simple-bar button { padding-inline: 9px; } .simple-bar button:not(.make-card) span { display: none; } }
+@container (max-width: 520px) { .simple-bar:not(.on-phone) .make-card svg { display: none; } }
+.simple-bar .make-card { margin-left: auto; background: var(--tint); color: var(--accent); font-weight: 600; }
+.simple-bar.on-phone { display: none; padding: 2px 4px; gap: 0; border: 0; border-top: 1px solid var(--line); background: var(--side); }
+.note-body:has(.editor:focus-within) + .simple-bar.on-phone { display: flex; }
+.simple-bar.on-phone button { flex: 1 0 40px; justify-content: center; padding-inline: 4px; white-space: nowrap; }
+.new-card label { display: grid; gap: 4px; margin-bottom: 12px; font-weight: 600; }
+.new-card textarea { font-weight: 400; }
+.more-settings { margin: 8px 12px; }
+.workspace.simple aside .new { margin-bottom: 6px; }
+.md-schedule, .md-schedule * { font-size: 9px; opacity: .55; }
+@media (min-width: 721px) { .packs { grid-template-columns: 1fr 1fr; } }
+.settings.few .beyond-simple { display: none; }
+/* On a phone the drawing window is in the menu and above the keyboard. */
+@media (max-width: 720px) { .note-bar > .draw-toggle { display: none; } }
