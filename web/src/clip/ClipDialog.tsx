@@ -9,6 +9,7 @@ import { nameOf } from '../links.ts'
 import { isWaiting, type Vault } from '../vault.ts'
 import type { Article } from './convert.ts'
 import { inbox, type Clip } from './inbox.ts'
+import { problemOf } from '../problem.ts'
 
 /** The note of a saved page. The names of the properties are those of the clipper of Obsidian. */
 export function clipNote(a: Article & { url: string; tags: string[] }, today: string): string {
@@ -41,7 +42,7 @@ export function ClipDialog({ clip, vault, folder: usual, folders, onOpen }: Prop
     if (clip.state === 'waiting') return
     if (!clip.html && !clip.selection) return setArticle({ ...NOTHING, title: clip.title })
     let gone = false
-    import('./convert.ts').then(m => { if (!gone) { setArticle(m.convert(clip, part)); save.current?.focus() } }).catch(e => { if (!gone) { setArticle({ ...NOTHING, title: clip.title }); setProblem(e instanceof Error ? e.message : t`Something went wrong`) } })
+    import('./convert.ts').then(m => { if (!gone) { setArticle(m.convert(clip, part)); save.current?.focus() } }).catch(e => { if (!gone) { setArticle({ ...NOTHING, title: clip.title }); setProblem(problemOf(e)) } })
     return () => { gone = true }
   }, [clip, part])
   // Without the page itself, its text can be pasted.
@@ -66,7 +67,7 @@ export function ClipDialog({ clip, vault, folder: usual, folders, onOpen }: Prop
       setSaved({ path, synced })
       // The window was only opened for this page.
       if (synced && window.opener) setTimeout(() => window.close(), 1200)
-    } catch (e) { setSaved(null); setProblem(e instanceof Error ? e.message : t`Something went wrong`) }
+    } catch (e) { setSaved(null); setProblem(problemOf(e)) }
   }
   async function paste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     const pasted = e.clipboardData.getData('text/html')

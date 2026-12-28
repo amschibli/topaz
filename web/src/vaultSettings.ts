@@ -1,6 +1,7 @@
 import { t } from './i18n.ts'
 import { useEffect, useState } from 'react'
 import type { Settings } from './settings/schema.ts'
+import { problemOf } from './problem.ts'
 
 /** The settings of Obsidian that Topaz follows. See server/src/vaultSettings.ts. */
 export interface VaultSettings {
@@ -29,7 +30,7 @@ export function useStoredSettings<T>(prefix: string, dbName: string, fetchRaw: (
         // Keeps the same object if nothing changed, so nothing is computed again.
         setSettings(old => (JSON.stringify(old) === JSON.stringify(next) ? old : next))
         localStorage.setItem(key, JSON.stringify(next))
-      } catch (e) { if (!gone) setError(e instanceof Error ? e.message : t`Something went wrong`) }
+      } catch (e) { if (!gone) setError(problemOf(e)) }
     }
     const visible = () => { if (document.visibilityState === 'visible') void load() }
     void load()

@@ -11,6 +11,7 @@ import { enrich } from './rich.ts'
 import { inCode } from './code.ts'
 import { frontmatterEnd, isUntouched, justOpened, showsSource } from './livePreview.ts'
 import { findWikilinks, folderOf, isAttachment, mediaKind, nameOf } from './links.ts'
+import type { Question } from './cards/parse.ts'
 import { TAG } from './meta.ts'
 
 export interface LinkHost {
@@ -33,6 +34,8 @@ export interface LinkHost {
   tick?(raw: string, line: number): boolean
   /** What is written by hand on the page. */
   ink?: { store: InkStore; note: string }
+  /** The flashcards in the text of this note, for the simple mode. */
+  cards?(text: string): Question[]
   /** Keeps what is collapsed for the next time. */
   folded?(keys: string[]): void
 }

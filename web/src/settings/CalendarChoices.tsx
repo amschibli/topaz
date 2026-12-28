@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type CalendarInfo } from '../api.ts'
 import { t } from '../i18n.ts'
 import { settings, useSettings } from './store.ts'
+import { problemOf } from '../problem.ts'
 
 const BEFORE: [number, string][] = [[0, t`when it begins`], [5, t`5 minutes before`], [10, t`10 minutes before`], [15, t`15 minutes before`], [30, t`30 minutes before`], [60, t`1 hour before`], [120, t`2 hours before`], [1440, t`1 day before`]]
 /** What can be chosen for each calendar: the reminder before its events, and what kind of notes they get. */
@@ -13,7 +14,7 @@ export function CalendarChoices() {
   useEffect(() => {
     const load = () => {
       const now = new Date()
-      api.calendar(now, new Date(now.getTime() + 86_400_000)).then(d => { setCalendars(d.calendars ?? []); setError('') }, e => setError(e instanceof Error ? e.message : t`Something went wrong`))
+      api.calendar(now, new Date(now.getTime() + 86_400_000)).then(d => { setCalendars(d.calendars ?? []); setError('') }, e => setError(problemOf(e)))
     }
     load()
     api.reminders().then(r => setDevices(r.devices), () => { /* only for a hint */ })

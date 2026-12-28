@@ -258,7 +258,7 @@ export class FileTexts {
     await this.#db.use('readwrite', s => { s.delete(old.rev); s.put(fresh) }).catch(() => {})
   }
   async #load(path: string, signal: AbortSignal): Promise<Blob> {
-    const res = await fetch(this.#vault.fileUrl(path), { signal }).catch(e => { if (signal.aborted) throw e; throw new ApiError(0, t`No connection to the server`) })
+    const res = await fetch(this.#vault.fileUrl(path), { signal }).catch(e => { if (signal.aborted) throw e; throw new ApiError(0, t`Topaz cannot be reached at the moment. Check your connection and try again.`) })
     if (!res.ok) throw new Error(t`This file could not be loaded.`)
     return res.blob()
   }

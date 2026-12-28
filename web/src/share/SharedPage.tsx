@@ -7,6 +7,7 @@ import { readingHtml } from '../Reading.tsx'
 import type { SharedCard } from './deck.ts'
 import { SharedDeck } from './SharedDeck.tsx'
 import { fileSize } from '../settings/OfflineFiles.tsx'
+import { problemOf } from '../problem.ts'
 
 /** `notes` are those of a folder, by their path in it. */
 interface Shared { notes?: string[]; title: string; text: string; expires: number; files: { target: string; size: number }[]; /** Instead of notes. */ cards?: SharedCard[] }
@@ -32,7 +33,7 @@ export function SharedPage({ secret }: { secret: string }) {
     return res
   }, [secret])
   useEffect(() => {
-    get('/api/shared').then(r => r.json() as Promise<Shared>).then(setFirst).catch((e: Error) => setProblem(e.message))
+    get('/api/shared').then(r => r.json() as Promise<Shared>).then(setFirst).catch((e: Error) => setProblem(problemOf(e)))
     const moved = () => { setAt(noteAt()); document.querySelector('.shared-page')?.scrollTo(0, 0) }
     window.addEventListener('hashchange', moved)
     return () => window.removeEventListener('hashchange', moved)
@@ -110,7 +111,7 @@ function SharedNote({ note, get, at, link }: { note: Shared; get: Get; at: strin
       a.href = await load(target)
       a.download = target.split('/').at(-1)!
       a.click()
-    } catch (e) { setProblem((e as Error).message) }
+    } catch (e) { setProblem(problemOf(e)) }
   }
   return (
     <>

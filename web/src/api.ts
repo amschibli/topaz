@@ -46,7 +46,7 @@ async function request(method: string, url: string, body?: object, signal?: Abor
     })
   } catch (e) {
     if (signal?.aborted) throw e
-    throw new ApiError(0, t`No connection to the server`)
+    throw new ApiError(0, t`Topaz cannot be reached at the moment. Check your connection and try again.`)
   }
 }
 async function call<T>(method: string, url: string, body?: object, signal?: AbortSignal, secret?: string): Promise<T> {
@@ -58,8 +58,8 @@ async function call<T>(method: string, url: string, body?: object, signal?: Abor
 function fail(res: Response, data: { error?: string } | null): never {
   if (res.status === 401) onLoggedOut()
   // No JSON means the answer came from a proxy, so Topaz itself is unreachable.
-  if (data === null) throw new ApiError(0, t`No connection to the server`)
-  throw new ApiError(res.status, data.error ? translateMessage(data.error) : t`Something went wrong`)
+  if (data === null) throw new ApiError(0, t`Topaz cannot be reached at the moment. Check your connection and try again.`)
+  throw new ApiError(res.status, res.status === 413 ? t`This is too large.` : data.error ? translateMessage(data.error) : t`That did not work. Try again.`)
 }
 
 export type AiProvider = 'anthropic' | 'gemini' | 'openai' | 'ollama'
@@ -232,8 +232,8 @@ export const api = {
   mails: (fresh: boolean) => call<{ accounts: number; mails: Mail[]; failed: { name: string; error: string }[] }>('GET', '/mails' + (fresh ? '?fresh=1' : '')),
   mailDone: (account: number, uid: number) => call('POST', '/mails/done', { account, uid }),
   async mailFile(account: number, uid: number, n: number): Promise<Blob> {
-    const res = await fetch(`/api/mails/file?account=${account}&uid=${uid}&n=${n}`).catch(() => { throw new ApiError(0, t`No connection to the server`) })
-    if (!res.ok) throw new ApiError(res.status, t`Something went wrong`)
+    const res = await fetch(`/api/mails/file?account=${account}&uid=${uid}&n=${n}`).catch(() => { throw new ApiError(0, t`Topaz cannot be reached at the moment. Check your connection and try again.`) })
+    if (!res.ok) throw new ApiError(res.status, t`That did not work. Try again.`)
     return res.blob()
   },
   issues: (fresh: boolean) => call<Issues>('GET', '/issues' + (fresh ? '?fresh=1' : '')),

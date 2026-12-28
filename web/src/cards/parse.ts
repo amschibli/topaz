@@ -281,6 +281,7 @@ export function parseNote(path: string, text: string, s: CardSettings): Question
   const inQuestion = new Set(raws.flatMap(r => Array.from({ length: r.last - r.first + 1 }, (_, i) => r.first + i)))
   const sectionTags = cardTags.filter(t => !inQuestion.has(t.line))
   const seen = new Map<string, number>()
+  const headingsAt = headingsOf(lines)
   const out: Question[] = []
   /** Those without a tag of their own. */
   const inChapters: Question[] = []
@@ -305,7 +306,7 @@ export function parseNote(path: string, text: string, s: CardSettings): Question
     seen.set(key, nth + 1)
     const foreign = r.type === 'cloze' && MATH_CLOZE.test(body)
     out.push({
-      path, type: r.type, key, nth, decks, headings: headingsAt(lines, r.first),
+      path, type: r.type, key, nth, decks, headings: headingsAt(r.first),
       from: starts[r.first]!, to: starts[r.last]! + lines[r.last]!.length + (r.last === 0 && text.startsWith('\uFEFF') ? 1 : 0),
       cards: expand(r.type, body, s).map((c, i) => ({ ...c, ...readSegment(found[i], s), ...(foreign && { locked: 'unknown' as const }) })),
     })
@@ -331,14 +332,19 @@ export function deckTags(path: string, text: string, s: CardSettings): { note: s
   return { note: frontmatterTags(lines.slice(0, fm)).filter(t => tagMatches(s.flashcardTags, t)), lines: [...byLine].map(([line, tags]) => ({ at: starts[line]!, tags })) }
 }
 
-function headingsAt(lines: string[], line: number): string[] {
-  const out: string[] = []
-  let level = 7
-  for (let i = line - 1; i >= 0 && level > 1; i--) {
-    const m = /^(#{1,6})\s+(.+)$/.exec(lines[i]!)
-    if (m && m[1]!.length < level) { level = m[1]!.length; out.unshift(m[2]!) }
+/** Asked for lines from top to bottom, it reads each line only once. */
+function headingsOf(lines: string[]) {
+  const open: { level: number; text: string }[] = []
+  let i = 0
+  return (line: number): string[] => {
+    for (; i < line; i++) {
+      const m = /^(#{1,6})\s+(.+)$/.exec(lines[i]!)
+      if (!m) continue
+      while (open.length && open.at(-1)!.level >= m[1]!.length) open.pop()
+      open.push({ level: m[1]!.length, text: m[2]! })
+    }
+    return open.map(h => h.text)
   }
-  return out
 }
 
 export function noteEase(text: string): number | null {

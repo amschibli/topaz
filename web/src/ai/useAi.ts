@@ -2,6 +2,7 @@ import { t } from '../i18n.ts'
 import { useEffect, useState } from 'react'
 import { api, type AiStatus, type AiStyle } from '../api.ts'
 import { settings } from '../settings/store.ts'
+import { problemOf } from '../problem.ts'
 
 /** The answer settings of now. A conversation keeps those it started with. */
 export function aiStyle(spoken = false): AiStyle {
@@ -14,14 +15,14 @@ export function useAiReady(): { ready: boolean | null; problem: string; status: 
   const [status, setStatus] = useState<AiStatus | null>(null)
   const [problem, setProblem] = useState('')
   useEffect(() => {
-    const check = () => api.ai().then(s => { setStatus(s); setProblem('') }, e => setProblem(e instanceof Error ? e.message : t`Something went wrong`))
+    const check = () => api.ai().then(s => { setStatus(s); setProblem('') }, e => setProblem(problemOf(e)))
     void check()
     window.addEventListener('topaz-ai', check)
     window.addEventListener('online', check)
     return () => { window.removeEventListener('topaz-ai', check); window.removeEventListener('online', check) }
   }, [])
   const use = async (id: string) => {
-    try { await api.useAi(id) } catch (e) { setProblem(e instanceof Error ? e.message : t`Something went wrong`) }
+    try { await api.useAi(id) } catch (e) { setProblem(problemOf(e)) }
     window.dispatchEvent(new Event('topaz-ai'))
   }
   return { ready: status && !!status.ai, problem, status, use }

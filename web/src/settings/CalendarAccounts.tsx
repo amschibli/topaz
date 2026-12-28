@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type CalendarAccount } from '../api.ts'
 import { t } from '../i18n.ts'
 import { Unencrypted } from './Unencrypted.tsx'
+import { problemOf } from '../problem.ts'
 
 const EMPTY = { name: '', url: '', username: '', password: '', readOnly: false }
 
@@ -11,7 +12,7 @@ export function CalendarAccounts() {
   const [form, setForm] = useState<typeof EMPTY | null>(null)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
-  const fail = (e: unknown) => setMessage({ text: e instanceof Error ? e.message : t`Something went wrong`, error: true })
+  const fail = (e: unknown) => setMessage({ text: problemOf(e), error: true })
   useEffect(() => { api.calendarAccounts().then(setAccounts, fail) }, [])
   const set = (c: Partial<typeof EMPTY>) => setForm(f => ({ ...f!, ...c }))
   async function run(fn: () => Promise<string>) {

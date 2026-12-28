@@ -4,6 +4,7 @@ import { render } from '../cards/markdown.ts'
 import { Html } from '../Html.tsx'
 import { cardsText, t } from '../i18n.ts'
 import type { SharedCard } from './deck.ts'
+import { problemOf } from '../problem.ts'
 
 const shuffled = (n: number) => {
   const list = Array.from({ length: n }, (_, i) => i)
@@ -59,7 +60,7 @@ export function SharedDeck({ cards, get }: { cards: SharedCard[]; get: (url: str
       a.download = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'topaz.apkg'
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
-    } catch (e) { setProblem((e as Error).message) } finally { setBusy(false) }
+    } catch (e) { setProblem(problemOf(e)) } finally { setBusy(false) }
   }
   if (card) {
     const links = { file: (target: string) => files[card.files[target] ?? ''] || null }

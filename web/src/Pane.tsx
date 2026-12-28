@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { EditorView } from '@codemirror/view'
 import type { EditorState, StateEffect } from '@codemirror/state'
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
+import type { CardSettings } from './cards/settings.ts'
 import { Crash } from './Crash.tsx'
 import { applyOptions, createState, getText, replaceText } from './editor.ts'
 import { foldsKept, keepFolds, restoreFolds } from './fold.ts'
@@ -33,6 +34,8 @@ interface Props {
   half: boolean
   /** What links in this note lead to. The function must stay the same. */
   linksOf: (path: string) => LinkHost
+  /** How flashcards are written. They are read again when it changes. */
+  cards?: CardSettings | null
   onView: (path: string, view: EditorView | null) => void
   reader: Ref<Reader>
   onActivate: () => void
@@ -41,7 +44,7 @@ interface Props {
 }
 
 /** One note, to write, to read or as a board. */
-export function Pane({ vault, dbName, path, reading, board, active, half, linksOf, onView, reader, onActivate, onClose, onEdit }: Props) {
+export function Pane({ vault, dbName, path, reading, board, active, half, linksOf, cards, onView, reader, onActivate, onClose, onEdit }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
   // Not useEffect: when that is cleaned up, the page has lost its place already.
@@ -83,7 +86,7 @@ export function Pane({ vault, dbName, path, reading, board, active, half, linksO
       view.destroy()
     }
   }, [vault, dbName, path, linksOf, onView])
-  useEffect(() => { editor.current?.dispatch({ effects: refreshLinks.of(null) }) }, [vault.listVersion, vault.links])
+  useEffect(() => { editor.current?.dispatch({ effects: refreshLinks.of(null) }) }, [vault.listVersion, vault.links, cards])
 
   return (
     <section className={`pane ${board ? 'as-board' : reading ? 'as-reading' : ''} ${active ? 'active' : ''}`} aria-label={half ? nameOf(path) : undefined} data-note={path}

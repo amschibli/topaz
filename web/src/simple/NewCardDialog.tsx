@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { appendCards, cardText } from '../cards/convert.ts'
 import type { CardSettings } from '../cards/settings.ts'
 import { t } from '../i18n.ts'
+import { problemOf } from '../problem.ts'
 
 interface Props {
   path: string
@@ -26,7 +27,7 @@ export function NewCardDialog({ path, front: start, settings, text, onChange, on
     if (!ready) return false
     const card = cardText('basic', front, back, [], settings)
     if (!card) { setError(t`This cannot be a flashcard. Try it with simpler text.`); return false }
-    try { onChange(appendCards(path, text(), [card], settings)) } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`); return false }
+    try { onChange(appendCards(path, text(), [card], settings)) } catch (e) { setError(problemOf(e)); return false }
     setError('')
     return true
   }

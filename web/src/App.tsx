@@ -7,8 +7,9 @@ import { LOGGED_IN } from './settings/useAction.ts'
 import { Crash } from './Crash.tsx'
 import { finishForgetting, forgetDevice, keepDevice } from './forget.ts'
 import { Workspace } from './Workspace.tsx'
+import { problemOf } from './problem.ts'
 
-const message = (e: unknown) => (e instanceof Error ? e.message : t`Something went wrong`)
+const message = (e: unknown) => problemOf(e)
 
 const REMEMBERED = 'topaz-session'
 /** What belongs to a vault on this device is stored under this name. */

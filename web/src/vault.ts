@@ -3,6 +3,7 @@ import { ApiError, type Entry, type ReadResult, type RemoteFile, type SaveReques
 import { folderOf, fromHere, LinkIndex, mediaKind, pathProblem, relink } from './links.ts'
 import { applyPlan, LocalDb, Uploads, type Plan, type PlanChanges } from './localDb.ts'
 import { aliasesOf, connect, type Connections } from './meta.ts'
+import { problemOf } from './problem.ts'
 
 /** Images and other files of the vault, with their version. Only their names are kept on the device. */
 export type FileList = Map<string, string | null>
@@ -503,7 +504,7 @@ export class Vault {
       return true
     } catch (e) {
       const offline = e instanceof ApiError && e.status === 0
-      this.#setState(offline ? { kind: 'offline' } : { kind: 'error', message: e instanceof Error ? e.message : t`Sync failed` })
+      this.#setState(offline ? { kind: 'offline' } : { kind: 'error', message: problemOf(e) })
       // The longer it fails, the longer the breaks, or a phone on the road would only empty its battery.
       this.#schedule(Math.min(this.#delay * 5 * 2 ** this.#failures++, Math.max(LONGEST, this.#delay * 5)))
       return false

@@ -4,6 +4,7 @@ import { api, type CalendarData, type EventFile } from '../api.ts'
 import { dayDate, dayKey, expand, type Occurrence } from './events.ts'
 import { calendarsOf, copiesOf, copyOf, keepCopy, type Copy } from './kept.ts'
 import { CHANGED, keyOf, outbox, useOutbox } from './outbox.ts'
+import { problemOf } from '../problem.ts'
 
 /** All events of these files between two days. Those with a form that cannot be read are counted. */
 export function occurrencesOf(files: EventFile[], from: string, to: string): { list: Occurrence[]; unreadable: number } {
@@ -62,7 +63,7 @@ export function useCalendar(dbName: string, from: string, to: string, key = 'top
       const known = fresh.current.has(range) ? null : fromCopies(copiesOf(dbName, from, to), from, to)
       if (known?.whole) loaded.current.set(range, known.data)
       else if (known) parts.current = { range, data: known.data }
-      if (wanted.current === range) setError(e instanceof Error ? e.message : t`Something went wrong`)
+      if (wanted.current === range) setError(problemOf(e))
     }
     redraw(n => n + 1)
   }, [dbName, from, to, range, key])

@@ -35,6 +35,8 @@ interface Props {
   due: number
   /** Cards that are due or new. Null while that is not known. */
   left: number | null
+  /** Whether there are flashcards at all. */
+  hasCards: boolean
   /** Minutes of the focus timer today. */
   focus: number
   day: string
@@ -61,7 +63,9 @@ export function Home(p: Props) {
   const prefs = useActive()
   const [cards, learn] = [isOn(prefs, 'cards'), isOn(prefs, 'learn')]
   const { simple } = prefs
-  const goal = goalOf(prefs, useReviewCounts(p.dbName)[p.day], p.focus, p.left ?? 1)
+  const count = useReviewCounts(p.dbName)[p.day]
+  // Without a single flashcard there is nothing to reach.
+  const goal = prefs.goalKind === 'cards' && !p.hasCards ? null : goalOf(prefs, count, p.focus, p.left ?? 1)
   const now = [...p.tasks.overdue, ...p.tasks.today]
   const owed = byPerson(p.tasks.waiting.filter(x => x.due && x.due <= p.day))
   const notes = (list: string[]) => (

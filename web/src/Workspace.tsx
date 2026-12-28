@@ -581,8 +581,9 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, askBook: folder => setBinding({ title: nameOf(folder), paths: notesIn(vault.notes.keys(), folder) }), offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
   const followNow = useRef(follow)
   followNow.current = follow
-  const actions = useRef({ attach, insert, tickStep })
-  actions.current = { attach, insert, tickStep }
+  const cardsIn = (path: string, text: string) => (cardSettings.settings && !cardSettings.problem ? parseNote(path, text, cardSettings.settings) : [])
+  const actions = useRef({ attach, insert, tickStep, cardsIn })
+  actions.current = { attach, insert, tickStep, cardsIn }
 
   /** What links in a note lead to. */
   const linksOf = useCallback((source: string): LinkHost => ({
@@ -603,6 +604,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     attach: files => void actions.current.attach(files),
     insert: what => actions.current.insert(what),
     tick: (raw, line) => actions.current.tickStep(source, raw, line),
+    cards: text => actions.current.cardsIn(source, text),
     ink: { store: ink, note: source },
     follow: (target, heading, how) => {
       const path = vault.links.resolve(target, source)
@@ -1228,7 +1230,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                       onAsk={(text, page) => askAboutPdf(path, text, page)} onCards={list => cardsFromPdf(path, list)} />
                   </Crash>
                 ) : <Pane key={path} vault={vault} dbName={dbName} path={path} reading={readingOf(path)} board={boardOf(path)} active={path === shown} half={halves.length > 1}
-                  linksOf={linksOf} onView={onView} reader={r => { if (r) readers.current.set(path, r); else readers.current.delete(path) }}
+                  linksOf={linksOf} cards={cardSettings.settings} onView={onView} reader={r => { if (r) readers.current.set(path, r); else readers.current.delete(path) }}
                   onActivate={() => activate(path)} onClose={() => closeHalf(path)} onEdit={change => changeNote(path, change)} />,
               ])}
             </div>
@@ -1269,7 +1271,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
             <Calendar expiries={expiries} vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} onDaily={d => void openToday(d)} onTick={tick} onOpenTask={openTask} onLesson={o => void openLesson(o)} onPlan={setPlanning} onNotice={setNotice} />
         )}
         {hashPath && !shown && <p className="empty muted">{vault.notes.size ? t`There is no note “${nameOf(hashPath)}” here.` : t`Loading notes…`}</p>}
-        {home && <Home onGoal={() => setSettingsAt('cards')} onSnippets={on('runbooks') && hasSnippets(vault.notes.values()) ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} focus={vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0} pins={pins} recent={recent} runs={[...vault.notes.values()].filter(n => runOf(n)?.running)} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: draw, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
+        {home && <Home onGoal={() => setSettingsAt('cards')} onSnippets={on('runbooks') && hasSnippets(vault.notes.values()) ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} hasCards={!!allCards?.total} focus={vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0} pins={pins} recent={recent} runs={[...vault.notes.values()].filter(n => runOf(n)?.running)} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: draw, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
           lessons={{ notes: toRepeat(lessonsToday, formatDate(new Date(), 'HH:mm')), onAsk: paths => askAi(repeatLessons(paths)), onCards: path => setDrafting({ path }), onOpen: path => open(path) }} onPlan={setPlanning} onReview={() => setReviewing(true)}
           onOpen={path => open(path)} onTick={tick} onOpenTask={openTask} onToday={() => void openToday()} />}
         </Crash>

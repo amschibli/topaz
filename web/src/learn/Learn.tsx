@@ -20,6 +20,7 @@ import { LessonsToday } from './LessonsToday.tsx'
 import { dueNotes } from './notes.ts'
 import { progressOf, type Plan } from './plans.ts'
 import { DAYS } from './week.ts'
+import { problemOf } from '../problem.ts'
 
 const WeekPlan = lazy(() => import('./WeekPlan.tsx').then(m => ({ default: m.WeekPlan })))
 const MissingLessons = lazy(() => import('./MissingLessons.tsx').then(m => ({ default: m.MissingLessons })))
@@ -215,7 +216,7 @@ function Learned({ onNote }: { onNote: (line: string) => Promise<void> }) {
   async function save() {
     if (!text.trim() || busy) return
     setBusy(true)
-    try { await onNote(learnedLine(text)); setText(''); setMessage({ text: t`Saved in today’s note.` }) } catch (e) { setMessage({ text: e instanceof Error ? e.message : t`Something went wrong`, error: true }) } finally { setBusy(false) }
+    try { await onNote(learnedLine(text)); setText(''); setMessage({ text: t`Saved in today’s note.` }) } catch (e) { setMessage({ text: problemOf(e), error: true }) } finally { setBusy(false) }
   }
   return (
     <section>

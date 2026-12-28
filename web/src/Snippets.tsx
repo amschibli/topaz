@@ -6,6 +6,7 @@ import { t } from './i18n.ts'
 import { nameOf } from './links.ts'
 import { findSnippets, type Snippet } from './snippets.ts'
 import type { Vault } from './vault.ts'
+import { problemOf } from './problem.ts'
 
 const languageName = (s: Snippet) => (s.inline ? t`In a sentence` : s.language ? languageOf(s.language)?.name ?? s.language : t`No language`)
 
@@ -29,7 +30,7 @@ export function Snippets({ vault, onOpen, onClose }: { vault: Vault; onOpen: (pa
   const copy = async (s: Snippet) => {
     setError('')
     if (placeholdersOf(s.text).length) return setFilling(s)
-    try { await toClipboard(s.text); setCopied(s) } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    try { await toClipboard(s.text); setCopied(s) } catch (e) { setError(problemOf(e)) }
   }
   useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(null), 1500); return () => clearTimeout(timer) }, [copied])
   const open = (s: Snippet) => { onClose(); onOpen(s.path, { from: s.from, to: s.from }) }

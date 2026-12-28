@@ -4,6 +4,7 @@ import { t } from './i18n.ts'
 import { isCanvas, nameOf } from './links.ts'
 import { PaneHead } from './Pane.tsx'
 import type { Vault } from './vault.ts'
+import { problemOf } from './problem.ts'
 
 const MAX = 5_000_000
 
@@ -47,7 +48,7 @@ function TablePane({ vault, path, active, half, onActivate, onClose }: Props) {
       const got = await res.text()
       if (got.length > MAX) throw new Error(t`This file is too large to show.`)
       if (!stop.signal.aborted) setText(got)
-    })().catch((e: Error) => { if (!stop.signal.aborted) setError(e.message) })
+    })().catch((e: Error) => { if (!stop.signal.aborted) setError(problemOf(e)) })
     return () => stop.abort()
   }, [url])
   return (

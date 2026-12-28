@@ -15,6 +15,7 @@ import { findIn, flow, GAP, keepSpot, marksIn, pageAt, pageName, readSpot, textO
 import { CardsMenu, MarksMenu, PageField, PickedBar, useZoom } from './parts.tsx'
 import { PdfPage } from './PdfPage.tsx'
 import { quadsOf, selectionOn } from './spots.ts'
+import { problemOf } from '../problem.ts'
 
 const NO_MARKS: Mark[] = []
 const NOTHING: Selection[] = []
@@ -66,7 +67,7 @@ export function PdfPane({ vault, texts, onText, dbName, path, active, half, targ
       leave = m.done
       const marking = await m.marking
       if (!gone) { setOpened({ ...o, marking }); setPassword(null) }
-    }).catch((e: Error) => { if (!gone) setError(e.message) })
+    }).catch((e: Error) => { if (!gone) setError(problemOf(e)) })
     // The file is needed until its last marks are saved.
     return () => { gone = true; void leave().finally(done) }
     // The path belongs to the address, and the texts are only told about it.

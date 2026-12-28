@@ -14,6 +14,7 @@ import { allowSpeaking, canListen, listen, Speaker, voiceLanguage } from '../voi
 import { BESIDE, CLOSE } from './beside.ts'
 import { dollarMath, render } from './markdown.ts'
 import { CLOZE, type Card, type Question } from './parse.ts'
+import { problemOf } from '../problem.ts'
 
 const IDEAS = [t`Explain this simply`, t`Why is this so?`, t`Give me an example`, t`Help me remember this`]
 const LIMIT = 30_000
@@ -109,7 +110,7 @@ export function AskAi({ q, card, text, first, talkNow, onClose, onAiSettings, on
       await api.chat({ front: forAi(plain(card.front)), back: forAi(plain(card.back)), title: nameOf(q.path), ...context }, history, aiStyle(!!onText),
         t => { got += t; setPartial(got); onText?.(got) }, stop.signal)
     } catch (e) {
-      if (!stop.signal.aborted) setError(e instanceof Error ? e.message : t`Something went wrong`)
+      if (!stop.signal.aborted) setError(problemOf(e))
     }
     running.current = null
     setPartial(null)
@@ -145,7 +146,7 @@ export function AskAi({ q, card, text, first, talkNow, onClose, onAiSettings, on
         if (!ok) { mouth?.cancel(); break }
         await mouth?.end()
       }
-    } catch (e) { if (!me.over) setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    } catch (e) { if (!me.over) setError(problemOf(e)) }
     if (talk.current === me) endTalk()
   }
 

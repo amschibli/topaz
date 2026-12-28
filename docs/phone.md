@@ -70,4 +70,4 @@ Then, in Topaz on the phone:
 | A warning about the certificate | The certificate is your own or out of date. Offline use needs one the phone trusts |
 | No **Install** in the menu | The address begins with `http://`, or a private tab is open |
 | The login does not stay | The address begins with `http://` |
-| "No connection to the server" although the page opens | The proxy asks for a password of its own, or blocks some addresses |
+| "Topaz cannot be reached at the moment" although the page opens | The proxy asks for a password of its own, or blocks some addresses |

@@ -12,6 +12,7 @@ import { nameOf } from '../links.ts'
 import { useSettings } from '../settings/store.ts'
 import { clock } from '../time.ts'
 import { DAYS, planWeek, secondsPerCard, todoOf, type Session, type Work } from './week.ts'
+import { problemOf } from '../problem.ts'
 
 const DATE = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 /** Events with this in their UID are from here, so a new plan can take their place. */
@@ -63,7 +64,7 @@ export function WeekPlan({ dbName, questions, notes, counts, day, onWork, onSett
     setBusy(true)
     setMessage(null)
     try { const text = await fn(); setMessage({ text: text + outbox.later }); setChoosing(false) } catch (e) {
-      setMessage({ error: true, text: e instanceof Error ? e.message : t`Something went wrong` })
+      setMessage({ error: true, text: problemOf(e) })
     }
     await reload()
     setBusy(false)

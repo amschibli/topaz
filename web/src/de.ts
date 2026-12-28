@@ -1,6 +1,5 @@
 /** German as written in Switzerland: always "ss", and quotation marks like «these». */
 export const de: Record<string, string> = {
-  'Something went wrong': 'Etwas ist schiefgelaufen',
   'Try again': 'Nochmals versuchen',
   'Your session ended. Log in again to keep saving.': 'Deine Sitzung ist abgelaufen. Melde dich wieder an, damit weiter gespeichert wird.',
   'Everything is tidy: no broken links, lonely notes or unused files.': 'Alles aufgeräumt: keine toten Links, einsamen Notizen oder unbenutzten Dateien.',
@@ -1714,7 +1713,6 @@ export const de: Record<string, string> = {
   Applied: 'Übernommen',
   'Not applied': 'Nicht übernommen',
   Undone: 'Rückgängig gemacht',
-  'No connection to the server': 'Keine Verbindung zum Server',
   'OpenAI or compatible': 'OpenAI oder kompatibel',
   'The connection broke off': 'Die Verbindung ist abgebrochen',
   'Properties. Choose them to edit the text, or open the details': 'Eigenschaften. Wähle sie an, um den Text zu bearbeiten, oder öffne die Details',
@@ -2290,7 +2288,6 @@ export const de: Record<string, string> = {
   'The board has just changed. Try again': 'Das Board hat sich gerade geändert. Versuche es nochmals',
   'This note no longer exists': 'Diese Notiz gibt es nicht mehr',
   'A note with this name already exists': 'Eine Notiz mit diesem Namen gibt es schon',
-  'Sync failed': 'Synchronisieren fehlgeschlagen',
   'Topaz may not use the microphone. Allow it in the settings of the browser for this page': 'Topaz darf das Mikrofon nicht verwenden. Erlaube es in den Einstellungen des Browsers für diese Seite',
   'This browser does not allow speech recognition here': 'Dieser Browser erlaubt hier keine Spracherkennung',
   'No microphone was found': 'Es wurde kein Mikrofon gefunden',
@@ -2534,6 +2531,15 @@ export const de: Record<string, string> = {
   "Shows only notes, flashcards and your calendar, with few buttons and settings. Nothing is deleted, and you can switch it off at any time.": "Zeigt nur Notizen, Karteikarten und deinen Kalender, mit wenigen Knöpfen und Einstellungen. Nichts wird gelöscht, und du kannst ihn jederzeit ausschalten.",
   "Show more settings": "Mehr anzeigen",
   "Show fewer settings": "Weniger anzeigen",
+  'That did not work. Try again.': 'Das hat nicht geklappt. Versuche es nochmals.',
+  'That did not work. Try again. If it keeps happening, load Topaz again.': 'Das hat nicht geklappt. Versuche es nochmals. Wenn es wieder passiert, lade Topaz neu.',
+  'This device has no room left. Delete something you no longer need, then try again.': 'Auf diesem Gerät ist kein Platz mehr. Lösche etwas, das du nicht mehr brauchst, und versuche es nochmals.',
+  'The browser does not allow this. Allow it in the settings of the browser for this page, then try again.': 'Der Browser erlaubt das nicht. Erlaube es in den Einstellungen des Browsers für diese Seite und versuche es nochmals.',
+  'Nothing was found. Check whether the device or the file is there, then try again.': 'Es wurde nichts gefunden. Prüfe, ob das Gerät oder die Datei da ist, und versuche es nochmals.',
+  'Topaz cannot be reached at the moment. Check your connection and try again.': 'Topaz ist gerade nicht erreichbar. Prüfe deine Verbindung und versuche es nochmals.',
+  'This is too large.': 'Das ist zu gross.',
+  'Flashcard. Choose it to change the text': 'Karteikarte. Wähle sie, um den Text zu ändern',
+  'Is asked in both directions': 'Wird in beide Richtungen gefragt',
 }
 
 /** Messages of the server, which only knows English. */
@@ -2621,8 +2627,7 @@ export const deServer: Record<string, string> = {
   "This device is not registered for reminders any more. Turn them on again": "Dieses Gerät ist nicht mehr für Erinnerungen angemeldet. Schalte sie nochmals ein",
   "The server cannot reach the push service. Allow it outgoing HTTPS to {0}": "Der Server erreicht den Push-Dienst nicht. Erlaube ihm ausgehendes HTTPS zu {0}",
   "The push service refused the message": "Der Push-Dienst hat die Nachricht abgelehnt",
-  'Something went wrong on the server': 'Auf dem Server ist etwas schiefgelaufen',
-  'Something went wrong': 'Etwas ist schiefgelaufen',
+  'Something went wrong on the server. Try again in a moment': 'Auf dem Server ist etwas schiefgelaufen. Versuche es gleich nochmals',
   'The file keeps changing on the server. Try again in a moment': 'Die Datei ändert sich auf dem Server ständig. Versuche es gleich nochmals',
   'Could not create a conflict copy': 'Es konnte keine Konfliktkopie angelegt werden',
   "The calendars are on another server. Enter this address instead: {0}{1}": "Die Kalender liegen auf einem anderen Server. Gib stattdessen diese Adresse ein: {0}{1}",

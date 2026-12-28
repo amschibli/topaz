@@ -1,4 +1,5 @@
 import { t } from '../i18n.ts'
+import { problemOf } from '../problem.ts'
 
 /** Obsidian names recordings in the same way. Both apps show a .webm with this name as sound. */
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -146,7 +147,7 @@ export class Recorder {
     } catch (e) {
       const i = this.#info ?? await this.#store.info().catch(() => undefined)
       this.#info = null
-      this.#set({ status: 'idle', lost: i ? { started: i.started, seconds: i.seconds, note: i.note } : null, problem: e instanceof Error ? e.message : t`Something went wrong` })
+      this.#set({ status: 'idle', lost: i ? { started: i.started, seconds: i.seconds, note: i.note } : null, problem: problemOf(e) })
     }
   }
   async discard() {

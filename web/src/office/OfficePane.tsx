@@ -12,6 +12,7 @@ import { openOffice, type Office } from './read.ts'
 import { SlideView, WordPart, type PictureUrl } from './show.tsx'
 import { slideText } from './slides.ts'
 import { partText } from './word.ts'
+import { problemOf } from '../problem.ts'
 
 const ZOOM = [0.5, 4] as const
 /** Wider than this, a slide is hard to look at on a large screen. */
@@ -50,7 +51,7 @@ export function OfficePane({ vault, path, active, half, onActivate, onClose, ...
       if (!res?.ok) throw new Error(t`This file could not be loaded.`)
       const opened = await openOffice(path, await res.blob())
       if (!stop.signal.aborted) setOffice(opened)
-    })().catch((e: Error) => { if (!stop.signal.aborted) setError(e.message) })
+    })().catch((e: Error) => { if (!stop.signal.aborted) setError(problemOf(e)) })
     return () => stop.abort()
   }, [url, path])
   return (

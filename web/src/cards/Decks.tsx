@@ -22,6 +22,7 @@ import { UntaggedCards } from './UntaggedCards.tsx'
 import { WeakTopics } from './WeakTopics.tsx'
 import { canSpeak } from '../voice.ts'
 import type { CardConfig } from './useCardSettings.ts'
+import { problemOf } from '../problem.ts'
 
 
 const IMPORTING = t`Importing…`
@@ -61,7 +62,7 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
   async function run(label: string, fn: () => Promise<string>) {
     setBusy(label)
     setMessage(null)
-    try { setMessage({ text: await fn() }) } catch (e) { setMessage({ text: e instanceof Error ? e.message : t`Something went wrong`, error: true }) } finally { setBusy('') }
+    try { setMessage({ text: await fn() }) } catch (e) { setMessage({ text: problemOf(e), error: true }) } finally { setBusy('') }
   }
   const importDeck = (f: File) => run(IMPORTING, async () => {
     const { notes, media, missingMedia } = await api.importDeck(f, (done, total) => setBusy(t`Importing file ${done} of ${total}…`))

@@ -10,6 +10,7 @@ import type { Item } from './deck.ts'
 import { DraftList, type Draft } from './DraftCards.tsx'
 import { askAbout, replaceQuestion } from './improve.ts'
 import type { CardSettings } from './settings.ts'
+import { problemOf } from '../problem.ts'
 
 interface Props {
   vault: Vault; item: Item; settings: CardSettings
@@ -38,7 +39,7 @@ export function ImproveCard({ vault, item, settings, onClose, onAiSettings, onDo
       e => {
         if (stop.signal.aborted) return
         setNoAi(e instanceof ApiError && e.status === 409)
-        setError(e instanceof Error ? e.message : t`Something went wrong`)
+        setError(problemOf(e))
       })
     return () => stop.abort()
     // Asks once per dialog.
@@ -52,7 +53,7 @@ export function ImproveCard({ vault, item, settings, onClose, onAiSettings, onDo
       vault.update(q.path, () => after)
       onDone(chosen.length, before!, after)
       onClose()
-    } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    } catch (e) { setError(problemOf(e)) }
   }
   return (
     <dialog ref={ref} className="wide" onClose={onClose}>

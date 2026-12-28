@@ -8,10 +8,11 @@ import type { Settings } from '../settings/schema.ts'
 import type { Tabs } from '../tabs.ts'
 import type { VaultSettings } from '../vaultSettings.ts'
 import type { Vault } from '../vault.ts'
+import { problemOf } from '../problem.ts'
 
 /** The server takes no larger ones. */
 export const MAX_FILE = 200 * 1024 * 1024
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : t`Something went wrong`)
+export const errorText = (e: unknown) => problemOf(e)
 
 export type Ask = { title: string; label: string; value: string; submit: string; /** Any text is fine, also none. */ free?: boolean; run: (value: string) => Promise<void> | void }
 export type Notice = { text: string; /** Only good to know, so it goes away by itself. */ brief?: boolean; action?: { label: string; run: () => void } }

@@ -6,6 +6,7 @@ import { erased, forceOf, GAP, heightOf, PAPER_INK, paperPath, PAPERS, partsOf, 
 import { KEY, keptChoices, lastPaper } from './paper.ts'
 import { areaOf, changed as moved, chosen, moveBy, sizeTo, transformOf, type Area, type Change } from './select.ts'
 import { isStraight, shapePoints, SHAPES, type Shape } from './shapes.ts'
+import { problemOf } from '../problem.ts'
 
 type Tool = 'pen' | 'marker' | 'erase' | 'select' | 'shape'
 interface Tools {
@@ -315,7 +316,7 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onTex
     if (!changed || (!existing && !drawing.strokes.length)) { onClose(); return true }
     setBusy(true)
     setError('')
-    try { await onSave(newest.current); onClose(); return true } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`); setBusy(false) }
+    try { await onSave(newest.current); onClose(); return true } catch (e) { setError(problemOf(e)); setBusy(false) }
   }
   const discard = () => { if (!changed || confirm(existing ? t`Leave the drawing as it was before?` : t`Throw this drawing away?`)) onClose() }
   const remove = () => { if (changed && !confirm(t`Delete the drawing, with what you have just changed?`)) return; onRemove(); onClose() }

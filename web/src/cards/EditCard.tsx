@@ -5,6 +5,7 @@ import type { Vault } from '../vault.ts'
 import { editCard, fieldsOf } from './edit.ts'
 import type { Question } from './parse.ts'
 import type { CardSettings } from './settings.ts'
+import { problemOf } from '../problem.ts'
 
 /** Corrects a card without leaving the round. */
 export function EditCard({ vault, q, settings, onClose, onDone }: { vault: Vault; q: Question; settings: CardSettings; onClose: () => void; onDone: (now: Question, was: (number | null)[]) => void }) {
@@ -20,7 +21,7 @@ export function EditCard({ vault, q, settings, onClose, onDone }: { vault: Vault
       vault.update(q.path, () => done.text)
       onDone(done.q, done.was)
       onClose()
-    } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    } catch (e) { setError(problemOf(e)) }
   }
   const area = (label: string, value: string, change: (v: string) => void, focus = false) => (
     <label>{label}<textarea rows={Math.min(8, Math.max(2, value.split('\n').length + 1))} value={value} autoFocus={focus} onChange={e => change(e.target.value)}

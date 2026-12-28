@@ -3,6 +3,7 @@ import { api } from '../api.ts'
 import { t } from '../i18n.ts'
 import { desktop } from '../desktop.ts'
 import { pushRegistration, refreshPush, turnOff, turnOn, usePush } from './push.ts'
+import { problemOf } from '../problem.ts'
 
 export function ReminderDevice({ dbName }: { dbName: string }) {
   const push = usePush()
@@ -12,11 +13,11 @@ export function ReminderDevice({ dbName }: { dbName: string }) {
   const run = async (fn: () => Promise<string>) => {
     setBusy(true)
     setMessage(null)
-    try { setMessage({ text: await fn() }) } catch (e) { setMessage({ text: e instanceof Error ? e.message : t`Something went wrong`, error: true }) } finally { setBusy(false) }
+    try { setMessage({ text: await fn() }) } catch (e) { setMessage({ text: problemOf(e), error: true }) } finally { setBusy(false) }
   }
   useEffect(() => {
     void pushRegistration().then(r => setPossible(!!desktop || !!r))
-    refreshPush().catch(e => setMessage({ text: (e as Error).message, error: true }))
+    refreshPush().catch(e => setMessage({ text: problemOf(e), error: true }))
   }, [])
   return (
     <section>

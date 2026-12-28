@@ -1,6 +1,7 @@
 import { t } from '../i18n.ts'
 import { useEffect, useState } from 'react'
 import { AI_NAMES as NAMES, aiName, api, type AiForm, type AiProvider as Provider, type AiStatus, type SavedAi } from '../api.ts'
+import { problemOf } from '../problem.ts'
 
 /** Stands for a server that is not saved yet. */
 const NEW = 'new'
@@ -13,7 +14,7 @@ export function AiProvider() {
   const [models, setModels] = useState<string[]>([])
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
-  const fail = (e: unknown) => setMessage({ text: e instanceof Error ? e.message : t`Something went wrong`, error: true })
+  const fail = (e: unknown) => setMessage({ text: problemOf(e), error: true })
 
   useEffect(() => {
     api.ai().then(s => {

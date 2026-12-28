@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fillCode, placeholdersOf, toClipboard } from './clipboard.ts'
 import { t } from './i18n.ts'
 import { readProperties } from './properties.ts'
+import { problemOf } from './problem.ts'
 
 /** What was typed for each note. Only in memory, because it may be a password. */
 const typed = new Map<string, Record<string, string>>()
@@ -25,7 +26,7 @@ export function Fill({ code, path, text, onDone }: { code: string; path: string;
   const copied = useRef(false)
   useEffect(() => { ref.current?.showModal() }, [])
   async function copy(result: string) {
-    try { await toClipboard(result) } catch (e) { return setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    try { await toClipboard(result) } catch (e) { return setError(problemOf(e)) }
     copied.current = true
     ref.current?.close()
   }

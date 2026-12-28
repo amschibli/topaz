@@ -4,6 +4,7 @@ import { forgetShared, takeShared, type Draft } from './capture.ts'
 import { t } from './i18n.ts'
 import { mediaKind, nameOf } from './links.ts'
 import { fileSize } from './settings/OfflineFiles.tsx'
+import { problemOf } from './problem.ts'
 
 /** Kept here so that nothing gets lost when another page is opened. */
 export class DraftStore {
@@ -71,7 +72,7 @@ export function QuickNote({ draft, into, onSave, onPickNote, onRecord, onDraw }:
       draft.set({ text: '', files: left })
       setMessage(problem ? { text: problem, error: true } : { text: t`Saved in ${place}.` })
       if (!problem) setTarget(null)
-    } catch (e) { setMessage({ text: e instanceof Error ? e.message : t`Something went wrong`, error: true }) } finally { setBusy(false) }
+    } catch (e) { setMessage({ text: problemOf(e), error: true }) } finally { setBusy(false) }
   }
   const failed = draft.failed ? t`This device has not enough space for what was shared.` : ''
   return (

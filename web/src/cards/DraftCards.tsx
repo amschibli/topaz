@@ -9,6 +9,7 @@ import { withoutSchedules } from './AskAi.tsx'
 import { appendCards, cardText } from './convert.ts'
 import { parseNote } from './parse.ts'
 import type { CardConfig } from './useCardSettings.ts'
+import { problemOf } from '../problem.ts'
 
 export interface Draft { front: string; back: string; use: boolean; source?: number | null }
 /** Text from a PDF, with the link that leads back to it. */
@@ -53,7 +54,7 @@ export function DraftCards({ vault, path, passages, config, onClose, onAiSetting
       e => {
         if (stop.signal.aborted) return
         setNoAi(e instanceof ApiError && e.status === 409)
-        setError(e instanceof Error ? e.message : t`Something went wrong`)
+        setError(problemOf(e))
       })
     return () => stop.abort()
     // Asks once per dialog, not again whenever the note changes.
@@ -72,7 +73,7 @@ export function DraftCards({ vault, path, passages, config, onClose, onAiSetting
       else vault.create(path, text)
       onAdded(texts.length)
       onClose()
-    } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    } catch (e) { setError(problemOf(e)) }
   }
 
   return (

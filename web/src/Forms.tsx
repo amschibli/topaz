@@ -5,6 +5,7 @@ import { api } from './api.ts'
 import { desktop } from './desktop.ts'
 import { loginWithPasskey, passkeysPossible } from './passkeys.ts'
 import { Unencrypted } from './settings/Unencrypted.tsx'
+import { problemOf } from './problem.ts'
 
 function Form(p: { title: string; intro: ReactNode; submit: string; children: ReactNode; /** Another way than filling in the form. */ other?: { label: string; run: () => Promise<unknown> }; onSubmit: (f: Record<string, string>) => Promise<unknown>; onDone: () => void; onCancel?: () => void }) {
   const [error, setError] = useState('')
@@ -21,7 +22,7 @@ function Form(p: { title: string; intro: ReactNode; submit: string; children: Re
       await fn()
       p.onDone()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Something went wrong`)
+      setError(problemOf(err))
     } finally { setBusy(false) }
   }
   return (
@@ -76,7 +77,7 @@ export function Invite({ secret, onDone }: { secret: string; onDone: () => void 
       // The notes of someone else would stay on this device.
       if (s.state === 'ready') return setState({ problem: t`You are logged in as ${s.username} here. Log out first, or open the link in a private window.` })
       setState(await api.invite(secret))
-    })().catch(e => setState({ problem: e instanceof Error ? e.message : t`Something went wrong` }))
+    })().catch(e => setState({ problem: problemOf(e) }))
   }, [secret])
   if (!state) return <main className="gate" />
   if ('problem' in state) return <main className="gate"><div className="card"><p role="alert">{state.problem}</p><button className="primary" onClick={onDone}>{t`Open Topaz`}</button></div></main>

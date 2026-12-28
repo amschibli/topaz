@@ -8,6 +8,7 @@ import { boxesOf, type Box } from './occlusion.ts'
 import { putBoxes } from './occlusionEdit.ts'
 import { locate, parseNote, type Question } from './parse.ts'
 import type { CardConfig } from './useCardSettings.ts'
+import { problemOf } from '../problem.ts'
 
 interface Props { vault: Vault; path: string; config: CardConfig; onClose: () => void; onSaved: (n: number) => void }
 type Shape = Box & { id: number }
@@ -102,7 +103,7 @@ export function OcclusionDialog({ vault, path, config, onClose, onSaved }: Props
       vault.update(path, () => putBoxes(path, text, now, target, boxes, s))
       onSaved(boxes.length)
       onClose()
-    } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    } catch (e) { setError(problemOf(e)) }
   }
   const file = pictures.find(p => p.target === target)?.file
   return (

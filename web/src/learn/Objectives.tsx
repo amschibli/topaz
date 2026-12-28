@@ -10,6 +10,7 @@ import type { Vault } from '../vault.ts'
 import { ChooseNotes, ChosenNotes, sizeOf, useNotesFrom, useSources, type PickNote, type Start } from './NotesFrom.tsx'
 import { goalsIn, MOST_GOALS, objectivesText, ORDER, resultsOf, TITLES, type Result } from './objectives.ts'
 import { MOST, summaryPath, type Source } from './summary.ts'
+import { problemOf } from '../problem.ts'
 
 interface Props {
   vault: Vault
@@ -57,7 +58,7 @@ export function Objectives({ vault, texts, cards, day, templates, start, onPick,
     } catch (e) {
       if (stop.signal.aborted) return
       setNoAi(e instanceof ApiError && e.status === 409)
-      setError(e instanceof Error ? e.message : t`Something went wrong`)
+      setError(problemOf(e))
     } finally { setBusy(null) }
   }
   function save() {
@@ -65,7 +66,7 @@ export function Objectives({ vault, texts, cards, day, templates, start, onPick,
     const problem = pathProblem(at) ?? ([...vault.notes.keys()].some(k => k.toLowerCase() === at.toLowerCase()) ? t`There is a note with this name already` : null)
     if (problem) return setError(problem)
     const about = t`Compared by the AI with ${notes} of my notes, ${new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${day}T12:00`))}`
-    try { vault.create(at, objectivesText(title, results!, { about, tasks })) } catch (e) { return setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    try { vault.create(at, objectivesText(title, results!, { about, tasks })) } catch (e) { return setError(problemOf(e)) }
     onClose()
     onOpen(at)
   }

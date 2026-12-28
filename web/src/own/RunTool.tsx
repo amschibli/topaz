@@ -9,6 +9,7 @@ import { t, translateMessage } from '../i18n.ts'
 import { nameOf } from '../links.ts'
 import { hostOf } from './mcp.ts'
 import { asBlock, questionsOf, taskIn, valuesFor, type OwnTool, type Spot, type ToolAnswer } from './ownTools.ts'
+import { problemOf } from '../problem.ts'
 
 /** Where a tool was started. `spot` is missing if the answer cannot go into that note. */
 export interface Source { path: string | null; text: string; selection: string; spot: Spot | null }
@@ -48,7 +49,7 @@ export function RunTool({ tools, start, source, onPlace, onTask, onNote, onSetti
         id: x.id, input, ...(x.gets !== 'nothing' && source.selection.trim() && { selection: source.selection }),
         ...(x.gets === 'note' && source.path !== null && { note: { name: source.path.replace(/\.md$/i, ''), text: source.text } }),
       }, stop.signal))
-    } catch (e) { if (!stop.signal.aborted) setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    } catch (e) { if (!stop.signal.aborted) setError(problemOf(e)) }
     if (running.current === stop) { running.current = null; setBusy(false) }
   }
   const choose = (x: OwnTool) => {
@@ -108,7 +109,7 @@ export function RunTool({ tools, start, source, onPlace, onTask, onNote, onSetti
               {source.spot && <button type="button" onClick={() => { close(); onPlace('below', asBlock(answer!)) }}>{source.spot.text ? t`Insert below` : t`Insert into the note`}</button>}
               <button type="button" onClick={() => onTask(taskIn(answer!), close)}>{t`As a task`}</button>
               <button type="button" onClick={() => onNote((answer!.title ? `# ${answer!.title}\n\n` : '') + asBlock(answer!), close)}>{t`As a note`}</button>
-              <button type="button" onClick={() => toClipboard(text).then(() => setCopied(true), e => setError(e instanceof Error ? e.message : t`Something went wrong`))}>{copied ? t`Copied` : t`Copy`}</button>
+              <button type="button" onClick={() => toClipboard(text).then(() => setCopied(true), e => setError(problemOf(e)))}>{copied ? t`Copied` : t`Copy`}</button>
             </div>
           )}
           <div className="actions">

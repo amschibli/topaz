@@ -5,6 +5,7 @@ import { render } from '../cards/markdown.ts'
 import { Html } from '../Html.tsx'
 import type { Vault } from '../vault.ts'
 import { addCard, changeCard, moveCard, readBoard, removeCard, type Card, type CardRef } from './board.ts'
+import { problemOf } from '../problem.ts'
 
 export function Board({ vault, path, onEdit }: { vault: Vault; path: string; onEdit: (change: (text: string) => string) => void }) {
   const text = vault.notes.get(path)?.text ?? ''
@@ -17,7 +18,7 @@ export function Board({ vault, path, onEdit }: { vault: Vault; path: string; onE
 
   const run = (change: (text: string) => string) => {
     setError('')
-    try { const next = change(vault.notes.get(path)!.text); onEdit(() => next) } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`) }
+    try { const next = change(vault.notes.get(path)!.text); onEdit(() => next) } catch (e) { setError(problemOf(e)) }
   }
   const links = {
     note: (t: string) => { const p = vault.links.resolve(t, path); return p && '#/' + p.split('/').map(encodeURIComponent).join('/') },

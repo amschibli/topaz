@@ -7,8 +7,9 @@ import { folderOf, nameOf } from './links.ts'
 import { fileSize } from './settings/OfflineFiles.tsx'
 import type { Vault } from './vault.ts'
 import { when } from './when.ts'
+import { problemOf } from './problem.ts'
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : t`Something went wrong`)
+const errorText = (e: unknown) => problemOf(e)
 const plain = (s: string) => s.replaceAll('\r\n', '\n')
 
 /** Earlier versions of a note, compared with the note as it is now. */

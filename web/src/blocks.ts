@@ -4,6 +4,7 @@ import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '
 import { findMathSpans } from './cards/math.ts'
 import { searchPanelOpen } from '@codemirror/search'
 import { findTables } from './table.ts'
+import { cardsOf } from './simple/cards.ts'
 import { followInside, linkHost } from './wikilinks.ts'
 import { frontmatterEnd, isUntouched, justOpened } from './livePreview.ts'
 import { readProperties } from './properties.ts'
@@ -31,8 +32,29 @@ function propertyLine(code: string): HTMLElement {
   return el
 }
 
+/** A flashcard with its question above its answer. */
+function showCard(code: string, html: (text: string) => string): HTMLElement {
+  const { front, back, both } = JSON.parse(code) as { front: string; back: string; both: boolean }
+  // Around it, because the editor has to know its margin.
+  const box = document.createElement('div')
+  box.className = 'note-card'
+  const card = document.createElement('div')
+  card.setAttribute('role', 'group')
+  card.setAttribute('aria-label', t`Flashcard`)
+  card.title = t`Flashcard. Choose it to change the text`
+  for (const text of [front, back]) {
+    const side = document.createElement('div')
+    side.className = 'md'
+    side.innerHTML = html(text)
+    card.append(side)
+  }
+  if (both) card.append(Object.assign(document.createElement('small'), { textContent: t`Is asked in both directions` }))
+  box.append(card)
+  return box
+}
+
 /** Formulas and diagrams in the editor. They turn into their source when the cursor is in them. */
-interface Rich { from: number; to: number; kind: 'math' | 'display' | 'diagram' | 'properties' | 'table' | 'query' | 'base'; code: string; block: boolean }
+interface Rich { from: number; to: number; kind: 'math' | 'display' | 'diagram' | 'properties' | 'table' | 'query' | 'base' | 'card'; code: string; block: boolean }
 
 class RichWidget extends WidgetType {
   rich: Rich
@@ -41,10 +63,13 @@ class RichWidget extends WidgetType {
   toDOM(view: EditorView) {
     const { kind, code, block } = this.rich
     if (kind === 'properties') return propertyLine(code)
-    if (kind === 'table') {
-      const box = document.createElement('div')
-      box.className = 'md table-block'
-      box.innerHTML = view.state.facet(linkHost)?.html(code) ?? ''
+    if (kind === 'table' || kind === 'card') {
+      const html = (text: string) => view.state.facet(linkHost)?.html(text) ?? ''
+      const box = kind === 'card' ? showCard(code, html) : document.createElement('div')
+      if (kind === 'table') {
+        box.className = 'md table-block'
+        box.innerHTML = html(code)
+      }
       void enrich(box, false)
       followInside(box)
       for (const img of box.querySelectorAll('img')) img.addEventListener('load', () => view.requestMeasure())
@@ -99,7 +124,9 @@ export function findRich(state: EditorState): Rich[] {
       if (m[3]!.trim()) out.push({ from: m.index, to: m.index + m[0].length, kind: ({ query: 'query', base: 'base' } as const)[m[2]!.toLowerCase()] ?? 'diagram', code: m[3]!, block: true })
     }
   }
-  return out.sort((a, b) => a.from - b.from)
+  for (const c of cardsOf(state)) if (c.sides) out.push({ from: c.from, to: c.to, kind: 'card', code: JSON.stringify(c.sides), block: true })
+  // Of two that start together, the longer one contains the other.
+  return out.sort((a, b) => a.from - b.from || b.to - a.to)
 }
 
 interface Value { rich: Rich[]; focused: boolean; deco: DecorationSet }
@@ -125,6 +152,7 @@ const field = StateField.define<Value>({
     let { focused } = v
     for (const e of tr.effects) if (e.is(setFocus)) focused = e.value
     const switched = tr.startState.facet(compactProperties) !== tr.state.facet(compactProperties) || searchPanelOpen(tr.startState) !== searchPanelOpen(tr.state)
+      || cardsOf(tr.startState) !== cardsOf(tr.state)
     if (!tr.docChanged && !tr.selection && !switched && focused === v.focused && !tr.effects.some(e => e.is(justOpened))) return v
     const rich = tr.docChanged || switched ? findRich(tr.state) : v.rich
     return rich.length ? build(tr.state, rich, focused) : { rich, focused, deco: Decoration.none }

@@ -10,6 +10,7 @@ import { freeDays } from './free.ts'
 import { freeText } from './freeText.ts'
 import { hiddenCalendars } from './hidden.ts'
 import { occurrencesOf, useCalendar } from './useCalendar.ts'
+import { problemOf } from '../problem.ts'
 
 const DATE = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' })
 const DAY = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' })
@@ -49,7 +50,7 @@ export function FreeDialog({ dbName, onClose }: { dbName: string; onClose: () =>
 
   return (
     <dialog ref={ref} className="free-times" onClose={onClose}>
-      <form onSubmit={async e => { e.preventDefault(); try { await toClipboard(edited ?? text); setMessage(t`Copied.`) } catch (x) { setMessage((x as Error).message) } }}>
+      <form onSubmit={async e => { e.preventDefault(); try { await toClipboard(edited ?? text); setMessage(t`Copied.`) } catch (x) { setMessage(problemOf(x)) } }}>
         <h2>{t`When am I free?`}</h2>
         <div className="pair">
           <label>{t`Days`}<select value={range} autoFocus onChange={e => setRange(e.target.value as Range)}>{RANGES.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label>

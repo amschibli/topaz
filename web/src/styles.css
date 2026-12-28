@@ -1948,6 +1948,15 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .new-card textarea { font-weight: 400; }
 .more-settings { margin: 8px 12px; }
 .workspace.simple aside .new { margin-bottom: 6px; }
+.note-card { contain: inline-size; padding: 5px 0; white-space: normal; cursor: text; }
+.note-card > div { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; background: var(--raised); overflow: hidden; }
+.note-card > div:hover { border-color: var(--accent); }
+.note-card .md { padding: 9px 14px; }
+.note-card .md:first-child { font-weight: 600; }
+.note-card .md + .md { border-top: 1px dashed var(--line); }
+.note-card .md > :first-child { margin-top: 0; }
+.note-card .md > :last-child { margin-bottom: 0; }
+.note-card small { display: block; padding: 0 14px 8px; color: var(--muted); }
 .md-schedule, .md-schedule * { font-size: 9px; opacity: .55; }
 @media (min-width: 721px) { .packs { grid-template-columns: 1fr 1fr; } }
 .settings.few .beyond-simple { display: none; }

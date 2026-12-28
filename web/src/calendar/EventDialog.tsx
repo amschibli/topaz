@@ -6,6 +6,7 @@ import { settings } from '../settings/store.ts'
 import { readQuick } from './quick.ts'
 import { eventsChanged, outbox } from './outbox.ts'
 import { createEvent, formOf, isFirst, removeEvent, splitEvent, updateEvent, type EventForm, type Occurrence, type Repeat, type Scope } from './events.ts'
+import { problemOf } from '../problem.ts'
 
 interface Props {
   calendars: CalendarInfo[]
@@ -77,7 +78,7 @@ export function EventDialog({ calendars, occurrence: o, day, fill, onClose, onSa
         await onSaved(t`This event was changed elsewhere in the meantime, so your change was not saved. Here is the current version.`)
         return onClose()
       }
-      setError(e instanceof Error ? e.message : t`Something went wrong`)
+      setError(problemOf(e))
       setBusy(false)
     }
   }

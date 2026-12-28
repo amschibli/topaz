@@ -9,6 +9,7 @@ import { Pick } from './Pick.tsx'
 import { mergeNotes, nameFrom, sectionPart, type Part } from './reshape.ts'
 import { isBoard } from './tasks/board.ts'
 import type { Vault } from './vault.ts'
+import { problemOf } from './problem.ts'
 
 const freeName = (vault: Vault, folder: string, name: string) => {
   const taken = new Set([...vault.notes.keys()].map(p => p.toLowerCase()))
@@ -33,7 +34,7 @@ export function SplitDialog({ vault, path, selected, settings, onSplit, onClose 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const name = (typed ?? suggested).trim().replace(/^\/+|\/+$/g, '').replace(/\.md$/i, '')
-    try { onSplit(text, part, name + '.md'); ref.current!.close() } catch (x) { setError(x instanceof Error ? x.message : t`Something went wrong`) }
+    try { onSplit(text, part, name + '.md'); ref.current!.close() } catch (x) { setError(problemOf(x)) }
   }
   return (
     <dialog ref={ref} className="reshape" aria-label={t`Make a part a note of its own`} onClose={onClose}>
@@ -70,7 +71,7 @@ export function MergeDialog({ vault, start, settings, onMerge, onClose }: { vaul
   const [before, after] = useMemo(() => (paths.length > 1 && paths.every(p => vault.notes.has(p)) ? mergeNotes(vault.notes, vault.files.keys(), paths, settings).cards : [0, 0]), [vault, paths, settings])
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    try { onMerge(paths); ref.current!.close() } catch (x) { setError(x instanceof Error ? x.message : t`Something went wrong`) }
+    try { onMerge(paths); ref.current!.close() } catch (x) { setError(problemOf(x)) }
   }
   return (
     <dialog ref={ref} className="reshape" aria-label={t`Merge notes`} onClose={e => { if (e.target === ref.current) onClose() }}>

@@ -7,6 +7,7 @@ import type { Vault } from '../vault.ts'
 import { fillBook, finish } from './book.ts'
 import { picturesOf } from './pictures.ts'
 import { wordFile } from './word.ts'
+import { problemOf } from '../problem.ts'
 
 /** Which notes go into the document, in what order, and as what kind of file. */
 export function BookDialog({ vault, start, tags, onDone, onClose }: { vault: Vault; start: { title: string; paths: string[] }; tags: string[]; onDone: (text: string) => void; onClose: () => void }) {
@@ -60,7 +61,7 @@ export function BookDialog({ vault, start, tags, onDone, onClose }: { vault: Vau
       document.body.classList.add('printing-book')
       ref.current!.close()
       print()
-    } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`) } finally {
+    } catch (e) { setError(problemOf(e)) } finally {
       if (!printing) root.remove()
       setBusy(false)
     }

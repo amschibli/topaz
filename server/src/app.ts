@@ -139,7 +139,7 @@ export async function buildApp(opts: AppOptions) {
     }
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: err.message })
     req.log.error(err)
-    return reply.code(500).send({ error: 'Something went wrong on the server' })
+    return reply.code(500).send({ error: 'Something went wrong on the server. Try again in a moment' })
   })
 
   const currentUser = (req: FastifyRequest): User | null => {

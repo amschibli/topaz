@@ -14,6 +14,7 @@ import { freeDays, gapsIn, MIN, roundUp, type Span } from './free.ts'
 import { outbox } from './outbox.ts'
 import { planTask } from './taskTime.ts'
 import { occurrencesOf, useCalendar } from './useCalendar.ts'
+import { problemOf } from '../problem.ts'
 
 const DATE = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const LENGTH = 'topaz-task-length'
@@ -22,7 +23,7 @@ const LENGTHS = [15, 30, 45, 60, 90, 120, 180]
 export const taskLength = () => { const n = Number(localStorage.getItem(LENGTH)); return LENGTHS.includes(n) ? n : 30 }
 export const calendarFor = (calendars: CalendarInfo[]) => { const w = calendars.filter(c => c.writable); return w.find(c => c.id === localStorage.getItem(LAST)) ?? w[0] ?? null }
 export const whenText = (start: Date) => t`${DATE.format(Date.parse(dayKey(start)))}, ${clock(start)}`
-export const problemText = (e: unknown) => (e instanceof ApiError && e.status === 409 ? t`This event was changed elsewhere in the meantime. Try again.` : e instanceof Error ? e.message : t`Something went wrong`)
+export const problemText = (e: unknown) => (e instanceof ApiError && e.status === 409 ? t`This event was changed elsewhere in the meantime. Try again.` : problemOf(e))
 /** Plans it and says so, with a way back. */
 export async function planNow(task: Task, start: Date, end: Date, calendar: string, onNotice: (n: Notice) => void) {
   const undo = await planTask(task, start, end, calendar)

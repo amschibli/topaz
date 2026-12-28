@@ -6,6 +6,7 @@ import { t } from '../i18n.ts'
 import { nameOf } from '../links.ts'
 import { readProperties, splitFrontmatter } from '../properties.ts'
 import type { Vault } from '../vault.ts'
+import { problemOf } from '../problem.ts'
 
 interface Item { use: boolean; text: string; who?: string; due?: string }
 type Kind = keyof Minutes
@@ -49,7 +50,7 @@ export function MinutesDialog({ vault, path, today, silent, onWriteOut, onInsert
     } catch (e) {
       if (stop.signal.aborted) return
       setNoAi(e instanceof ApiError && e.status === 409)
-      setError(e instanceof Error ? e.message : t`Something went wrong`)
+      setError(problemOf(e))
     } finally { setBusy(null) }
   }
   const change = (kind: Kind, i: number, c: Partial<Item>) => setItems(old => ({ ...old!, [kind]: old![kind].map((x, j) => (i === j ? { ...x, ...c } : x)) }))

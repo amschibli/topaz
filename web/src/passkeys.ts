@@ -10,7 +10,7 @@ function explain(e: unknown): Error {
   if (name === 'NotAllowedError' || name === 'AbortError') return new Error(t`It was cancelled, or took too long.`)
   if (name === 'InvalidStateError') return new Error(t`This device already has a passkey for Topaz.`)
   if (name === 'NotSupportedError' || name === 'ConstraintError') return new Error(t`This device cannot make a passkey that asks for a fingerprint, face or PIN.`)
-  return e instanceof Error ? e : new Error(t`Something went wrong`)
+  return e instanceof Error ? e : new Error(t`That did not work. Try again.`)
 }
 
 export async function addPasskey(name: string, password: string) {

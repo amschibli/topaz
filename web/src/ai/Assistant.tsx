@@ -23,6 +23,7 @@ import { AiChoice } from './AiChoice.tsx'
 import { forAi } from './hide.ts'
 import { ToolUse, type Allowed } from './ToolUse.tsx'
 import { aiStyle, useAiReady } from './useAi.ts'
+import { problemOf } from '../problem.ts'
 
 interface Props {
   vault: Vault
@@ -68,7 +69,7 @@ export type ChatState = 'asks' | 'works' | 'done'
 /** So many steps without a new flashcard. A whole folder takes more, but not without end. */
 const MAX_STEPS = 30
 const MAX_ALL = 400
-const errorText = (e: unknown) => (e instanceof Error ? e.message : t`Something went wrong`)
+const errorText = (e: unknown) => problemOf(e)
 
 function CopyAnswer({ text }: { text: string }) {
   const [said, setSaid] = useState('')

@@ -39,6 +39,7 @@ import { isOn } from './areas.ts'
 import { AreasPart } from './AreasPart.tsx'
 import { ACCENTS, DEFAULTS, fewSections, sectionsFor, type Group, type Item, type Settings, type SectionId } from './schema.ts'
 import { settings, useSettings } from './store.ts'
+import { problemOf } from '../problem.ts'
 
 const ICONS: Record<SectionId, LucideIcon> = { areas: LayoutGrid, reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, connect: Plug, plugins: Puzzle, sync: RefreshCw, keys: Keyboard, account: CircleUser }
 export interface SyncInfo { status: string; failed: boolean; address: string; notes: number; files: number }
@@ -289,7 +290,7 @@ function Account({ username, onLogout }: Props) {
   async function run(fn: () => Promise<unknown>, done: string) {
     setBusy(true)
     setMessage(null)
-    try { const other = await fn(); setMessage({ text: typeof other === 'string' ? other : done }) } catch (e) { setMessage({ text: e instanceof Error ? e.message : t`Something went wrong`, error: true }) } finally { setBusy(false) }
+    try { const other = await fn(); setMessage({ text: typeof other === 'string' ? other : done }) } catch (e) { setMessage({ text: problemOf(e), error: true }) } finally { setBusy(false) }
   }
   return (
     <>
