@@ -1,4 +1,4 @@
-import { Circle, Copy, Eraser, Hand, Highlighter, Lasso, MoveUpRight, PenLine, Redo2, Shapes, Slash, Spline, Square, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Circle, Copy, Eraser, Hand, Highlighter, Lasso, MoveUpRight, PenLine, Redo2, Shapes, Slash, Spline, Square, ScanText, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { t } from '../i18n.ts'
 import { HIGHLIGHTS, INKS, simple } from '../pdf/markup.ts'
@@ -49,12 +49,14 @@ interface Props {
   onDraft: (d: Drawing) => void
   /** Answers when it is safe. */
   onSave: (d: Drawing) => Promise<void>
+  /** Shows what is written here as text. */
+  onText?: () => void
   /** Takes it out of the note. */
   onRemove: () => void
   onClose: () => void
 }
 /** A sheet of paper to write and draw on, with a pen, a finger or the mouse. */
-export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRemove, onClose }: Props) {
+export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onText, onRemove, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const sheet = useRef<SVGSVGElement>(null)
@@ -310,10 +312,10 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRem
   const changed = unsaved || drawing !== start && (drawing.strokes !== start.strokes || (existing && drawing.paper !== start.paper))
   const save = async () => {
     if (busy) return
-    if (!changed || (!existing && !drawing.strokes.length)) return onClose()
+    if (!changed || (!existing && !drawing.strokes.length)) { onClose(); return true }
     setBusy(true)
     setError('')
-    try { await onSave(newest.current); onClose() } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`); setBusy(false) }
+    try { await onSave(newest.current); onClose(); return true } catch (e) { setError(e instanceof Error ? e.message : t`Something went wrong`); setBusy(false) }
   }
   const discard = () => { if (!changed || confirm(existing ? t`Leave the drawing as it was before?` : t`Throw this drawing away?`)) onClose() }
   const remove = () => { if (changed && !confirm(t`Delete the drawing, with what you have just changed?`)) return; onRemove(); onClose() }
@@ -374,6 +376,7 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onRem
         </span>
         <span className="pdf-steps">
           {/* Two trash cans at once would be easy to mix up. */}
+          {existing && onText && !area && <button type="button" className="icon" aria-label={t`Handwriting as text`} title={t`Handwriting as text`} disabled={busy} onClick={() => void save().then(ok => { if (ok) onText() })}><ScanText /></button>}
           {existing && !area && <button type="button" className="icon danger" aria-label={t`Delete drawing`} title={t`Delete drawing`} disabled={busy} onClick={remove}><Trash2 /></button>}
           <button type="button" className="icon" aria-label={t`Close without saving`} title={t`Close without saving`} disabled={busy} onClick={discard}><X /></button>
           <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{busy ? t`Saving…` : t`Save and close`}</button>

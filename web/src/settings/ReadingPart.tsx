@@ -36,7 +36,7 @@ export function ReadingPart({ texts }: { texts: FileTexts }) {
   return (
     <section>
       <h3>{t`Text in pictures and files`}</h3>
-      <p className="muted">{t`An AI writes down what is on photos of the blackboard, worksheets and scanned pages. The search and the AI chat then find it. Every picture is only read once, and the text is stored encrypted on your server.`}</p>
+      <p className="muted">{t`An AI writes down what is in your handwriting, on photos of the blackboard, on worksheets and on scanned pages. The search and the AI chat then find it. Every picture is only read once, and the text is stored encrypted on your server.`}</p>
       {status && !status.saved.length ? <p className="muted">{t`Set up an AI above first.`}</p> : chosen && (
         <form className="ai-provider" onSubmit={e => { e.preventDefault(); void save() }}>
           <label>{t`Service`}<select value={chosen.id} onChange={e => { setAi(e.target.value); setModel('') }}>{status!.saved.map(a => <option key={a.id} value={a.id}>{aiName(a)}</option>)}</select></label>

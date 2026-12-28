@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { heightOf, sheetsOf, svgOf } from '../src/drawing/drawing.ts'
 import { readNote, searchNotes } from '../src/ai/tools.ts'
 import { api, ApiError, type FileText } from '../src/api.ts'
 import { forgetDevice } from '../src/forget.ts'
@@ -136,6 +137,35 @@ describe('reading by itself', () => {
     await texts.read('icon.png')
     expect(seen.slice(3)).toEqual(['page 2', 'icon.png 2000×1500'])
     expect(server.map(x => x.path).sort()).toEqual(['a.pdf', 'icon.png', 'photo.jpg'])
+  })
+  it('reads handwriting too, a long page in parts, but no logos unasked', async () => {
+    const line = (y: number) => ({ points: [20, y, 200, y + 10], color: '#111111', width: 2, marker: false })
+    const long = svgOf({ width: 500, paper: 'lines', strokes: [40, 80, 120, 560, 640, 700, 1500].map(line) })
+    vi.stubGlobal('Image', class { src = ''; naturalWidth = 300; naturalHeight = 200; name = 'ink'; async decode() {} })
+    vi.stubGlobal('fetch', async (url: string) => new Response(url.includes('logo') ? '<svg xmlns="http://www.w3.org/2000/svg"/>' : long))
+    set({ 'Drawing.svg': 900, 'logo.svg': 900 })
+    await ready()
+    await texts.readAll()
+    expect(seen).toHaveLength(3)
+    expect(texts.of('Drawing.svg')![0]).toMatch(/^Text of ink .*\n\nText of ink .*\n\nText of ink /)
+    expect(texts.of('logo.svg')).toEqual([''])
+    expect(texts.missing().pictures).toEqual([])
+    await texts.read('logo.svg')
+    expect(texts.of('logo.svg')![0]).toContain('Text of ink')
+    // With a new version, the old text no longer counts.
+    files = new Map([['Drawing.svg', 'new']]); sizes = new Map([['Drawing.svg', 950]]); listVersion++
+    expect(texts.missing().pictures).toEqual(['Drawing.svg'])
+  })
+  it('cuts a page between the lines', () => {
+    const line = (y: number) => ({ points: [20, y, 200, y + 40], color: '#111111', width: 2, marker: false })
+    const d = { width: 500, paper: 'blank' as const, strokes: [40, 580, 640].map(line) }
+    const [first, second, ...more] = sheetsOf(d)
+    expect(more).toEqual([])
+    expect(first![0]).toBe(0)
+    expect(first![1]).toBeGreaterThan(90)
+    expect(first![1]).toBeLessThan(580)
+    expect(second).toEqual([first![1], heightOf(d)])
+    expect(sheetsOf({ ...d, strokes: [] })).toEqual([])
   })
   it('reads new pictures by itself if that is turned on, each only once', async () => {
     set({ 'photo.jpg': 9e4, 'broken.jpg': 9e4, 'missing.jpg': 9e4 })

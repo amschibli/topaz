@@ -89,6 +89,30 @@ export function svgOf(d: Drawing): string {
   ].join('\n')
 }
 
+/**
+ * Where to cut a long page, so that each part can be read by an AI: from top to bottom, in places with as little ink as possible.
+ * Parts without ink are left out.
+ */
+export function sheetsOf(d: Drawing, tall = Math.round(d.width * 1.2)): [top: number, bottom: number][] {
+  const all = d.strokes.map(edges)
+  const end = heightOf(d)
+  const out: [number, number][] = []
+  for (let top = 0; top < end;) {
+    let cut = end
+    if (end - top > tall) {
+      let least = Infinity
+      for (let y = top + tall; y >= top + tall / 2; y -= 4) {
+        const n = all.filter(e => e[1] < y && e[3] > y).length
+        if (n < least) { least = n; cut = y }
+        if (!n) break
+      }
+    }
+    if (all.some(e => e[1] < cut && e[3] > top)) out.push([top, cut])
+    top = cut
+  }
+  return out
+}
+
 /** Null for any other picture, and if another program has changed something that would be lost here. */
 export function readDrawing(svg: string): Drawing | null {
   const head = /^<svg xmlns="[^"]+" data-topaz-drawing="1" data-paper="(\w+)" width="(\d+)"/.exec(svg)

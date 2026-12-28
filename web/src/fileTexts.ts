@@ -11,7 +11,8 @@ export interface ReadState { reading: boolean; done: number; total: number; prob
 /** A file as the search sees it. `starts` says where each page begins in the text. */
 export interface FileDoc { path: string; text: string; starts: number[] }
 
-export const isPicture = (path: string) => /\.(jpe?g|png|webp|gif|avif|bmp|hei[cf])$/i.test(path)
+export const isPicture = (path: string) => /\.(jpe?g|png|webp|gif|avif|bmp|hei[cf]|svg)$/i.test(path)
+const isVector = (path: string) => /\.svg$/i.test(path)
 /** Smaller ones are icons and the like. Reading them is still possible one by one. */
 const TINY = 8_000
 const [LARGEST_PICTURE, LARGEST_PDF] = [40_000_000, 100_000_000]
@@ -88,6 +89,33 @@ async function smaller(file: Blob): Promise<Blob> {
   c.drawImage(picture, 0, 0, canvas.width, canvas.height)
   picture.close()
   return jpegOf(canvas)
+}
+/** Handwriting as one or more pictures. Null for other vector graphics, which are mostly logos, unless `any` is set. */
+async function vectorPictures(file: Blob, any: boolean): Promise<Blob[] | null> {
+  const { heightOf, readDrawing, sheetsOf, svgOf } = await import('./drawing/drawing.ts')
+  const svg = await file.text()
+  const drawing = readDrawing(svg)
+  if (!drawing && !any) return null
+  // Without the lines of the paper it is easier to read.
+  const address = URL.createObjectURL(new Blob([drawing ? svgOf({ ...drawing, paper: 'blank' }) : svg], { type: 'image/svg+xml' }))
+  try {
+    const picture = new Image()
+    picture.src = address
+    try { await picture.decode() } catch { throw new Error(t`This picture cannot be read on this device.`) }
+    const width = drawing?.width ?? (picture.naturalWidth || 1000)
+    const height = drawing ? heightOf(drawing) : picture.naturalHeight || 1000
+    const out: Blob[] = []
+    for (const [top, bottom] of drawing ? sheetsOf(drawing) : [[0, height] as const]) {
+      const by = SHARP / Math.max(width, bottom - top)
+      const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(width * by), height: Math.max(1, Math.round((bottom - top) * by)) })
+      const c = canvas.getContext('2d')!
+      c.fillStyle = '#fff'
+      c.fillRect(0, 0, canvas.width, canvas.height)
+      c.drawImage(picture, 0, -top * by, width * by, height * by)
+      out.push(await jpegOf(canvas))
+    }
+    return out
+  } finally { URL.revokeObjectURL(address) }
 }
 /** Some models answer without having seen anything. This picture shows whether one can really read. */
 export async function tryReading(ai: string, model: string, signal: AbortSignal) {
@@ -200,7 +228,7 @@ export class FileTexts {
     for (const path of this.#vault.files.keys()) {
       const size = this.#vault.sizes.get(path) ?? TINY
       const text = of.get(path)
-      if (isPicture(path)) { if (!text && size >= TINY && size <= LARGEST_PICTURE) r.pictures.push(path) }
+      if (isPicture(path)) { if (!text && (size >= TINY || isVector(path)) && size <= LARGEST_PICTURE) r.pictures.push(path) }
       else if (!isDocument(path)) continue
       else if (!text) { if (size <= LARGEST_PDF) r.pdfs.push(path) }
       else { const n = text.pages.filter(p => p === null).length; if (n) { r.scans.push(path); r.pages += n } }
@@ -235,9 +263,14 @@ export class FileTexts {
     return res.blob()
   }
   #ask = async (jpeg: Blob, signal: AbortSignal) => (await api.readPicture(this.options.ai, this.options.model, jpeg, signal)).text
-  /** `ai` says whether scanned pages may go to the AI, `only` is a single page. */
-  async #readFile(path: string, ai: boolean, signal: AbortSignal, only?: number) {
+  /** `ai` says whether scanned pages may go to the AI, `only` is a single page. `wished` means that the user chose this file. */
+  async #readFile(path: string, ai: boolean, signal: AbortSignal, only?: number, wished = false) {
     const file = await this.#load(path, signal)
+    if (isVector(path)) {
+      const texts: string[] = []
+      for (const part of await vectorPictures(file, wished) ?? []) texts.push(await this.#ask(part, signal))
+      return this.#keep(path, [texts.filter(Boolean).join('\n\n')], file.size)
+    }
     if (isPicture(path)) return this.#keep(path, [await this.#ask(await smaller(file), signal)], file.size)
     if (isOffice(path)) return this.#keep(path, await (await import('./office/read.ts')).officeTexts(path, file), file.size)
     const { lookInto } = await import('./pdf/read.ts')
@@ -259,7 +292,7 @@ export class FileTexts {
     } finally { pdf?.close() }
   }
 
-  async #run(paths: string[], ai: boolean, page?: number, byItself = false) {
+  async #run(paths: string[], ai: boolean, page?: number, byItself = false, wished = false) {
     if (this.#byItself && !byItself) { this.#stop?.abort(); await this.#running }
     if (this.state.reading) throw new Error(t`Other files are being read at the moment. Wait for them, or stop it in the settings.`)
     let ended = () => {}
@@ -270,7 +303,7 @@ export class FileTexts {
     this.#set({ reading: true, done: 0, total: paths.length, problem: null })
     try {
       for (const path of paths) {
-        try { await this.#readFile(path, ai, stop.signal, page) } catch (e) {
+        try { await this.#readFile(path, ai, stop.signal, page, wished) } catch (e) {
           if (stop.signal.aborted) throw stopped()
           // A damaged file must not hold up the others. If the server or the AI does not answer, it makes no sense to go on.
           if (e instanceof ApiError || paths.length === 1) throw e
@@ -292,7 +325,7 @@ export class FileTexts {
     }
   }
   /** Reads one file now, or one page of it, even if there is a text already. */
-  async read(path: string, page?: number) { await this.#run([path], true, page) }
+  async read(path: string, page?: number) { await this.#run([path], true, page, false, true) }
   /** Everything that is missing. */
   async readAll() {
     await this.pull()

@@ -14,6 +14,7 @@ import { useOutdated } from './useOutdated.ts'
 import { Statistics } from './Statistics.tsx'
 import { ExportTable, ImportTable } from './TableDialogs.tsx'
 import { tableNotes, type TableOptions } from './table.ts'
+import { UntaggedCards } from './UntaggedCards.tsx'
 import { WeakTopics } from './WeakTopics.tsx'
 import { canSpeak } from '../voice.ts'
 import type { CardConfig } from './useCardSettings.ts'
@@ -134,6 +135,7 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
         </div>
         {table === 'import' && <ImportTable onImport={importTable} onClose={() => setTable(null)} />}
         {table === 'export' && <ExportTable root={root} questions={questions} onDone={(n, skipped) => setMessage({ text: [t`Exported ${cardsText(n)}.`, skipped > 0 && t`Left out, because a side has only a picture: ${cardsText(skipped)}.`].filter(Boolean).join(' ') })} onClose={() => setTable(null)} />}
+        {!problem && <UntaggedCards vault={vault} settings={settings} dbName={dbName} onOpen={onOpen} />}
         {!problem && <OutdatedCards list={outdated} onOpen={onOpen} />}
         {!problem && <WeakTopics questions={questions} settings={settings} dbName={dbName} />}
         {(difficult.length > 0 || improved) && !problem && (
