@@ -40,6 +40,9 @@ The app is the same page and the same server as everywhere else (`web/` and `ser
 of Node that it needs. SQLite is the version for browsers from its own authors. The notes are ordinary files in the storage of the app, which other apps cannot
 read. A small part in Java (`android/native`) reads and writes them.
 
+`npm run android` in the main folder puts the newest state into `android/native`. Then open that folder in Android Studio and press **Run**. Do that on an emulated device: on a
+device with the app from GitHub, Android Studio would have to delete it first, with its notes.
+
 | Check | What it does |
 | --- | --- |
 | `npm test` in `android/` | runs the tests of the server on these replacements, and compares them with Node. With `TOPAZ_DISK=java`, the files go through the Java code (needs a JDK) |

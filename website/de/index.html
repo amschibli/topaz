@@ -800,6 +800,72 @@
       gap: 26px
     }
 
+    .systems {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px
+    }
+
+    .systems[hidden] {
+      display: none
+    }
+
+    .systems button {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--card);
+      font-weight: 650
+    }
+
+    .systems button[aria-pressed=true] {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--bg)
+    }
+
+    .for {
+      margin-top: 22px
+    }
+
+    .for[hidden] {
+      display: none
+    }
+
+    .picked .for h3 {
+      display: none
+    }
+
+    .for .row {
+      margin-top: 14px
+    }
+
+    .how {
+      margin-top: 22px;
+      padding-left: 1.4em;
+      list-style: decimal;
+      gap: 10px
+    }
+
+    .how li::marker {
+      color: var(--accent);
+      font-weight: 700
+    }
+
+    .mind {
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: var(--tint)
+    }
+
+    .ways {
+      margin-top: 40px;
+      padding-top: 32px;
+      border-top: 1px solid var(--line)
+    }
+
     .know {
       background: var(--card);
       border-radius: 20px;
@@ -2154,14 +2220,53 @@ topaz task -d 2027-01-10 Zertifikat erneuern</pre>
     <section class="band last" id="install">
       <div class="in two" style="align-items:start">
         <div>
-          <h2>Auf einem Computer oder auf allen deinen Geräten</h2>
-          <ol style="margin-top:26px">
-            <li>
-              <h3>Für einen einzelnen Computer</h3>
-              <p>Für Windows, macOS und Linux. Wähle einen Ordner und schreib los, ganz ohne Konto und Server.
-                <a href="https://github.com/amschibli/topaz/blob/main/docs/desktop.md">Windows und macOS zeigen beim ersten Start eine Warnung. Die Anleitung erklärt, was zu tun ist (auf Englisch).</a></p>
-              <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest">Topaz herunterladen</a></div>
-            </li>
+          <h2>Topaz herunterladen</h2>
+          <p>Kostenlos, ohne Konto, auf einem Gerät. Wähle deines:</p>
+          <div class="systems" id="systems" role="group" aria-label="Dein Gerät" hidden></div>
+          <div class="for" data-for="windows">
+            <h3>Windows</h3>
+            <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Windows.exe">Für Windows herunterladen</a></div>
+            <ol class="how">
+              <li>Öffne die heruntergeladene Datei.</li>
+              <li>Windows meldet, dass der Computer geschützt wurde, weil Topaz kein bezahltes Zertifikat hat. Klick auf «Weitere Informationen», dann auf «Trotzdem ausführen».</li>
+              <li>Wähle einen Ordner für deine Notizen und schreib los. Du brauchst kein Konto.</li>
+            </ol>
+          </div>
+          <div class="for" data-for="mac">
+            <h3>Mac</h3>
+            <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Mac-Apple.dmg">Mac mit Apple-Chip</a><a class="btn" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Mac-Intel.dmg">Mac mit Intel</a></div>
+            <p class="small">Macs seit Ende 2020 haben einen Apple-Chip. Nachsehen kannst du im Apple-Menü unter «Über diesen Mac».</p>
+            <ol class="how">
+              <li>Öffne die heruntergeladene Datei und zieh Topaz in den Ordner «Programme».</li>
+              <li>Starte Topaz und schliess die Warnung. Sie erscheint, weil Topaz kein bezahltes Zertifikat hat.</li>
+              <li>Öffne in den Systemeinstellungen «Datenschutz &amp; Sicherheit», scroll nach unten und klick auf «Dennoch öffnen».</li>
+              <li>Wähle einen Ordner für deine Notizen und schreib los. Du brauchst kein Konto.</li>
+            </ol>
+          </div>
+          <div class="for" data-for="linux">
+            <h3>Linux</h3>
+            <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Linux.deb">Ubuntu, Debian, Mint</a><a class="btn" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Linux.rpm">Fedora, openSUSE</a><a class="btn" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Linux.AppImage">Anderes Linux</a></div>
+            <ol class="how">
+              <li>Öffne die heruntergeladene Datei und installiere sie. Ein AppImage musst du zuerst in seinen Eigenschaften als Programm erlauben.</li>
+              <li>Wähle einen Ordner für deine Notizen und schreib los. Du brauchst kein Konto.</li>
+            </ol>
+          </div>
+          <div class="for" data-for="android">
+            <h3>Android</h3>
+            <p class="mind"><strong>Das ist eine Testversion.</strong> Die Notizen sind nur auf diesem Gerät und werden noch nicht gesichert. Nimm sie nur für Notizen, die du verlieren darfst.</p>
+            <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Android.apk">Für Android herunterladen</a></div>
+            <ol class="how">
+              <li>Öffne die heruntergeladene Datei.</li>
+              <li>Android fragt, ob dein Browser Apps installieren darf. Erlaube es.</li>
+              <li>Schreib los. Du brauchst kein Konto.</li>
+            </ol>
+          </div>
+          <div class="for" data-for="ios">
+            <h3>iPhone und iPad</h3>
+            <p>Dafür gibt es noch keine App. Läuft Topaz auf einem Server, öffnest du es in Safari und legst es auf den Home-Bildschirm. <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">Die Anleitung zeigt, wie (auf Englisch).</a></p>
+          </div>
+          <p class="small"><a href="https://github.com/amschibli/topaz/releases/latest">Alle Dateien und Neuerungen</a> · <a href="https://github.com/amschibli/topaz/blob/main/docs/desktop.md">Mehr zum ersten Start (auf Englisch)</a></p>
+          <ol class="ways">
             <li>
               <h3>Für alle Geräte: mit Docker auf einem Server</h3>
               <p>Der letzte Befehl zeigt einen Einrichtungscode an. Öffne localhost:18000 und gib ihn ein. Danach lädst du deine Notizen hoch oder beginnst mit einem leeren Ordner. <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">So kommt Topaz aufs Handy, auch ohne eigene Domain (auf Englisch).</a></p>
@@ -2185,7 +2290,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
           <h3>Gut zu wissen</h3>
           <ul>
             <li>Auf einem einzelnen Computer genügt die App. Für mehrere Geräte brauchst du einen Computer oder Server, der immer läuft. Deine Notizen liegen dort oder auf einem WebDAV-Server wie Nextcloud.</li>
-            <li>Für das Handy brauchst du einen Server und eine HTTPS-Adresse. Die Anleitung zeigt, wie das mit Tailscale oder mit nginx, Caddy und Traefik geht.</li>
+            <li>Für dieselben Notizen auf dem Handy brauchst du einen Server und eine HTTPS-Adresse. Die Anleitung zeigt, wie das mit Tailscale oder mit nginx, Caddy und Traefik geht.</li>
             <li>Eine KI ist nicht enthalten. Für Claude, Gemini und OpenAI brauchst du einen kostenpflichtigen API-Schlüssel, für ein eigenes Modell nicht.</li>
             <li>Word- und PowerPoint-Dateien kannst du in Topaz ansehen, aber nicht bearbeiten.</li>
             <li>Die App gibt es auf Deutsch und Englisch, die Anleitungen nur auf Englisch.</li>
@@ -2242,6 +2347,25 @@ npm run demo</pre><button class="copy">Kopieren</button>
           gem.style.setProperty('--y', ((e.clientY - r.top) / r.height - .5).toFixed(3))
         })
         hero.addEventListener('pointerleave', () => {gem.style.setProperty('--x', 0); gem.style.setProperty('--y', 0)})
+      }
+      // The download for this device comes first. Without a script, all of them are there.
+      {
+        const box = $('systems'), panels = [...document.querySelectorAll('.for')], ua = navigator.userAgent
+        const here = /Android/.test(ua) ? 'android' : /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Mac/.test(ua) ? 'mac' : /Linux|X11|CrOS/.test(ua) ? 'linux' : 'windows'
+        const pick = id => {
+          for (const p of panels) p.hidden = p.dataset.for !== id
+          for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.id === id)
+        }
+        for (const p of panels) {
+          const b = document.createElement('button')
+          b.textContent = p.querySelector('h3').textContent
+          b.dataset.id = p.dataset.for
+          b.onclick = () => pick(b.dataset.id)
+          box.append(b)
+        }
+        box.hidden = false
+        box.parentElement.classList.add('picked')
+        pick(here)
       }
       // The menu on phones closes after a choice, a click beside it or Escape.
       for (const menu of document.querySelectorAll('.menu')) {

@@ -799,6 +799,72 @@
       gap: 26px
     }
 
+    .systems {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px
+    }
+
+    .systems[hidden] {
+      display: none
+    }
+
+    .systems button {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--card);
+      font-weight: 650
+    }
+
+    .systems button[aria-pressed=true] {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--bg)
+    }
+
+    .for {
+      margin-top: 22px
+    }
+
+    .for[hidden] {
+      display: none
+    }
+
+    .picked .for h3 {
+      display: none
+    }
+
+    .for .row {
+      margin-top: 14px
+    }
+
+    .how {
+      margin-top: 22px;
+      padding-left: 1.4em;
+      list-style: decimal;
+      gap: 10px
+    }
+
+    .how li::marker {
+      color: var(--accent);
+      font-weight: 700
+    }
+
+    .mind {
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: var(--tint)
+    }
+
+    .ways {
+      margin-top: 40px;
+      padding-top: 32px;
+      border-top: 1px solid var(--line)
+    }
+
     .know {
       background: var(--card);
       border-radius: 20px;
@@ -2168,17 +2234,55 @@ topaz task -d 2027-01-10 Renew certificate</pre>
     <section class="band last" id="install">
       <div class="in two" style="align-items:start">
         <div>
-          <h2>On your computer, or on a server for all your devices</h2>
-          <ol style="margin-top:26px">
+          <h2>Download Topaz</h2>
+          <p>Free, without an account, on one device. Choose yours:</p>
+          <div class="systems" id="systems" role="group" aria-label="Your device" hidden></div>
+          <div class="for" data-for="windows">
+            <h3>Windows</h3>
+            <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Windows.exe">Download for Windows</a></div>
+            <ol class="how">
+              <li>Open the downloaded file.</li>
+              <li>Windows says that it protected your PC, because Topaz has no paid certificate. Click “More info”, then “Run anyway”.</li>
+              <li>Choose a folder for your notes and start writing. You need no account.</li>
+            </ol>
+          </div>
+          <div class="for" data-for="mac">
+            <h3>Mac</h3>
+            <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Mac-Apple.dmg">Mac with an Apple chip</a><a class="btn" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Mac-Intel.dmg">Mac with Intel</a></div>
+            <p class="small">Macs since late 2020 have an Apple chip. To check, open the Apple menu and “About This Mac”.</p>
+            <ol class="how">
+              <li>Open the downloaded file and drag Topaz into “Applications”.</li>
+              <li>Start Topaz and close the warning. It comes because Topaz has no paid certificate.</li>
+              <li>In the system settings, open “Privacy &amp; Security”, scroll down and click “Open Anyway”.</li>
+              <li>Choose a folder for your notes and start writing. You need no account.</li>
+            </ol>
+          </div>
+          <div class="for" data-for="linux">
+            <h3>Linux</h3>
+            <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Linux.deb">Ubuntu, Debian, Mint</a><a class="btn" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Linux.rpm">Fedora, openSUSE</a><a class="btn" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Linux.AppImage">Other Linux</a></div>
+            <ol class="how">
+              <li>Open the downloaded file and install it. Allow the AppImage to run first, in its properties.</li>
+              <li>Choose a folder for your notes and start writing. You need no account.</li>
+            </ol>
+          </div>
+          <div class="for" data-for="android">
+            <h3>Android</h3>
+            <p class="mind"><strong>This is a test version.</strong> The notes are only on this device, and nothing backs them up yet. Use it only for notes that you can lose.</p>
+            <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Android.apk">Download for Android</a></div>
+            <ol class="how">
+              <li>Open the downloaded file.</li>
+              <li>Android asks whether your browser may install apps. Allow it.</li>
+              <li>Start writing. You need no account.</li>
+            </ol>
+          </div>
+          <div class="for" data-for="ios">
+            <h3>iPhone and iPad</h3>
+            <p>There is no app for them yet. If Topaz runs on a server, it opens in Safari, and you can put it on your home screen. <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">This guide shows how.</a></p>
+          </div>
+          <p class="small"><a href="https://github.com/amschibli/topaz/releases/latest">All files and what is new</a> · <a href="https://github.com/amschibli/topaz/blob/main/docs/desktop.md">More about the first start</a></p>
+          <ol class="ways">
             <li>
-              <h3>Download the app for one computer</h3>
-              <p>For Windows, macOS and Linux. Choose a folder and start writing: no account, no server.
-                <a href="https://github.com/amschibli/topaz/blob/main/docs/desktop.md">Windows and macOS show a warning at the first start. This guide explains what to do.</a></p>
-              <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest">Download
-                  Topaz</a></div>
-            </li>
-            <li>
-              <h3>Or run it on a server with Docker</h3>
+              <h3>For all your devices: on a server, with Docker</h3>
               <p>The last command shows a setup code. Open localhost:18000, enter it, and
                 upload your notes or start empty. <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">Then
                   put it on your phone, also without a domain.</a></p>
@@ -2202,7 +2306,7 @@ npm run demo</pre><button class="copy">Copy</button>
           <h3>Good to know first</h3>
           <ul>
             <li>On a single computer, the app is all you need. For several devices, you need a computer or server that stays on. Your notes can live there, too, or on a WebDAV server such as Nextcloud.</li>
-            <li>To use it on your phone, Topaz needs a server and an address with HTTPS. The guide shows how to get one with
+            <li>To have the same notes on your phone, Topaz needs a server and an address with HTTPS. The guide shows how to get one with
               Tailscale, or with nginx, Caddy and Traefik.</li>
             <li>An AI is not included. Claude, Gemini and OpenAI need an API key, which costs money. A model of your own
               doesn’t.</li>
@@ -2261,6 +2365,25 @@ npm run demo</pre><button class="copy">Copy</button>
           gem.style.setProperty('--y', ((e.clientY - r.top) / r.height - .5).toFixed(3))
         })
         hero.addEventListener('pointerleave', () => {gem.style.setProperty('--x', 0); gem.style.setProperty('--y', 0)})
+      }
+      // The download for this device comes first. Without a script, all of them are there.
+      {
+        const box = $('systems'), panels = [...document.querySelectorAll('.for')], ua = navigator.userAgent
+        const here = /Android/.test(ua) ? 'android' : /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Mac/.test(ua) ? 'mac' : /Linux|X11|CrOS/.test(ua) ? 'linux' : 'windows'
+        const pick = id => {
+          for (const p of panels) p.hidden = p.dataset.for !== id
+          for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.id === id)
+        }
+        for (const p of panels) {
+          const b = document.createElement('button')
+          b.textContent = p.querySelector('h3').textContent
+          b.dataset.id = p.dataset.for
+          b.onclick = () => pick(b.dataset.id)
+          box.append(b)
+        }
+        box.hidden = false
+        box.parentElement.classList.add('picked')
+        pick(here)
       }
       // The menu on phones closes after a choice, a click beside it or Escape.
       for (const menu of document.querySelectorAll('.menu')) {

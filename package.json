@@ -19,6 +19,7 @@
     "build": "npm run build -w web",
     "start": "node --disable-warning=ExperimentalWarning server/src/main.ts",
     "test": "vitest run",
+    "android": "npm run build && cd android && npm ci && npm run build && npx -y -p node@24 cap sync android",
     "smoke": "node scripts/smoke.mjs",
     "website": "node scripts/website/german.mjs",
     "typecheck": "tsc -p server && tsc -p web"

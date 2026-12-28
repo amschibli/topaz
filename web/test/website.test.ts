@@ -16,7 +16,7 @@ it('nothing on it is still English', () => {
   const [html, script] = [body.slice(0, body.indexOf('<script>')), body.slice(body.indexOf('<script>')).replace(/^\s*\/\/.*$/gm, '')]
   const shown = [...html.replace(/<(symbol|pre)[\s\S]*?<\/\1>/g, '').matchAll(/>([^<>]+)<|(?:aria-label|alt|title)="([^"]+)"/g)].map(m => (m[1] ?? m[2])!)
   const written = [...script.matchAll(/'([^'\n]*)'|`([^`]*)`/g)].map(m => (m[1] ?? m[2])!).filter(s => /\b(?:the|a|an|your|you|with|of|and|it|is|in|to)\b/i.test(s.replace(/<[^>]*>|\$\{[^}]*\}/g, ' ')))
-  const same = /^(?:a|\(hover: hover\).*|Topaz|GitHub|Topaz ·|·|Chloroplast|10 min|10\s+min|\d.*|6 CO₂.*|[\s\u0001·.]+)$/
+  const same = /^(?:a|\(hover: hover\).*|Topaz|GitHub|Windows|Mac|Linux|Android|Ubuntu, Debian, Mint|Fedora, openSUSE|Topaz ·|·|Chloroplast|10 min|10\s+min|\d.*|6 CO₂.*|[\s\u0001·.]+)$/
   expect([...shown, ...written].map(s => s.trim()).filter(s => s && !same.test(s.replaceAll('\u0001', '').trim()) && s.replaceAll('\u0001', '').trim())).toEqual([])
 })
 it('the pages about contact and privacy say the same, and their links on the website lead somewhere', () => {
@@ -30,4 +30,12 @@ it('the pages about contact and privacy say the same, and their links on the web
   const [en, de] = [pages['contact/index.html'], pages['de/kontakt/index.html']]
   const shape = (s: string) => [...s.slice(s.indexOf('<main')).matchAll(/<(h2|p)>/g)].map(m => m[1])
   expect(shape(en)).toEqual(shape(de))
+})
+
+it('offers the files that a release has', () => {
+  const read = (path: string) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
+  const files = (text: string, pattern: RegExp) => [...new Set([...text.matchAll(pattern)].map(m => m[1]!))].sort()
+  const offered = files(read('website/index.html'), /releases\/latest\/download\/([\w.-]+)/g)
+  expect(offered).toHaveLength(7)
+  expect(offered).toEqual(files(read('.github/workflows/publish.yml'), /take '[^']+' (\S+)/g))
 })
