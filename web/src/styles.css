@@ -1827,3 +1827,29 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .due-today > .due-cards { background: none; }
 .due-today > .goal { margin: 0; border: 0; }
 .due-today > .due-cards + .goal { padding-top: 0; }
+
+/* The sidebar and the chat also take room, so what counts is the width that is left, not that of the window. */
+.calendar-box { flex: 1; min-height: 0; display: flex; container: calendar / inline-size; }
+.calendar-box > .calendar { min-width: 0; }
+@media (min-width: 721px) {
+  .note-body { position: relative; container: note-body / inline-size; }
+  @container calendar (max-width: 760px) {
+    .calendar { display: block; overflow: auto; }
+    .month { overflow: visible; }
+    .days { grid-auto-rows: 84px; }
+    .by-hours .month { overflow: visible; }
+    .hours { flex: none; height: max(340px, 100dvh - 260px); }
+    .agenda { overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
+  }
+  @container calendar (max-width: 480px) {
+    .days { grid-auto-rows: 70px; }
+    .weekdays span { padding-inline: 4px; }
+    .week-number { display: none; }
+    .hours { --scale: 44px; }
+    .hours-date { flex-direction: column; gap: 0; }
+  }
+  /* Beside the text there would be no room for the text. */
+  @container note-body (max-width: 660px) {
+    .details { position: absolute; inset: 0 0 0 auto; z-index: 5; width: min(330px, 100%); background: var(--bg); box-shadow: -8px 0 24px rgb(0 0 0 / .18); }
+  }
+}
