@@ -81,6 +81,9 @@ jobs:
           image='system-images;android-36;google_apis_playstore;x86_64'
           yes 2>/dev/null | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null || true
           echo no | "$tools/avdmanager" create avd -n topaz -k "$image" -d pixel_tablet
+          # The key has to be there before the tablet starts, or it may not trust this computer.
+          mkdir -p ~/.android; [ -f ~/.android/adbkey ] || "$ANDROID_HOME/platform-tools/adb" keygen ~/.android/adbkey
+          "$ANDROID_HOME/platform-tools/adb" start-server
           "$ANDROID_HOME/emulator/emulator" -avd topaz -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator=$!
           adb="$ANDROID_HOME/platform-tools/adb"
