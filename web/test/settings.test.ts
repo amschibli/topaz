@@ -193,7 +193,7 @@ describe('new functions', () => {
   it('makes editor states with every option', async () => {
     const { createState, getText } = await import('../src/editor.ts')
     for (const markup of ['live', 'source'] as const) {
-      const s: EditorState = createState('---\na: 1\n---\r\nx', () => {}, () => {}, undefined, { ...DEFAULTS, markup, lineNumbers: true, activeLine: true, closeBrackets: true })
+      const s: EditorState = createState('---\na: 1\n---\r\nx', () => {}, () => {}, undefined, { ...DEFAULTS, markup, lineNumbers: true })
       expect(getText(s)).toBe('---\na: 1\n---\r\nx')
     }
   })

@@ -30,8 +30,6 @@ export interface Settings {
   propertiesInText: 'compact' | 'source'
   openReading: boolean
   lineNumbers: boolean
-  activeLine: boolean
-  closeBrackets: boolean
   spellcheck: boolean
   warnSecrets: boolean
   wordCount: boolean
@@ -180,7 +178,7 @@ export const DEFAULTS: Settings = {
   areasOff: [], welcome: false, cardTags: '', cardReviewTags: '', cardLeaveOut: '', cardInline: '', cardInlineBoth: '', cardLines: '', cardLinesBoth: '', cardFolders: 'auto', cardBury: 'auto',
   language: 'auto', theme: 'system', accent: 'malachite', tinted: true, uiSize: 15, density: 'comfortable', reduceMotion: false, graphFloat: true,
   textFont: 'atkinson', textSize: 17, lineHeight: 'normal', textWidth: 'normal', markup: 'live', propertiesInText: 'compact', openReading: false,
-  lineNumbers: false, activeLine: false, closeBrackets: false, spellcheck: true, warnSecrets: true, wordCount: true, linkPreviews: true, selectionBar: true,
+  lineNumbers: false, spellcheck: true, warnSecrets: true, wordCount: true, linkPreviews: true, selectionBar: true,
   startPage: 'home', sortOrder: 'az', confirmDelete: true, newNotePlace: 'same', newNoteFolder: '', capturePath: '', captureTime: true, scratchNote: 'Scratchpad',
   clipFolder: 'Clippings', lessonFolder: 'Lessons', lessonTemplate: '', transcribeAi: '', readAi: '', readModel: '', readNew: false, readPdfs: true, studyFrom: '17:00', studyTo: '21:00', studyWeekendFrom: '10:00', studyWeekendTo: '18:00', studyMinutes: '60', transcribeModel: '', ownFolders: false, dailyFolder: '', dailyFormat: 'YYYY-MM-DD', dailyTemplate: '', templateFolder: 'Templates', attachmentFolder: '', runFolder: 'Runs',
   weekStart: 'auto', timeFormat: 'auto', weekNumbers: false, calendarTasks: true, eventLength: '60', tomorrowFrom: '18:00', freeFrom: '08:00', freeTo: '18:00', freeWeekend: false,
@@ -247,13 +245,11 @@ export const SECTIONS: Section[] = [
       { key: 'propertiesInText', advanced: true, label: t`Properties at the top of a note`, type: 'select', options: [['compact', t`Compact line`], ['source', t`YAML text`]] },
       { key: 'openReading', label: t`Open notes in reading view`, hint: t`Practical on a phone, because tapping does not open the keyboard.`, type: 'toggle', device: true },
       { key: 'lineNumbers', advanced: true, label: t`Line numbers`, type: 'toggle' },
-      { key: 'activeLine', advanced: true, label: t`Highlight the current line`, type: 'toggle' },
       { key: 'wordCount', label: t`Word count`, type: 'toggle' },
       { key: 'linkPreviews', advanced: true, label: t`Show the start of a note when the mouse rests on a link`, type: 'toggle' },
     ] },
     { title: t`Writing`, items: [
       { key: 'selectionBar', advanced: true, label: t`Show buttons above text selected with the mouse`, type: 'toggle' },
-      { key: 'closeBrackets', advanced: true, label: t`Close brackets automatically`, type: 'toggle' },
       { key: 'spellcheck', label: t`Check spelling`, hint: t`Uses the languages set in your browser.`, type: 'toggle' },
       { key: 'warnSecrets', label: t`Warn about passwords and keys in notes`, type: 'toggle' },
     ] },

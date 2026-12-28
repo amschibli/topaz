@@ -2,10 +2,10 @@ import { t } from './i18n.ts'
 import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory } from '@codemirror/commands'
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language'
-import { autocompletion, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
+import { autocompletion } from '@codemirror/autocomplete'
 import { search, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, Transaction } from '@codemirror/state'
-import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, placeholder } from '@codemirror/view'
+import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { classHighlighter, tags as tag } from '@lezer/highlight'
 import { compactProperties, richBlocks } from './blocks.ts'
 import { languageOf } from './code.ts'
@@ -37,9 +37,7 @@ const optionsFor = (s: Settings) => [
   checksGrammar(s) ? grammar : [],
   s.markup === 'live' ? [livePreview, richBlocks, linkLook, compactProperties.of(s.propertiesInText === 'compact')] : [],
   s.lineNumbers ? lineNumbers() : [],
-  s.activeLine ? highlightActiveLine() : [],
   s.selectionBar ? selectionBar : [],
-  s.closeBrackets ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
 ]
 export const applyOptions = (view: EditorView, s: Settings) => view.dispatch({ effects: options.reconfigure(optionsFor(s)) })
 
