@@ -1107,8 +1107,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                 <summary aria-label={t`Note menu`}><Ellipsis /></summary>
                 {simple ? <div className="menu-items">
                   <button onClick={() => askRename(openPath)}><FolderInput />{t`Rename or move`}</button>
-                  {!desktop && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share`}</button>}
-                  {!board && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
+                  {!alone && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share`}</button>}
+                  {!board && !phoneApp && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
                   <hr />
                   <button className="danger" onClick={() => removeAll([openPath])}><Trash2 />{t`Delete`}</button>
                 </div> : <div className="menu-items">

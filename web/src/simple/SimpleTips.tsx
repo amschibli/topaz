@@ -1,5 +1,6 @@
 import { CalendarDays, GalleryVerticalEnd, PenLine, Search, Settings } from 'lucide-react'
 import type { RefObject } from 'react'
+import { phoneApp } from '../desktop.ts'
 import { t } from '../i18n.ts'
 
 const TIPS = [
@@ -9,12 +10,14 @@ const TIPS = [
   { icon: Search, name: t`Find`, about: t`The search above your notes looks through all of them.` },
   { icon: Settings, name: t`More`, about: t`Topaz can do much more. In the settings under “Areas” you switch off the simple mode at any time.` },
 ]
+/** The app has no calendar yet. */
+const HERE = TIPS.filter(x => !phoneApp || x.icon !== CalendarDays)
 /** How to begin in the simple mode. */
 export function SimpleTips({ heading, onBack, onDone }: { heading: RefObject<HTMLHeadingElement | null>; onBack: () => void; onDone: () => void }) {
   return (
     <>
       <h2 id="welcome-title" ref={heading} tabIndex={-1}>{t`This is how you begin`}</h2>
-      <ul className="tips">{TIPS.map(({ icon: Icon, name, about }) => <li key={name}><Icon /><div><strong>{name}</strong><p>{about}</p></div></li>)}</ul>
+      <ul className="tips">{HERE.map(({ icon: Icon, name, about }) => <li key={name}><Icon /><div><strong>{name}</strong><p>{about}</p></div></li>)}</ul>
       <div className="actions">
         <button onClick={onBack}>{t`Back`}</button>
         <button className="primary" onClick={onDone}>{t`Let’s go`}</button>
