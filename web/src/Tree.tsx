@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent }
 import { ContextMenu, menuAt, type MenuAt, type MenuItem } from './ContextMenu.tsx'
 import { isInside, type FileActions } from './files.ts'
 import { t } from './i18n.ts'
-import { desktop } from './desktop.ts'
+import { alone } from './desktop.ts'
 import { folderOf, isBase, isCanvas, isEditable, isPage, isPdf, isSlides, nameOf } from './links.ts'
 import { howOf, isPhone, type How } from './screen.ts'
 import { settings, useSettings } from './settings/store.ts'
@@ -150,7 +150,7 @@ export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, o
       { name: t`Rename`, run: () => files.askRenameFolder(folder) },
       { name: t`Move to folder…`, run: () => files.askMoveFolder(folder) },
       ...(within(folder).length ? [{ name: t`Select everything in it`, run: () => { onStart(); onMark(within(folder), true); setShown(s => new Set(s).add(folder)) } }] : []),
-      ...(!desktop && within(folder).some(p => vault.notes.has(p)) ? [{ name: t`Share by link`, run: () => files.shareFolder(folder) }] : []),
+      ...(!alone && within(folder).some(p => vault.notes.has(p)) ? [{ name: t`Share by link`, run: () => files.shareFolder(folder) }] : []),
       ...(offline === null ? [] : [{ name: t`Images and files also offline`, checked: offline, run: () => files.toggleOffline(folder) }]),
       { name: t`Delete`, run: () => files.removeFolder(folder), danger: true },
     ]

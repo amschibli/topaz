@@ -1,5 +1,5 @@
 import { t } from './i18n.ts'
-import { beforeClosing, desktop } from './desktop.ts'
+import { alone, beforeClosing, desktop, phoneApp } from './desktop.ts'
 import type { EditorView } from '@codemirror/view'
 import { ArrowLeft, BookOpen, CloudOff, Columns2, Combine, Copy, Download, Ellipsis, EyeOff, FileDiff, FoldHorizontal, FolderInput, GalleryVerticalEnd, History as HistoryIcon, ImagePlus, LayoutTemplate, ListCollapse, Maximize2, Mic, Minimize2, NotebookPen, PanelLeft, PanelRight, PenLine, Pin, PinOff, Play, Printer, Scissors, Search, Share2, Signature, Sparkles, SquarePen, StickyNote, Trash2, UnfoldHorizontal, Waypoints, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -963,7 +963,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'own-tools', name: t`Own tools`, key: 'Alt+X', run: () => startTool(ownTools.length === 1 ? ownTools[0]! : null) },
     ...ownTools.map(x => ({ id: `own-tool-${x.id}`, name: t`Tool: ${x.name}`, run: () => startTool(x) })),
     ...running.flatMap(h => h.commands.map(c => ({ id: `plugin-${h.info.id}-${c.id}`, name: `${h.info.name}: ${c.name}`, run: () => h.runCommand(c.id) }))),
-    { id: 'assistant', name: t`Ask AI`, key: 'Alt+A', run: () => setAssistant(a => !a) },
+    { id: 'assistant', name: t`Ask AI`, key: 'Alt+A', when: !phoneApp, run: () => setAssistant(a => !a) },
     { id: 'reading', name: reading ? t`Edit this note` : t`Reading view`, key: 'Ctrl+E', run: toggleReading, when: onNote && !board },
     { id: 'beside', name: t`Open another note beside this one`, key: 'Alt+B', run: () => setPalette('beside'), when: !!shown && !phone },
     { id: 'other-half', name: t`Go to the other half of the window`, key: 'Alt+O', run: () => { activate(halves.find(h => h !== shown)!); requestAnimationFrame(() => view.current?.focus()) }, when: halves.length > 1 },
@@ -1012,8 +1012,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'compare-code', name: t`Compare two code blocks of this note`, run: () => setComparing(startWith(openPath!, openPath!)), when: !!note && codeBlocks(note.text).length > 1 },
     { id: 'expiries', name: t`Show expiry dates`, run: () => { location.hash = '#cleanup' }, when: expiries.length > 0 },
     { id: 'checked', name: t`Mark this note as checked today`, run: () => checked(openPath!), when: !!note && !!checkOf(note, prefs, null) },
-    { id: 'share', name: t`Share this note by link`, run: () => setSharing(openPath), when: onNote && !desktop },
-    { id: 'print', name: t`Print or save as PDF`, run: print, when: onNote && !board },
+    { id: 'share', name: t`Share this note by link`, run: () => setSharing(openPath), when: onNote && !alone },
+    { id: 'print', name: t`Print or save as PDF`, run: print, when: onNote && !board && !phoneApp },
     { id: 'word', name: t`Save this note as a Word file or PDF`, run: () => setBinding({ title: nameOf(openPath!), paths: [openPath!] }), when: onNote },
     { id: 'delete', name: t`Delete this note`, run: () => removeAll([shown!]), when: !!shown },
     { id: 'deleted', name: t`Deleted notes and files`, run: () => setDeletedOpen(true) },
@@ -1101,15 +1101,15 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               {!board && !simple && <button className="icon" aria-label={t`Write on the page`} title={t`Write on the page, over and between the text`} aria-pressed={inkOn} onPointerDown={e => e.preventDefault()} onClick={toggleInk}><NotebookPen /></button>}
               {!board && !simple && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
               <button className="icon desktop-only beside-toggle" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
-              <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>
+              {!phoneApp && <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>}
               <button className="icon details-toggle" aria-label={t`Details`} title={hint('details', t`Outline, properties and links`)} aria-expanded={details} onClick={() => showDetails(!details)}>{phone ? <X /> : <PanelRight />}</button>
               <details className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.menu-items')) e.currentTarget.open = false }}
                 onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false }}>
                 <summary aria-label={t`Note menu`}><Ellipsis /></summary>
                 {simple ? <div className="menu-items">
                   <button onClick={() => askRename(openPath)}><FolderInput />{t`Rename or move`}</button>
-                  {!desktop && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share`}</button>}
-                  {!board && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
+                  {!alone && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share`}</button>}
+                  {!board && !phoneApp && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
                   <hr />
                   <button className="danger" onClick={() => removeAll([openPath])}><Trash2 />{t`Delete`}</button>
                 </div> : <div className="menu-items">
@@ -1136,8 +1136,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   <hr />
                   <button onClick={() => setVersionsOf(openPath)}><HistoryIcon />{t`Version history`}</button>
                   <button onClick={compare}><FileDiff />{t`Compare with…`}</button>
-                  {!desktop && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share by link`}</button>}
-                  {!board && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
+                  {!alone && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share by link`}</button>}
+                  {!board && !phoneApp && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
                   <button className="desktop-only" onClick={() => setFocusMode(true)}><Maximize2 />{t`Focus mode`}</button>
                   <hr />
                   <button className="danger" onClick={() => removeAll([openPath])}><Trash2 />{t`Delete`}</button>

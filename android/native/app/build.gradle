@@ -1,0 +1,48 @@
+apply plugin: 'com.android.application'
+
+// The key that says that an update is really from the same people. It is never in the repo (docs/android.md).
+def key = System.getenv('TOPAZ_KEY_FILE')
+
+android {
+    namespace = 'app.topaz_notes'
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        // Must stay the same for ever. With another one, it would be another app with other notes.
+        applicationId 'app.topaz_notes'
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName(System.getenv('VERSION') ?: '0.0.0')
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    signingConfigs {
+        if (key) own {
+            storeFile file(key)
+            storeType 'PKCS12'
+            storePassword System.getenv('TOPAZ_KEY_PASSWORD')
+            keyAlias 'topaz'
+            keyPassword System.getenv('TOPAZ_KEY_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig key ? signingConfigs.own : signingConfigs.debug
+        }
+    }
+    lint {
+        checkReleaseBuilds = false
+    }
+    // The tests use the same program that people get.
+    testBuildType = 'release'
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$rootProject.ext.androidxCoordinatorLayoutVersion"
+    implementation project(':capacitor-android')
+    androidTestImplementation "androidx.test.ext:junit:$rootProject.ext.androidxJunitVersion"
+    // Runs the tests on the device (testInstrumentationRunner).
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+}
+
+apply from: 'capacitor.build.gradle'

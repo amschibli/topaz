@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made from web/public/logo.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="23.6" android:translateY="23.6" android:scaleX="0.95" android:scaleY="0.95">
+        <path android:pathData="M22 2L42 2L56 16L56 48L42 62L22 62L8 48L8 16Z" android:fillColor="#f0a63a" />
+        <path android:pathData="M22 2L42 2L38 12.5L26 12.5Z" android:fillColor="#ffd772" android:strokeColor="#ffd772" android:strokeWidth=".25" />
+        <path android:pathData="M42 2L56 16L47 21.5L38 12.5Z" android:fillColor="#f7b03a" android:strokeColor="#f7b03a" android:strokeWidth=".25" />
+        <path android:pathData="M56 16L56 48L47 42.5L47 21.5Z" android:fillColor="#e58a1c" android:strokeColor="#e58a1c" android:strokeWidth=".25" />
+        <path android:pathData="M56 48L42 62L38 51.5L47 42.5Z" android:fillColor="#b85a0c" android:strokeColor="#b85a0c" android:strokeWidth=".25" />
+        <path android:pathData="M42 62L22 62L26 51.5L38 51.5Z" android:fillColor="#cc6c12" android:strokeColor="#cc6c12" android:strokeWidth=".25" />
+        <path android:pathData="M22 62L8 48L17 42.5L26 51.5Z" android:fillColor="#e2861e" android:strokeColor="#e2861e" android:strokeWidth=".25" />
+        <path android:pathData="M8 48L8 16L17 21.5L17 42.5Z" android:fillColor="#fbbd4a" android:strokeColor="#fbbd4a" android:strokeWidth=".25" />
+        <path android:pathData="M8 16L22 2L26 12.5L17 21.5Z" android:fillColor="#ffe9ad" android:strokeColor="#ffe9ad" android:strokeWidth=".25" />
+        <path android:pathData="M26 12.5L38 12.5L47 21.5L47 42.5L38 51.5L26 51.5L17 42.5L17 21.5Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="17" android:startY="12.5" android:endX="47" android:endY="51.5" android:startColor="#fff3cf" android:endColor="#ffc24d" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M25 23.5h14M25 32h14M25 40.5h7" android:strokeColor="#8a4306" android:strokeWidth="4.2" android:strokeLineCap="round" />
+    </group>
+</vector>
