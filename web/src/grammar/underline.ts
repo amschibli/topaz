@@ -160,7 +160,6 @@ export const nextProblem: Command = view => {
   view.focus()
   return true
 }
-export const problemsIn = (state: EditorState) => state.field(field, false)?.list.length ?? 0
 
 export const grammar: Extension = [field, checker, EditorView.domEventHandlers({
   click(e, view) {

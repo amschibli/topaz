@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { diffLines } from '../src/ai/diff.ts'
-import { aboutCards, addCards, lostCards, newCards, readCards } from '../src/ai/cards.ts'
+import { aboutCards, addCards, cardsTogether, lostCards, newCards, readCards } from '../src/ai/cards.ts'
 import { applyEdits, listPlaces, lostSchedules, rank, readNote, readProposal, searchNotes } from '../src/ai/tools.ts'
 import { parseNote } from '../src/cards/parse.ts'
 import { DEFAULTS } from '../src/cards/settings.ts'
@@ -28,6 +28,13 @@ describe('what the AI can look up', () => {
     expect(searchNotes(vault, { query: 'light', folder: 'biology/' }).found).toBe(1)
     expect(searchNotes(vault, { query: 'zebra' }).found).toBe(0)
     expect(() => searchNotes(vault, {})).toThrow()
+  })
+  it('finds a folder by the last part of its path', () => {
+    const deep = vaultOf({ 'Study/Databases 2/01 Windows.md': 'a', 'Study/Databases 2/More/02 Views.md': 'b', 'Study/Databases 20/x.md': 'c', 'Views/y.md': 'd', 'Study/Views/z.md': 'e' })
+    expect(searchNotes(deep, { query: '', folder: 'databases 2' }).text).toBe('Study/Databases 2/01 Windows.md\nStudy/Databases 2/More/02 Views.md')
+    // One with exactly this path comes first.
+    expect(searchNotes(deep, { query: '', folder: '/Views/' }).text).toBe('Views/y.md')
+    expect(searchNotes(deep, { query: '', folder: 'Nope' }).found).toBe(0)
   })
   it('reads notes by path or name, long ones in parts', () => {
     expect(readNote(vault, { path: 'leaf' })).toMatchObject({ path: 'Biology/Leaf.md', text: expect.stringContaining('Linked from: Garden.md') })
@@ -86,6 +93,14 @@ describe('flashcards from the chat', () => {
     expect(() => make('Garden', [null])).toThrow(/Card 1/)
     for (const bad of [undefined, [], 'x']) expect(() => make('Garden', bad)).toThrow(/missing/)
     for (const bad of ['', '../x', '.obsidian/x']) expect(() => make(bad, [card('Q')]), bad).toThrow()
+  })
+  it('of several notes lead to the deck they share', () => {
+    const made = (path: string, deck: string, status = 'applied'): any => ({ kind: 'proposal', id: path, status, cards: 3, deck, proposal: { kind: 'cards', path } })
+    expect(cardsTogether([made('a.md', 'flashcards/DB/Views'), made('b.md', 'flashcards/DB/Windows'), made('c.md', 'other', 'undone')])).toEqual({ cards: 6, deck: 'flashcards/DB' })
+    expect(cardsTogether([made('a.md', 'x'), made('b.md', 'y')])).toBeNull()
+    // One note has its own button.
+    expect(cardsTogether([made('a.md', 'x'), made('a.md', 'x')])).toBeNull()
+    expect(cardsTogether([])).toBeNull()
   })
   it('are noticed if a change writes them without the tag', () => {
     expect(lostCards('a.md', '', '# Cards\n\nOne?::1\nTwo?::2\n', s)).toBe(2)

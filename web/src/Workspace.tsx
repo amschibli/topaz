@@ -20,6 +20,7 @@ import { besideName, keepDraft, keptDraft, replaced, type Draft } from './drawin
 import { useMeaning } from './useMeaning.ts'
 import { api } from './api.ts'
 import { DraftStore } from './QuickNote.tsx'
+import { BESIDE, closeCardChat } from './cards/beside.ts'
 import { forgetReviews, syncReviews } from './cards/log.ts'
 import { deckTree, questionsOf } from './cards/deck.ts'
 import { parseNote } from './cards/parse.ts'
@@ -247,6 +248,10 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   // On a phone it covers everything, so there it always starts closed.
   const [assistant, setAssistant] = useState(() => localStorage.getItem('topaz-assistant') === 'shown' && !isPhone())
   useEffect(() => { if (!isPhone()) localStorage.setItem('topaz-assistant', assistant ? 'shown' : 'hidden') }, [assistant])
+  // The chat about a card takes the same place, so each closes the other.
+  const [cardChat, setCardChat] = useState(false)
+  const askingCard = useCallback((on: boolean) => { setCardChat(on); if (on) setAssistant(false) }, [])
+  useEffect(() => { if (assistant) closeCardChat() }, [assistant])
   /** Closing the chat does not stop the AI. It goes on unseen until its answer was looked at. */
   const [chatGoesOn, setChatGoesOn] = useState(false)
   const chatNotice = useRef<Notice | null>(null)
@@ -389,10 +394,10 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
 
   // With the sidebar and the chat, a narrow window would have no room left for the note.
   const narrow = useSyncExternalStore(onNarrow, () => NARROW.matches)
-  const sidebarShown = sidebar && !(assistant && narrow)
+  const sidebarShown = sidebar && !((assistant || cardChat) && narrow)
   const showSidebar = useCallback((on: boolean) => {
     setSidebar(on)
-    if (on && NARROW.matches) setAssistant(false)
+    if (on && NARROW.matches) { setAssistant(false); closeCardChat() }
     localStorage.setItem('topaz-sidebar', on ? 'shown' : 'hidden')
   }, [])
   const searchTag = useCallback((tag: string) => {
@@ -1145,8 +1150,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         {cards && (cards.deck === null
           ? <Decks vault={vault} dbName={dbName} config={cardSettings} day={day} onOpen={(path, at) => open(path, { at })} onAiSettings={() => setSettingsAt('ai')} />
           : cards.listen ? <Listen vault={vault} dbName={dbName} config={cardSettings} day={day} onOpen={(path, at) => open(path, { at })} />
-          : cards.exam ? <Exam vault={vault} dbName={dbName} config={cardSettings} day={day} onOpen={(path, at) => open(path, { at })} onAiSettings={() => setSettingsAt('ai')} />
-          : <Review key={cards.deck} vault={vault} dbName={dbName} config={cardSettings} deck={cards.deck} day={day} onOpen={(path, at) => open(path, { at })} onAiSettings={() => setSettingsAt('ai')} />
+          : cards.exam ? <Exam vault={vault} dbName={dbName} config={cardSettings} day={day} onOpen={(path, at) => open(path, { at })} onAiSettings={() => setSettingsAt('ai')} onAsking={askingCard} />
+          : <Review key={cards.deck} vault={vault} dbName={dbName} config={cardSettings} deck={cards.deck} day={day} onOpen={(path, at) => open(path, { at })} onAiSettings={() => setSettingsAt('ai')} onAsking={askingCard} />
         )}
         {graph && <Graph vault={vault} around={graph.around} onOpen={path => open(path)} />}
         {page === 'cleanup' && <Cleanup expiries={expiries} today={localDay} checks={checks} onChecked={checked} vault={vault} templates={vaultSettings?.templates.folder} daily={vaultSettings?.daily.folder} onOpen={(path, at) => open(path, { at })}
@@ -1166,6 +1171,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       </main>
       {scratchOpen && <Crash><Scratchpad vault={vault} dbName={dbName} path={scratchNote} linksOf={linksOf} onTask={scratched.task} onNote={scratched.note} onMove={scratched.move(scratchNote)} onLarge={() => { setScratch(false); setViewMode({ path: scratchNote, reading: false }); open(scratchNote, { focus: true }) }} onClose={() => setScratch(false)} /></Crash>}
       {running.filter(h => h.panel).sort((a, b) => a.used - b.used).map(h => <Crash key={h.info.id}><PluginPanel host={h} onOpen={path => { if (vault.notes.has(path)) open(path) }} /></Crash>)}
+      <div id={BESIDE} />
       <Crash>{(assistant || chatGoesOn) && <Chats key={dbName} hidden={!assistant} onGoesOn={setChatGoesOn} onNews={tellOfChat} vault={vault} meaning={meaning} texts={texts} cards={cardSettings} dbName={dbName} onSave={saveAnswer} openName={openPath && nameOf(openPath)} openPath={openPath} start={asked} onStarted={() => setAsked(null)} onClose={() => setAssistant(false)} onAiSettings={() => setSettingsAt('ai')}
         context={() => {
           const v = view.current

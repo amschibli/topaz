@@ -50,6 +50,15 @@ describe.each([0, 1, 2])('provider %i', i => {
     expect(plain.tools).toHaveLength(6)
     expect(JSON.stringify(i ? plain.messages[0] : plain.system)).not.toContain('__')
   })
+  it('makes flashcards for several notes in one answer', async () => {
+    const turns: Turn[] = [{ role: 'user', text: 'cards Why? = So in A.md & B.md' }]
+    const { answer, calls } = await ask(configs()[i]!, turns)
+    expect(calls.map(x => [x.name, x.input.path])).toEqual([['propose_cards', 'A.md'], ['propose_cards', 'B.md']])
+    turns.push(answer, { role: 'tools', results: calls.map(x => ({ id: x.id, text: 'made' })) })
+    expect((await ask(configs()[i]!, turns)).calls).toEqual([])
+    const { body } = mock.requests.at(-1)!
+    expect(JSON.stringify(i ? body.messages[0] : body.system)).toContain('every note of it')
+  })
   it('refuses a conversation with another service', async () => {
     const other = await ask(configs()[(i + 1) % 3]!, [{ role: 'user', text: 'hello' }])
     await expect(ask(configs()[i]!, [{ role: 'user', text: 'hello' }, other.answer, { role: 'user', text: 'x' }])).rejects.toThrow(/new chat/)

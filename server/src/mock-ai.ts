@@ -21,7 +21,13 @@ function conversationProblem(messages: any[]): string {
   return open.length ? `tool call ${open[0]} has no result` : ''
 }
 
-/** Which tool the mock AI uses: "search x", "read x", "use tool {"a": 1}", "replace "x" with "y" in z", "create x: text", "cards question = answer in x". */
+/** Which tool the mock AI uses: "search x", "read x", "use tool {"a": 1}", "replace "x" with "y" in z", "create x: text", "cards question = answer in x", or "in x & y" for two at once. */
+function toolsFor(question: string): { name: string; input: object }[] {
+  const cards = /^cards (.+) = (.+) in (.+)/i.exec(question.split('\n')[0]!)
+  if (cards) return cards[3]!.split(' & ').map(path => ({ name: 'propose_cards', input: { path, topic: 'From the chat', cards: [{ front: cards[1], back: cards[2] }] } }))
+  const one = toolFor(question)
+  return one ? [one] : []
+}
 function toolFor(question: string): { name: string; input: object } | null {
   const line = question.split('\n')[0]!
   let m = /^search (.+)/i.exec(line)
@@ -32,8 +38,6 @@ function toolFor(question: string): { name: string; input: object } | null {
   if (m) return { name: 'propose_edit', input: { path: m[3], summary: 'as you asked', edits: [{ old_text: m[1], new_text: m[2] }] } }
   m = /^use (\S+) (\{.*\})/i.exec(line)
   if (m) return { name: m[1]!, input: JSON.parse(m[2]!) }
-  m = /^cards (.+) = (.+) in (.+)/i.exec(line)
-  if (m) return { name: 'propose_cards', input: { path: m[3], topic: 'From the chat', cards: [{ front: m[1], back: m[2] }] } }
   m = /^create (.+?): (.+)/i.exec(line)
   return m && { name: 'propose_note', input: { path: m[1], content: `# ${m[2]}\n` } }
 }
@@ -109,9 +113,9 @@ export class MockAi {
     if (this.refuseThoughts && body.messages.some((m: any) => blocks(m).some(b => b.type === 'thinking'))) return json(400, { type: 'error', error: { type: 'invalid_request_error', message: 'messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation.' } })
     const last = body.messages.at(-1)
     const question = plainText(last)
-    const call = body.tools && !this.hermes && last.role === 'user' && !isResult(last) ? toolFor(question) : null
+    const calls = body.tools && !this.hermes && last.role === 'user' && !isResult(last) ? toolsFor(question) : []
     const picture = blocks(last).some(b => b.type === 'image' ? b.source?.media_type === 'image/jpeg' && b.source.data.startsWith('/9j/') : b.type === 'image_url' && b.image_url?.url?.startsWith('data:image/jpeg;base64,/9j/'))
-    const stop = call ? 'tool' : 'end'
+    const stop = calls.length ? 'tool' : 'end'
     const passages = question.match(/<passage id=/g)?.length ?? 0
     const improves = question.includes('Improve this flashcard')
     // The second point has no source, as it can happen with a real AI.
@@ -120,7 +124,7 @@ export class MockAi {
     // The first goal is covered, the second partly, the last is left out, and all others are missing.
     const aims = question.match(/<learning_goal id=/g)?.length ?? 0
     const objectives = question.includes('Compare these learning goals') && JSON.stringify({ goals: Array.from({ length: Math.max(1, aims - 1) }, (_, i) => ({ goal: i + 1, state: ['covered', 'partly'][i] ?? 'missing', missing: i ? `Nothing about part ${i + 1}.` : '', sources: i < 2 ? [passages, 999] : [] })) })
-    const answer = objectives ? objectives : minutes ? minutes : summary ? summary : improves ? JSON.stringify({ reason: 'It asks for two things at once.', cards: this.cards }) : call ? 'Let me see.' : isResult(last) ? `The tool answered: ${question.slice(0, 300)}\n\nSee [[Photosynthesis]].` : wantsCards ? JSON.stringify({ cards: passages ? this.cards.map((c, i) => ({ ...c, source: Math.min(i + 1, passages) })) : this.cards })
+    const answer = objectives ? objectives : minutes ? minutes : summary ? summary : improves ? JSON.stringify({ reason: 'It asks for two things at once.', cards: this.cards }) : calls.length ? 'Let me see.' : isResult(last) ? `The tool answered: ${question.slice(0, 300)}\n\nSee [[Photosynthesis]].` : wantsCards ? JSON.stringify({ cards: passages ? this.cards.map((c, i) => ({ ...c, source: Math.min(i + 1, passages) })) : this.cards })
       : `This is a **made-up answer** from the mock AI to: ${question}\n\n- It arrives in pieces\n- It can contain Markdown`
     const pieces = (picture ? this.picture : answer).match(/[\s\S]{1,12}/g) ?? []
     const wait = () => new Promise(r => setTimeout(r, this.delay))
@@ -135,11 +139,12 @@ export class MockAi {
       send('content_block_start', { index: 1, content_block: { type: 'text', text: '' } })
       for (const text of pieces) { send('content_block_delta', { index: 1, delta: { type: 'text_delta', text } }); await wait() }
       send('content_block_stop', { index: 1 })
-      if (call) {
-        send('content_block_start', { index: 2, content_block: { type: 'tool_use', id: `toolu_${this.requests.length}`, name: call.name, input: {} } })
-        for (const partial_json of JSON.stringify(call.input).match(/[^]{1,20}/g)!) send('content_block_delta', { index: 2, delta: { type: 'input_json_delta', partial_json } })
-        send('content_block_stop', { index: 2 })
-      }
+      calls.forEach((call, i) => {
+        const index = 2 + i
+        send('content_block_start', { index, content_block: { type: 'tool_use', id: `toolu_${this.requests.length}_${i}`, name: call.name, input: {} } })
+        for (const partial_json of JSON.stringify(call.input).match(/[^]{1,20}/g)!) send('content_block_delta', { index, delta: { type: 'input_json_delta', partial_json } })
+        send('content_block_stop', { index })
+      })
       send('message_delta', { delta: { stop_reason: this.stopReason ?? (stop === 'tool' ? 'tool_use' : 'end_turn'), stop_sequence: null }, usage: { output_tokens: 9 } })
       send('message_stop', {})
       return res.end()
@@ -151,10 +156,10 @@ export class MockAi {
     const chunk = (delta: object, reason: string | null) => res.write(`data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', choices: [{ index: 0, delta, finish_reason: reason }] })}\n\n`)
     if (this.hermes) res.write('event: hermes.tool.progress\ndata: {"tool":"terminal","label":"ls"}\n\n')
     for (const content of pieces) { chunk({ content }, null); await wait() }
-    if (call) {
-      chunk({ tool_calls: [{ index: 0, id: `call_${this.requests.length}`, type: 'function', ...(gemini && { extra_content: { google: { thought_signature: 'mock-signature' } } }), function: { name: call.name, arguments: '' } }] }, null)
-      for (const args of JSON.stringify(call.input).match(/[^]{1,20}/g)!) chunk({ tool_calls: [{ index: 0, function: { arguments: args } }] }, null)
-    }
+    calls.forEach((call, index) => {
+      chunk({ tool_calls: [{ index, id: `call_${this.requests.length}_${index}`, type: 'function', ...(gemini && { extra_content: { google: { thought_signature: 'mock-signature' } } }), function: { name: call.name, arguments: '' } }] }, null)
+      for (const args of JSON.stringify(call.input).match(/[^]{1,20}/g)!) chunk({ tool_calls: [{ index, function: { arguments: args } }] }, null)
+    })
     chunk({}, finish_reason)
     res.end('data: [DONE]\n\n')
   }

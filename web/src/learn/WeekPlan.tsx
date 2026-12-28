@@ -3,6 +3,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import type { DayCounts } from '../api.ts'
 import { LAST } from '../calendar/EventDialog.tsx'
 import { addDays, createEvent, dayDate, expand, timeKey, type Occurrence } from '../calendar/events.ts'
+import { hiddenCalendars } from '../calendar/hidden.ts'
 import { outbox } from '../calendar/outbox.ts'
 import { useCalendar } from '../calendar/useCalendar.ts'
 import type { Question } from '../cards/parse.ts'
@@ -47,8 +48,7 @@ export function WeekPlan({ dbName, questions, notes, counts, day, onWork, onSett
   const [busy, setBusy] = useState(false)
 
   const events = useMemo(() => {
-    let hidden: string[] = []
-    try { hidden = JSON.parse(localStorage.getItem('topaz-hidden-calendars') ?? '[]') as string[] } catch { /* all are shown */ }
+    const hidden = hiddenCalendars()
     return (data?.events ?? []).filter(f => !hidden.includes(f.calendar) || f.ics.includes(MARK)).flatMap(f => { try { return expand(f, dayDate(day), dayDate(addDays(day, DAYS))) } catch { return [] } })
   }, [data, day])
   const minute = Math.floor(Date.now() / 300_000)

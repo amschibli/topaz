@@ -53,12 +53,19 @@ export function rank(notes: Iterable<{ path: string; text: string }>, query: str
   })
 }
 
+/** Whether a path is in the folder the AI asked for. People often say only the last part of its path, so that is enough if there is none with this path. */
+function folderFor(vault: Notes, input: Record<string, unknown>): (path: string) => boolean {
+  const folder = string(input, 'folder').replace(/^\/+|\/+$/g, '').toLowerCase()
+  if (!folder) return () => true
+  const exact = (path: string) => path.toLowerCase().startsWith(folder + '/')
+  return [...vault.notes.keys()].some(exact) ? exact : path => exact(path) || path.toLowerCase().includes('/' + folder + '/')
+}
 /** The notes with the tag and in the folder the AI asked for. */
 export function notesFor(vault: Notes, input: Record<string, unknown>) {
   const tag = string(input, 'tag').replace(/^#/, '').toLowerCase()
-  const folder = string(input, 'folder').replace(/^\/+|\/+$/g, '').toLowerCase()
+  const inFolder = folderFor(vault, input)
   return [...vault.notes.values()].filter(n =>
-    (!folder || n.path.toLowerCase().startsWith(folder + '/')) && (!tag || metaOf(n).tags.some(t => t.toLowerCase() === tag || t.toLowerCase().startsWith(tag + '/'))))
+    inFolder(n.path) && (!tag || metaOf(n).tags.some(t => t.toLowerCase() === tag || t.toLowerCase().startsWith(tag + '/'))))
 }
 /** `near` are notes that say something similar in other words, if that search is on. `files` are the texts of pictures and PDF files. */
 export function searchNotes(vault: Notes, input: Record<string, unknown>, near: Near[] = [], files: FileDoc[] = []): { text: string; found: number } {
@@ -69,9 +76,9 @@ export function searchNotes(vault: Notes, input: Record<string, unknown>, near: 
     const paths = notes.map(n => n.path).sort()
     return { found: paths.length, text: paths.length ? paths.slice(0, 200).join('\n') + (paths.length > 200 ? `\n(and ${paths.length - 200} more)` : '') : 'No notes found.' }
   }
-  const folder = string(input, 'folder').replace(/^\/+|\/+$/g, '').toLowerCase()
+  const inFolder = folderFor(vault, input)
   // Files have no tags.
-  const hits = rank([...notes, ...string(input, 'tag') ? [] : files.filter(f => !folder || f.path.toLowerCase().startsWith(folder + '/'))], query)
+  const hits = rank([...notes, ...string(input, 'tag') ? [] : files.filter(f => inFolder(f.path))], query)
   // The piece is cut out before secrets are hidden, so that they are recognised by what is around them.
   const more = near.flatMap(n => { const text = !hits.some(h => h.path === n.path) && vault.notes.get(n.path)?.text; return text === false || text === undefined ? [] : [{ path: n.path, lines: [forAi(text, n.from, Math.min(text.length, n.from + 300)).replace(/<!--SR:.*?-->/g, '').replace(/\s+/g, ' ').trim()].filter(Boolean) }] })
   const show = (list: { path: string; lines: string[] }[]) => list.map(h => [h.path, ...h.lines.map(l => '  ' + l)].join('\n')).join('\n\n')

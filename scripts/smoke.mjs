@@ -260,6 +260,15 @@ try {
     await page.locator('.chat .md', { hasText: 'And 1 more?' }).locator('li').nth(1).waitFor()
     await page.getByRole('button', { name: 'Ask', exact: true }).waitFor()
     await shot('pc-ask')
+    // It has the place of the chat about the notes, so only one of them is open.
+    const chats = page.getByRole('region', { name: 'AI chat' }), aboutCard = page.getByRole('region', { name: 'Ask AI' })
+    await page.getByRole('button', { name: 'Ask AI', exact: true }).first().click()
+    await chats.waitFor()
+    await aboutCard.waitFor({ state: 'detached' })
+    await page.locator('.study').click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press('a')
+    await aboutCard.waitFor()
+    await chats.waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: 'Close' }).click()
     // By voice: two questions, then silence ends the conversation.
     await page.evaluate(() => { window.heard = ['Tell me about leaves', 'And roots?'] })
@@ -746,6 +755,23 @@ try {
     await eventually(() => remote(`Ai ${id}/New.md`), '# Bye\n', 'undone flashcard')
     await page.getByRole('button', { name: `Ai ${id}`, exact: true }).last().click()
     await title(`Ai ${id}`)
+    // Flashcards for several notes need only one decision.
+    await say(`cards Which one? = Both in Ai ${id}/New.md & Ai ${id}/Second.md`)
+    await page.getByRole('button', { name: 'Apply for all notes' }).click()
+    await eventually(() => remote(`Ai ${id}/New.md`), '# Bye\n\n#flashcards/From-the-chat\n\nWhich one?::Both\n', 'flashcard for the first note')
+    await eventually(() => remote(`Ai ${id}/Second.md`), '#flashcards/From-the-chat\n\nWhich one?::Both\n', 'flashcard for the second note')
+    await idle()
+    await shot('pc-assistant-all')
+    await page.getByRole('button', { name: 'Learn all 2 new flashcards' }).click()
+    await page.locator('.note-title', { hasText: 'flashcards / From-the-chat' }).waitFor()
+    // The next question asks again.
+    await say(`cards Again? = Yes in Ai ${id}/New.md`)
+    await page.locator('.change.open').getByRole('button', { name: 'Reject' }).click()
+    await idle()
+    await page.locator('.change', { hasText: 'Which one?' }).first().getByRole('button', { name: 'Undo' }).click()
+    await eventually(() => remote(`Ai ${id}/New.md`), '# Bye\n', 'undone flashcard of one note')
+    await page.getByRole('button', { name: `Ai ${id}`, exact: true }).last().click()
+    await title(`Ai ${id}`)
     // Closing the chat neither stops the AI nor loses what was typed.
     await say(`replace "Bye" with "Later" in Ai ${id}/New.md`)
     await page.getByLabel('Message to the AI').fill('not sent yet')
@@ -946,7 +972,8 @@ The disk is small.
     await page.locator('.date[aria-pressed=true]').press('ArrowLeft')
     // Only one of them moves.
     await page.locator('.date[aria-pressed=true]').press('ArrowRight')
-    await agenda.locator('.events button', { hasText: event }).click()
+    // The exam at the same time names it as well.
+    await agenda.locator('.events button', { hasText: event }).filter({ hasText: '11:00' }).click()
     await dialog.getByLabel('Starts').fill(localDay(1) + 'T16:00')
     await dialog.getByRole('button', { name: 'Save' }).click()
     await dialog.waitFor({ state: 'detached' })

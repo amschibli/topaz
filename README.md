@@ -697,6 +697,10 @@ by words, and also by meaning if that is set up (below). The chat needs a model 
 into the note, with the tag they need, so they are in **Flashcards** as soon as you approve. It can also make cards that are asked both ways or have gaps, and leaves out
 questions that the note has already. The change says how many cards are new, and **Learn these flashcards** opens their deck.
 
+**Flashcards for a whole folder:** ask for it, such as "make flashcards for everything in Biology". The AI goes through all notes of the folder and puts the cards into the note
+they are about. **Apply for all notes** on the first change approves the flashcards for the remaining notes too, so you need not confirm each one. This is only for flashcards, and only until your
+next question. Every note can still be undone by itself, and **Stop** ends it. At the end, one button opens the deck with all of them, if they have one in common.
+
 **Several chats at once:** the numbers above the text field are your open chats, and + adds one, up to six. Each goes on by itself while you use another. A dot on a number means that
 the AI has answered or waits for you there, a ring that it still works. Closing a tab stops its AI; the chat stays among the earlier ones.
 

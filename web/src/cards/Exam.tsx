@@ -22,6 +22,7 @@ interface Props {
   day: string
   onOpen: (path: string, at: { from: number; to: number }) => void
   onAiSettings: () => void
+  onAsking: (on: boolean) => void
 }
 
 export function Exam(p: Props) {
@@ -63,7 +64,7 @@ function Start({ vault, config, day, onStart }: Props & { onStart: (items: Item[
   )
 }
 
-function Question({ vault, item, round, onOpen, onAiSettings, onAnswer, onEnd }: Props & { item: Item; round: Round; onAnswer: (right: boolean) => void; onEnd: () => void }) {
+function Question({ vault, item, round, onOpen, onAiSettings, onAsking, onAnswer, onEnd }: Props & { item: Item; round: Round; onAnswer: (right: boolean) => void; onEnd: () => void }) {
   const [shown, setShown] = useState(false)
   const [typed, setTyped] = useState('')
   const [asking, setAsking] = useState(false)
@@ -87,7 +88,7 @@ function Question({ vault, item, round, onOpen, onAiSettings, onAnswer, onEnd }:
     return () => window.removeEventListener('keydown', onKey)
   })
   return (
-    <div className={`cards review ${asking ? 'asking' : ''}`}>
+    <div className="cards review">
       <div className="study">
         <div className="study-bar muted">
           <button onClick={() => onOpen(q.path, { from: q.from, to: q.to })} title={t`Open the note at this card`}><FileText />{nameOf(q.path)}</button>
@@ -123,7 +124,7 @@ function Question({ vault, item, round, onOpen, onAiSettings, onAnswer, onEnd }:
           )}
         </div>
       </div>
-      {asking && <AskAi q={q} card={card} text={vault.notes.get(q.path)?.text ?? ''} first={typed.trim() ? t`My answer: ${typed.trim()}` : undefined} onClose={() => setAsking(false)} onAiSettings={onAiSettings} />}
+      {asking && <AskAi q={q} card={card} text={vault.notes.get(q.path)?.text ?? ''} first={typed.trim() ? t`My answer: ${typed.trim()}` : undefined} onClose={() => setAsking(false)} onAiSettings={onAiSettings} onShown={onAsking} />}
     </div>
   )
 }
