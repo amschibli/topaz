@@ -6,6 +6,7 @@ import { searchPanelOpen } from '@codemirror/search'
 import { Facet, StateEffect, type Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { jumpToFootnote } from './footnotes.ts'
+import type { InkStore } from './ink/store.ts'
 import { enrich } from './rich.ts'
 import { inCode } from './code.ts'
 import { frontmatterEnd, isUntouched, justOpened, showsSource } from './livePreview.ts'
@@ -30,6 +31,8 @@ export interface LinkHost {
   insert?(what: 'template' | 'file' | 'table' | 'record' | 'drawing'): void
   /** Ticks a line of a run, which also goes into its log. False for any other note. */
   tick?(raw: string, line: number): boolean
+  /** What is written by hand on the page. */
+  ink?: { store: InkStore; note: string }
   /** Keeps what is collapsed for the next time. */
   folded?(keys: string[]): void
 }

@@ -2502,6 +2502,13 @@ export const de: Record<string, string> = {
   "For a PDF, the print window opens. Choose “Save as PDF” there.": "Für ein PDF öffnet sich das Druckfenster. Wähle dort «Als PDF speichern».",
   "Word file": "Word-Datei",
   "PDF file": "PDF-Datei",
+  "Handwriting": "Handschrift",
+  "Write on the page": "Auf der Seite schreiben",
+  "Write on the page, over and between the text": "Auf der Seite schreiben, über und zwischen dem Text",
+  "Write by hand on the page": "Von Hand auf der Seite schreiben",
+  "Stop writing on the page": "Schreiben auf der Seite beenden",
+  "Writing on the page only works while the note is shown with its formatting. You choose that in the settings under “Editor”.": "Auf der Seite schreiben geht nur, wenn die Notiz formatiert angezeigt wird. Das wählst du in den Einstellungen unter «Editor».",
+  "Finish writing": "Fertig",
 }
 
 /** Messages of the server, which only knows English. */

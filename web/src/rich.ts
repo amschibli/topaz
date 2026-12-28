@@ -1,6 +1,7 @@
 import { copyButton } from './clipboard.ts'
 import { t } from './i18n.ts'
 import { showBase } from './bases/showBase.ts'
+import { showInk } from './ink/show.ts'
 import { showQuery } from './queries.ts'
 
 /** Formulas and diagrams. Both libraries are large, so they are only loaded when a note needs them. */
@@ -65,6 +66,7 @@ export function enrich(root: HTMLElement, finished: boolean, paper = false): Pro
   const work: unknown[] = []
   for (const el of root.querySelectorAll<HTMLElement>('.math')) work.push(showMath(el, el.dataset.tex!, el.dataset.display !== undefined))
   if (!finished) return Promise.all(work)
+  for (const img of root.querySelectorAll<HTMLImageElement>('img.ink')) work.push(showInk(img, root))
   for (const code of root.querySelectorAll<HTMLElement>('pre > code:not(.language-mermaid, .language-query, .language-base)')) {
     const text = (code.textContent ?? '').replace(/\n$/, '')
     const box = document.createElement('div')

@@ -14,7 +14,14 @@ export interface Stroke {
 }
 export const PAPERS = ['blank', 'lines', 'squares'] as const
 export type Paper = typeof PAPERS[number]
-export interface Drawing { width: number; paper: Paper; strokes: readonly Stroke[] }
+/** For writing on the page of a note: where the line of text begins that it belongs to, and how large the text was. */
+export interface OnPage {
+  size: number
+  top: number
+  /** It is about the text of that line. Otherwise it has a place of its own, and what follows in the note makes room. */
+  over: boolean
+}
+export interface Drawing { width: number; paper: Paper; strokes: readonly Stroke[]; page?: OnPage }
 /** Between two lines or squares of the paper. */
 export const GAP = { lines: 32, squares: 25 }
 
@@ -26,7 +33,7 @@ export function edges(s: Stroke): [number, number, number, number] {
 }
 const lowest = (strokes: readonly Stroke[]) => strokes.reduce((y, s) => Math.max(y, edges(s)[3]), 0)
 /** The paper ends a little below the last line. */
-export const heightOf = (d: Drawing) => Math.max(160, Math.ceil(lowest(d.strokes) + 24))
+export const heightOf = (d: Drawing) => (d.page ? Math.max(24, Math.ceil(lowest(d.strokes) + 8)) : Math.max(160, Math.ceil(lowest(d.strokes) + 24)))
 const cornered = (p: readonly number[]) => { let d = `M${p[0]} ${p[1]}`; for (let i = 2; i < p.length; i += 2) d += `L${p[i]} ${p[i + 1]}`; return d }
 /** An SVG line has the same width everywhere. So one with pressure is made of several, which are joined by their round ends. */
 export function partsOf(s: Stroke): { width: number; d: string }[] {
@@ -80,7 +87,7 @@ export function svgOf(d: Drawing): string {
   const h = heightOf(d)
   const gap = d.paper === 'blank' ? 0 : GAP[d.paper]
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" data-topaz-drawing="1" data-paper="${d.paper}" width="${d.width}" height="${h}" viewBox="0 0 ${d.width} ${h}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" data-topaz-drawing="1" data-paper="${d.paper}"${d.page ? ` data-page="${d.page.size} ${d.page.top} ${d.page.over ? 1 : 0}"` : ''} width="${d.width}" height="${h}" viewBox="0 0 ${d.width} ${h}">`,
     '<rect width="100%" height="100%" fill="#fff"/>',
     ...(d.paper === 'blank' ? [] : [`<pattern id="paper" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse"><path d="${paperPath(d.paper)}" fill="none" stroke="${PAPER_INK}"/></pattern><rect width="100%" height="100%" fill="url(#paper)"/>`]),
     '<g fill="none" stroke-linecap="round" stroke-linejoin="round">',
@@ -115,7 +122,7 @@ export function sheetsOf(d: Drawing, tall = Math.round(d.width * 1.2)): [top: nu
 
 /** Null for any other picture, and if another program has changed something that would be lost here. */
 export function readDrawing(svg: string): Drawing | null {
-  const head = /^<svg xmlns="[^"]+" data-topaz-drawing="1" data-paper="(\w+)" width="(\d+)"/.exec(svg)
+  const head = /^<svg xmlns="[^"]+" data-topaz-drawing="1" data-paper="(\w+)"(?: data-page="([\d.]+) (\d+) ([01])")? width="(\d+)"/.exec(svg)
   if (!head || !(PAPERS as readonly string[]).includes(head[1]!)) return null
   // The last two numbers of each part are a point that was drawn. The others only make the curve.
   const drawn = (d: string) => d.split('L')[0]!.split('C').map(part => part.split(' ').map(Number).slice(-2))
@@ -125,7 +132,7 @@ export function readDrawing(svg: string): Drawing | null {
     const s = { color: color!, width: Number(width), marker: !!marker }
     return straight ? { ...s, points: d!.split('L').flatMap(p => p.split(' ').map(Number)), straight: true } : { ...s, points: drawn(d!).flat() }
   })
-  const drawing: Drawing = { width: Number(head[2]), paper: head[1] as Paper, strokes }
+  const drawing: Drawing = { width: Number(head[5]), paper: head[1] as Paper, strokes, ...(head[2] && { page: { size: Number(head[2]), top: Number(head[3]), over: head[4] === '1' } }) }
   if (!strokes.every(s => s.points.length >= 2 && s.points.every(Number.isFinite) && (!s.force || (s.force.length * 2 === s.points.length && s.force.every(Number.isFinite))))) return null
   return svgOf(drawing) === svg ? drawing : null
 }

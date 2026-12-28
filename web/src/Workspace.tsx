@@ -1,7 +1,7 @@
 import { t } from './i18n.ts'
 import { beforeClosing, desktop } from './desktop.ts'
 import type { EditorView } from '@codemirror/view'
-import { ArrowLeft, BookOpen, CloudOff, Columns2, Combine, Copy, Download, Ellipsis, EyeOff, FileDiff, FoldHorizontal, FolderInput, GalleryVerticalEnd, History as HistoryIcon, ImagePlus, LayoutTemplate, ListCollapse, Maximize2, Mic, Minimize2, PanelLeft, PanelRight, PenLine, Pin, PinOff, Play, Printer, Scissors, Search, Share2, Signature, Sparkles, SquarePen, StickyNote, Trash2, UnfoldHorizontal, Waypoints, Wrench, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, CloudOff, Columns2, Combine, Copy, Download, Ellipsis, EyeOff, FileDiff, FoldHorizontal, FolderInput, GalleryVerticalEnd, History as HistoryIcon, ImagePlus, LayoutTemplate, ListCollapse, Maximize2, Mic, Minimize2, NotebookPen, PanelLeft, PanelRight, PenLine, Pin, PinOff, Play, Printer, Scissors, Search, Share2, Signature, Sparkles, SquarePen, StickyNote, Trash2, UnfoldHorizontal, Waypoints, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { forgetChats } from './ai/chats.ts'
@@ -13,6 +13,9 @@ import { forgetIssues, taskOf, type Issue } from './tasks/issues.ts'
 import { useTodos } from './tasks/useTodos.ts'
 import { setDrawingOpener, setPictureText } from './viewer.ts'
 import { lastPaper } from './drawing/paper.ts'
+import { InkBar } from './ink/InkBar.tsx'
+import { InkStore } from './ink/store.ts'
+import { inkTools } from './ink/tools.ts'
 import { appendText } from './capture.ts'
 import { attachmentFolder } from './vaultSettings.ts'
 import { readDrawing, svgOf, withoutPicture, withPicture } from './drawing/drawing.ts'
@@ -425,6 +428,33 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   }, [])
   const settingsMissing = () => setNotice({ text: settingsError ? t`The settings of your vault could not be loaded: ${settingsError}` : t`The settings of your vault are still loading. Try again in a moment.` })
 
+  // ---- Writing on the page ----
+  const [ink] = useState(() => new InkStore(vault, dbName))
+  const inkOn = useSyncExternalStore(inkTools.subscribe, () => inkTools.get().on)
+  ink.host = {
+    folder: note => (vaultSettings ? attachmentFolder(vaultSettings.attachmentFolder, folderOf(note)) : null),
+    stamp: () => formatDate(new Date(), 'YYYY-MM-DD HH.mm.ss'),
+    moved: (note, from, to) => {
+      if (!vault.notes.has(note)) return
+      const [old, short] = [nameOf(from), nameOf(to)]
+      const link = vault.findFile(short, note) === to ? short : to
+      changeNote(note, x => withPicture(x, target => target === from || nameOf(target) === old, link) ?? x)
+    },
+    emptied: (note, path) => { if (vault.notes.has(note)) changeNote(note, x => withoutPicture(x, target => target === path || nameOf(target) === nameOf(path)) ?? x) },
+  }
+  const stopInk = useCallback(() => inkTools.set({ on: false }), [])
+  const toggleInk = () => {
+    if (inkOn) return stopInk()
+    if (!vaultSettings) return settingsMissing()
+    if (settings.get().markup !== 'live') return setNotice({ text: t`Writing on the page only works while the note is shown with its formatting. You choose that in the settings under “Editor”.` })
+    if (reading) toggleReading()
+    // On a touch screen the keyboard would be in the way.
+    if (matchMedia('(pointer: coarse)').matches) view.current?.contentDOM.blur()
+    inkTools.set({ on: true })
+  }
+  useEffect(() => { void ink.recover(); const again = () => void ink.save(); addEventListener('online', again); return () => { removeEventListener('online', again); stopInk() } }, [ink, stopInk])
+  useEffect(() => { if (inkOn) return () => void ink.finish() }, [ink, inkOn, openPath])
+
   // ---- Drawings ----
   const [drawing, setDrawing] = useState<Draft & { unsaved?: boolean } | null>(null)
   /** A new sheet of paper, for a note or for where quick notes go. */
@@ -558,6 +588,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     attach: files => void actions.current.attach(files),
     insert: what => actions.current.insert(what),
     tick: (raw, line) => actions.current.tickStep(source, raw, line),
+    ink: { store: ink, note: source },
     follow: (target, heading, how) => {
       const path = vault.links.resolve(target, source)
       if (path) open(path, { heading }, how)
@@ -569,7 +600,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       }
       else askNew(target)
     },
-  }), [vault, open, askNew, searchTag, inNextcloud])
+  }), [vault, ink, open, askNew, searchTag, inNextcloud])
   useEffect(() => {
     if (!shown) return
     document.title = nameOf(shown) + ' – Topaz'
@@ -945,6 +976,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'notetable', name: t`Table from notes…`, run: () => insert('table'), when: writing },
     { id: 'clip', name: t`Save a web page`, run: () => inbox.set({ url: '', title: '', html: '', selection: '', state: 'address' }) },
     { id: 'drawing', name: t`Insert a drawing`, key: 'Alt+Shift+D', run: () => draw(), when: onNote && !board },
+    { id: 'ink', name: inkOn ? t`Stop writing on the page` : t`Write by hand on the page`, run: toggleInk, when: onNote && !board },
     { id: 'record', name: note ? t`Record a voice note into this note` : t`Record a voice note`, run: () => record(openPath), when: Recorder.possible() },
     { id: 'writeout', name: t`Write out a recording`, run: () => setWriteOut({ note: openPath!, files: recordingsIn(openPath!) }), when: !!note && recordingsIn(note.path).length > 0 },
     { id: 'runbook', name: t`Start a runbook`, run: chooseRunbook },
@@ -1050,6 +1082,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               {canBoard && <button className="details-toggle board-toggle" onClick={() => showBoard(openPath, !board)}>{board ? t`Text` : t`Board`}</button>}
               {!board && <button className="icon" aria-label={reading ? t`Edit` : t`Reading view`} title={hint('reading', reading ? t`Edit` : t`Reading view`)} onClick={toggleReading}>{reading ? <PenLine /> : <BookOpen />}</button>}
               {!board && <button className="icon" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
+              {!board && <button className="icon desktop-only" aria-label={t`Write on the page`} title={t`Write on the page, over and between the text`} aria-pressed={inkOn} onPointerDown={e => e.preventDefault()} onClick={toggleInk}><NotebookPen /></button>}
               {!board && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
               <button className="icon desktop-only beside-toggle" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
               <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>
@@ -1059,6 +1092,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                 <summary aria-label={t`Note menu`}><Ellipsis /></summary>
                 <div className="menu-items">
                   <button className="phone-only" onClick={() => showDetails(!details)}><PanelRight />{t`Details`}</button>
+                  {!board && <button className="phone-only" onClick={toggleInk}><NotebookPen />{t`Write on the page`}</button>}
                   <button onClick={() => togglePin(openPath)}>{prefs.pins.includes(openPath) ? <><PinOff />{t`Unpin`}</> : <><Pin />{t`Pin`}</>}</button>
                   <button onClick={() => askRename(openPath)}><FolderInput />{t`Rename or move`}</button>
                   <button onClick={() => void duplicate(openPath)}><Copy />{t`Duplicate`}</button>
@@ -1099,6 +1133,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           )}
           {focusMode && <button className="icon desktop-only" aria-label={t`Leave focus mode`} title={hint('focus', t`Leave focus mode`)} onClick={() => setFocusMode(false)}><Minimize2 /></button>}
         </header>
+        {inkOn && writing && <InkBar store={ink} onDone={stopInk} />}
         {updateReady && (
           <div className="notice" role="status"><span>{t`A new version of Topaz is ready.`}</span><button onClick={updateReady}>{t`Reload`}</button></div>
         )}

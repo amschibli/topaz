@@ -1911,3 +1911,22 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
   .book table { width: auto; max-width: 100%; }
   .book .code-box pre { padding-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+/* ---- Writing by hand on the page of a note ---- */
+.note-bar .icon[aria-pressed='true'] { background: var(--tint); color: var(--accent); }
+.ink-svg { position: absolute; z-index: 1; max-width: none; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ink-marker { opacity: .45; }
+.cm-content > .ink-line { position: relative; height: 0; }
+.cm-editor .cm-line.ink-held { box-sizing: border-box; }
+.ink-live { inset: 0; z-index: 2; width: 100%; height: 100%; }
+.ink-on .cm-scroller { cursor: crosshair; }
+.ink-on .cm-content { user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.ink-on.ink-erase :is(.cm-scroller, .cm-content) { cursor: cell; }
+.ink-on:is(.ink-near, .ink-finger) .cm-scroller, .ink-on:is(.ink-near, .ink-finger) .cm-scroller * { touch-action: none; }
+.ink-over { position: relative; }
+.ink-bar .swatch.as-text { --ink: var(--text) !important; }
+@media (max-width: 720px) {
+  .ink-bar .icon { min-width: 36px; min-height: 38px; height: 38px; padding: 4px 6px; }
+  .ink-bar :is(.pdf-colors, .pdf-widths) { gap: 0; padding-left: 4px; margin-left: 2px; }
+  .ink-bar .primary { min-height: 38px; padding-inline: 12px; }
+}

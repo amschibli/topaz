@@ -9,6 +9,7 @@ import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@co
 import { classHighlighter, tags as tag } from '@lezer/highlight'
 import { compactProperties, richBlocks } from './blocks.ts'
 import { languageOf } from './code.ts'
+import { inkOnPage } from './ink/editor.ts'
 import { codeTools } from './codeTools.ts'
 import { bold, italic } from './commands.ts'
 import { folding } from './fold.ts'
@@ -35,7 +36,7 @@ const optionsFor = (s: Settings) => [
   // Two underlines below the same word would only confuse.
   EditorView.contentAttributes.of({ spellcheck: String(s.spellcheck && !checksGrammar(s)) }),
   checksGrammar(s) ? grammar : [],
-  s.markup === 'live' ? [livePreview, richBlocks, linkLook, compactProperties.of(s.propertiesInText === 'compact')] : [],
+  s.markup === 'live' ? [livePreview, richBlocks, linkLook, inkOnPage, compactProperties.of(s.propertiesInText === 'compact')] : [],
   s.lineNumbers ? lineNumbers() : [],
   s.selectionBar ? selectionBar : [],
 ]

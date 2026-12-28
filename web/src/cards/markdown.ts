@@ -59,7 +59,7 @@ md.inline.ruler.before('link', 'wikilink', (state, silent) => {
     const env = state.env as Env
     const embedded = m[0].startsWith('!') ? env.embed?.(target.trim(), Number(/^\d+/.exec(alias ?? '')?.[0] ?? 0)) : null
     if (embedded) {
-      state.push('html_inline', '', 0).content = embedded
+      state.push('html_inline', '', 0).content = alias === 'ink' ? embedded.replace(/^<img /, '<img class="ink" ') : embedded
       state.pos += m[0].length
       return true
     }
