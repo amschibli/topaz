@@ -1637,11 +1637,6 @@
       <path d="M16 13H8" />
       <path d="M16 17H8" />
     </symbol>
-    <symbol id="i-workflow" viewBox="0 0 24 24">
-      <rect width="8" height="8" x="3" y="3" rx="2" />
-      <path d="M7 11v4a2 2 0 0 0 2 2h4" />
-      <rect width="8" height="8" x="13" y="13" rx="2" />
-    </symbol>
     <symbol id="i-table-2" viewBox="0 0 24 24">
       <path d="M3 9h18" />
       <path d="M9 3v18" />
@@ -2172,7 +2167,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
             <li>Auf einem einzelnen Computer genügt die App. Für mehrere Geräte brauchst du einen Computer oder Server, der immer läuft. Deine Notizen liegen dort oder auf einem WebDAV-Server wie Nextcloud.</li>
             <li>Für das Handy brauchst du einen Server und eine HTTPS-Adresse. Die Anleitung zeigt, wie das mit Tailscale oder mit nginx, Caddy und Traefik geht.</li>
             <li>Eine KI ist nicht enthalten. Für Claude, Gemini und OpenAI brauchst du einen kostenpflichtigen API-Schlüssel, für ein eigenes Modell nicht.</li>
-            <li>Word-, PowerPoint- und Canvas-Dateien kannst du in Topaz ansehen, aber nicht bearbeiten.</li>
+            <li>Word- und PowerPoint-Dateien kannst du in Topaz ansehen, aber nicht bearbeiten.</li>
             <li>Die App gibt es auf Deutsch und Englisch, die Anleitungen nur auf Englisch.</li>
             <li>Topaz ist kostenlos und Open Source (AGPL 3.0). <a href="https://github.com/amschibli/topaz">Den Code findest du auf GitHub</a>.</li>
           </ul>
@@ -2307,10 +2302,8 @@ npm run demo</pre><button class="copy">Kopieren</button>
       })
 
       // The files.
-      const node = (x, y, w, t, c) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="8" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x + w / 2}" y="${y + 34}" text-anchor="middle" font-size="19" fill="var(--ink)">${t}</text>`
       const FILES = [
         ['Photosynthese.md', 'Eine Notiz', `<h3>Photosynthese</h3><p>Pflanzen bilden aus Licht, Wasser und CO₂ Glukose und Sauerstoff. Das geschieht in den <mark>Chloroplasten</mark>, siehe <span class="lnk">Pflanzenzellen</span>.</p><blockquote><b>Für die Prüfung</b><br>Beide Phasen erklären können: Lichtreaktionen und Calvin-Zyklus.</blockquote><p class="small">Mit Links, Tags, Tabellen, Formeln, Diagrammen und farbigem Code. Der Graph zeigt, wie deine Notizen zusammenhängen.</p>`],
-        ['Biologie.canvas', 'Ein Canvas', `<h3>Biologie</h3><svg viewBox="0 0 560 230" role="img" aria-label="Canvas: vom Licht über die Lichtreaktionen und den Calvin-Zyklus zum Zucker"><g fill="none" stroke="var(--dim)" stroke-width="2.5"><path d="M130 47H190"/><path d="M370 47C470 47 470 100 450 140"/><path d="M330 170H200"/></g><g fill="var(--dim)"><path d="M190 47l-11-6v12z"/><path d="M446 146l0-13 11 5z"/><path d="M200 170l11-6v12z"/></g>${node(10, 20, 120, 'Licht', 'var(--dim)')}${node(190, 20, 180, 'Lichtreaktionen', 'var(--accent)')}${node(330, 143, 180, 'Calvin-Zyklus', 'var(--accent)')}${node(60, 143, 140, 'Zucker', 'var(--dim)')}</svg><p class="small">Zeigt Textfelder, Notizen, Bilder, Gruppen und Pfeile. Bearbeiten kannst du Canvas-Dateien in Topaz nicht.</p>`],
         ['Prüfungen.base', 'Eine Tabelle aus Notizen', `<h3>Prüfungen</h3><table><thead><tr><th>Notiz</th><th>Datum</th><th>Zimmer</th></tr></thead><tbody><tr><td class="lnk">Mathe</td><td>15. Jan.</td><td>204</td></tr><tr><td class="lnk">Biologie</td><td>22. Jan.</td><td>Labor 2</td></tr><tr><td class="lnk">Physik</td><td>5. Feb.</td><td>204</td></tr></tbody></table><p class="small">Die Tabelle entsteht aus den Eigenschaften deiner Notizen und ist immer aktuell. Zum Sortieren klickst du auf eine Spalte.</p>`],
         ['Vorlesung 4.pdf', 'Ein PDF mit deinen Markierungen', `<h3>Vorlesung 4, Seite 12</h3><p>Die Lichtreaktionen finden in der Thylakoidmembran statt. <mark>Wasser wird gespalten, und Sauerstoff wird frei.</mark> Die Energie wird in ATP und NADPH gespeichert.</p><blockquote>«Wasser wird gespalten, und Sauerstoff wird frei.»<br><span class="lnk">Vorlesung 4, Seite 12</span></blockquote><p class="small">In PDFs kannst du markieren, zeichnen und schreiben. Zitate übernimmst du samt Link zur Seite in deine Notiz. Die Markierungen werden direkt im PDF gespeichert.</p>`],
         ['Laborbericht.md', 'Aufgaben in einer Notiz', `<h3>Laborbericht</h3><ul><li><label><input type="checkbox" id="k1" checked> Ergebnisse aufschreiben</label></li><li><label><input type="checkbox" id="k2"> Diagramm zeichnen 📅 2027-01-11</label></li><li><label><input type="checkbox" id="k3"> Ana: Fotos schicken</label></li></ul><p class="small">Alle offenen Aufgaben stehen zusätzlich auf einer eigenen Seite, nach Datum sortiert. Aufgaben für andere sind dort nach Namen aufgeführt.</p>`],
@@ -2319,7 +2312,7 @@ npm run demo</pre><button class="copy">Kopieren</button>
         $('view').innerHTML = FILES[i][2]
           ;[...$('tree').children].forEach((b, n) => b.setAttribute('aria-pressed', n === i))
       }
-      const ICONS = ['notebook-text', 'workflow', 'table-2', 'file-text', 'list-checks']
+      const ICONS = ['notebook-text', 'table-2', 'file-text', 'list-checks']
       $('tree').innerHTML = FILES.map(([n, what], i) => `<button><svg class="ic" aria-hidden="true"><use href="#i-${ICONS[i]}"/></svg><span><b>${n}</b><small>${what}</small></span></button>`).join('')
         ;[...$('tree').children].forEach((b, i) => {b.onclick = () => show(i)})
       show(0)

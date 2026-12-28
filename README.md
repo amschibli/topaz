@@ -267,8 +267,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 
   Topaz knows the usual functions and says so if it does not know one. If there are several views, you choose one above the table; cards and lists are also shown
   as a table. Files that end with `.base` open like notes, to look at. **Change table** is only for blocks in notes, and for their first view.
-- **Canvas:** `.canvas` files open too, with their cards, notes, pictures, groups and arrows. Drag to move, Ctrl and the mouse wheel to zoom. They can
-  only be looked at. Web pages in them are shown as a link. If you rename a note in Topaz, a canvas that shows it still has the old name.
+- **Canvas:** Topaz does not show `.canvas` files. They stay in the vault as they are and are in the list of notes, where you can move, delete and download them.
 - **Save web pages** as clean notes: pull the button **Save to Topaz** (Settings, Notes) into the bookmarks bar. On any page, a click opens
   the article as a note, without menus and advertising, with its code, tables and formulas, and with address, author and date as
   properties. If text is selected, only that is taken. Nothing is saved before you choose Save. Pictures stay links to the web. The page goes

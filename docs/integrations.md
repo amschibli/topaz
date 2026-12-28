@@ -14,7 +14,7 @@ Topaz writes notes in the same way as Obsidian, so both can use one folder. It r
 - **Links to a place in a PDF** and `==highlighted text==` are written in the same way.
 - **Tasks** use the format of the plugin Tasks, for dates (`📅 2026-12-25`) and priorities (`🔺 ⏫ 🔼 🔽 ⏬`). Repeating tasks with a rule Topaz does not know have to be ticked in Obsidian.
 - **Boards** use the format of the plugin Kanban.
-- **Canvas:** `.canvas` files open in Topaz, but can only be looked at.
+- **Canvas:** Topaz does not show `.canvas` files. They stay as they are. If you rename a note in Topaz, a canvas that shows it still has the old name.
 - Plugins for Obsidian do not work in Topaz.
 
 ### Flashcards

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { showBase } from './bases/showBase.ts'
-import { CanvasView } from './canvas/CanvasView.tsx'
 import { t } from './i18n.ts'
 import { isCanvas, nameOf } from './links.ts'
 import { PaneHead } from './Pane.tsx'
@@ -19,8 +18,22 @@ function BaseView({ path, text }: { path: string; text: string }) {
 }
 
 interface Props { vault: Vault; path: string; active: boolean; half: boolean; onActivate: () => void; onClose: () => void }
-/** A table (.base) or canvas (.canvas) of Obsidian, to look at. */
-export function FilePane({ vault, path, active, half, onActivate, onClose }: Props) {
+/** A table (.base) of Obsidian, to look at. Drawings (.canvas) are only listed, so that they can be moved, deleted and downloaded. */
+export function FilePane(props: Props) {
+  const { path, vault, active, half, onActivate, onClose } = props
+  if (!isCanvas(path)) return <TablePane {...props} />
+  return (
+    <section className={`pane page-file ${active ? 'active' : ''}`} aria-label={nameOf(path)} onFocusCapture={active ? undefined : onActivate} onPointerDownCapture={active ? undefined : onActivate}>
+      {half && <PaneHead name={nameOf(path)} onClose={onClose} />}
+      <div className="empty no-view">
+        <p>{t`Topaz does not show canvas files. The file stays in your folder as it is, and other programs can open it.`}</p>
+        <a className="button" href={vault.fileUrl(path)} download={path.split('/').at(-1)}>{t`Save this file on the device`}</a>
+      </div>
+    </section>
+  )
+}
+
+function TablePane({ vault, path, active, half, onActivate, onClose }: Props) {
   const url = vault.fileUrl(path)
   const [text, setText] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -42,7 +55,7 @@ export function FilePane({ vault, path, active, half, onActivate, onClose }: Pro
       {half && <PaneHead name={nameOf(path)} onClose={onClose} />}
       {error ? <p className="empty error" role="alert">{error}</p>
         : text === null ? <p className="empty muted" role="status">{t`Loading…`}</p>
-        : isCanvas(path) ? <CanvasView vault={vault} path={path} text={text} /> : <BaseView path={path} text={text} />}
+        : <BaseView path={path} text={text} />}
     </section>
   )
 }
