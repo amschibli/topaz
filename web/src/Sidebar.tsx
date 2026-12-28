@@ -1,5 +1,5 @@
 import { t } from './i18n.ts'
-import { Image, Bookmark, BookmarkX, CalendarPlus, CopyCheck, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, Settings, SlidersHorizontal, StickyNote, Tag, Trash2, Upload, Waypoints } from 'lucide-react'
+import { Image, Bookmark, BookmarkX, CalendarPlus, CopyCheck, Ellipsis, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, Settings, SlidersHorizontal, Tag, Trash2, Upload } from 'lucide-react'
 import { useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { ContextMenu, menuAt, type MenuAt } from './ContextMenu.tsx'
 import { allFolders, type FileActions } from './files.ts'
@@ -149,14 +149,17 @@ export function Sidebar(p: Props) {
           <button className="icon" aria-label={t`Filter the search`} title={t`Filter the search`} aria-expanded={filters} onClick={() => setFilters(!filters)}><SlidersHorizontal /></button>
         </div>
         {filters && <Filters vault={p.vault} query={query} onQuery={q => { setQuery(q); setSelected(0) }} />}
-        <div className="new">
-          <button className="icon" onClick={p.onNewNote} aria-label={t`New note`} title={t`New note`}><FilePlus2 /></button>
-          <button className="icon" onClick={p.onNewFolder} aria-label={t`New folder`} title={t`New folder`}><FolderPlus /></button>
-          <button className="icon" onClick={e => setMenu(menuAt(e, t`Upload`, uploadMenu(p.files, '')))} aria-label={t`Upload`} title={t`Upload files or a folder from this device`}><Upload /></button>
-          <button className="icon" onClick={p.onToday} aria-label={t`Today's note`} title={t`Today's note`}><CalendarPlus /></button>
-          <button className="icon" onClick={() => (marked ? setChosen(null) : marks.onStart())} aria-label={t`Select several`} title={t`Select several, to move, tag or delete them`} aria-pressed={!!marked}><CopyCheck /></button>
-          <button className="icon phone-only" onClick={p.onScratch} aria-label={t`Scratchpad`}><StickyNote /></button>
-          <button className="icon phone-only" onClick={p.onGraph} aria-label={t`Graph`}><Waypoints /></button>
+        <div className={`new ${searching && !marked ? 'desktop-only' : ''}`}>
+          <button className="icon" onClick={p.onNewNote} aria-label={t`New note`} title={t`New note`}><FilePlus2 /><span className="phone-only">{t`New note`}</span></button>
+          <button className="icon desktop-only" onClick={p.onNewFolder} aria-label={t`New folder`} title={t`New folder`}><FolderPlus /></button>
+          <button className="icon desktop-only" onClick={e => setMenu(menuAt(e, t`Upload`, uploadMenu(p.files, '')))} aria-label={t`Upload`} title={t`Upload files or a folder from this device`}><Upload /></button>
+          <button className="icon" onClick={p.onToday} aria-label={t`Today's note`} title={t`Today's note`}><CalendarPlus /><span className="phone-only">{t`Today's note`}</span></button>
+          <button className="icon desktop-only" onClick={() => (marked ? setChosen(null) : marks.onStart())} aria-label={t`Select several`} title={t`Select several, to move, tag or delete them`} aria-pressed={!!marked}><CopyCheck /></button>
+          {/* A row of eight pictures says little, so the phone shows the rest with words. */}
+          <button className="icon phone-only" aria-label={t`More`} onClick={e => setMenu(menuAt(e, t`More`, [
+            { name: t`New folder`, run: p.onNewFolder }, ...uploadMenu(p.files, ''), { name: t`Select several`, run: () => marks.onStart() },
+            { name: t`Scratchpad`, run: p.onScratch }, { name: t`Graph`, run: p.onGraph },
+          ]))}><Ellipsis /></button>
           <button className="icon phone-only" onClick={p.onSettings} aria-label={t`Settings`}><Settings /></button>
         </div>
         {!searching && (

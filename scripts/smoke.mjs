@@ -3764,7 +3764,12 @@ The disk is small.
     await page.locator('.math-block .katex').waitFor()
     await page.locator('.cm-content .diagram svg').waitFor()
     await shot('phone-rich')
-    await page.getByRole('button', { name: 'Details' }).tap()
+    // The pen is in the title bar, not in the menu.
+    await page.locator('.note-bar').getByRole('button', { name: 'Write by hand' }).tap()
+    await page.locator('dialog.drawing').getByRole('button', { name: 'Close without saving' }).tap()
+    await page.locator('dialog.drawing').waitFor({ state: 'detached' })
+    await page.getByLabel('Note menu').tap()
+    await page.locator('.menu-items').getByRole('button', { name: 'Details' }).tap()
     await page.locator('.details').waitFor()
     await shot('phone-details')
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page scrolls sideways')
