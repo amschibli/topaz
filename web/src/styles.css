@@ -724,6 +724,8 @@ nav .tag { display: flex; justify-content: space-between; gap: 8px; }
 .capture li small { display: block; color: var(--muted); }
 .home-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
 .home section { margin-top: 28px; }
+.home-columns:has(> div:empty) { grid-template-columns: minmax(0, 1fr); }
+.home-columns > div:empty { display: none; }
 @container (max-width: 640px) { .home-columns { grid-template-columns: minmax(0, 1fr); } }
 .due-cards { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 16px; border-radius: 14px; background: var(--tint); }
 .due-cards p { margin: 0; }
@@ -1797,6 +1799,7 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 12px 0; }
 .packs button { display: grid; gap: 2px; padding: 12px 14px; border-color: var(--line); background: var(--raised); text-align: left; }
 .packs button:hover { border-color: var(--edge); }
+.packs button[aria-pressed=true] { border-color: var(--accent); background: var(--tint); }
 .packs small { color: var(--muted); font-size: .867rem; line-height: 1.4; }
 .welcome h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 1.5rem; outline: 0; }
 .welcome h2 img { width: 36px; height: 36px; }
@@ -1932,8 +1935,7 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 }
 
 /* ---- Simple mode ---- */
-.workspace.simple .rail button[aria-expanded] { display: none; }
-.workspace.simple .capture .by-hand, .workspace.simple .note-bar > :is(.beside-toggle, .details-toggle, .phone-only.icon:not(.back)) { display: none; }
+.workspace.simple .note-bar > .board-toggle { display: none; }
 .simple-bar { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
 .simple-bar button { display: inline-flex; align-items: center; gap: 6px; border-color: transparent; background: none; }
 .simple-bar button:hover { background: var(--hover); }

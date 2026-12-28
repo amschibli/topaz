@@ -23,15 +23,39 @@ export const PACKS: { name: string; about: string; off: Area[]; simple?: true }[
   { name: t`Everything`, about: t`All of it, to look around`, off: [] },
 ]
 
+/** Single buttons and blocks. Hiding one only takes it off the screen: menus and the search for commands still lead there. */
+export type Part = 'calendar' | 'tasks' | 'ai' | 'scratch' | 'quick' | 'day' | 'due' | 'goal' | 'homeTasks' | 'pins' | 'recent' | 'read' | 'draw' | 'width' | 'beside' | 'details'
+export const PARTS: { title: string; parts: [id: Part, name: string, about?: string][] }[] = [
+  { title: t`Main bar`, parts: [
+    ['calendar', t`Calendar`], ['tasks', t`Tasks`, t`Also hides them on the home page and in the calendar. They stay in your notes.`],
+    ['ai', t`Ask AI`], ['scratch', t`Scratchpad`, t`One page for what has no place yet.`],
+  ] },
+  { title: t`Home page`, parts: [
+    ['quick', t`Quick capture`, t`The field at the top, for a thought that should not get lost.`], ['day', t`Your day`, t`Today’s events at a glance.`],
+    ['due', t`Flashcards that are due`], ['goal', t`Daily goal`], ['homeTasks', t`Tasks for today`], ['pins', t`Pinned notes`], ['recent', t`Recent notes`],
+  ] },
+  { title: t`Buttons above a note`, parts: [
+    ['read', t`Reading view`], ['draw', t`Write by hand`], ['width', t`Full width`, t`Only on a computer.`],
+    ['beside', t`Open another note beside this one`, t`Only on a computer.`], ['details', t`Details`, t`Outline, properties and links`],
+  ] },
+]
+/** What the simple mode leaves out, unless the user wants it. Of the areas it only has flashcards. */
+const NOT_SIMPLE = new Set<Part>(['tasks', 'ai', 'scratch', 'draw', 'width', 'beside', 'details'])
+
+type Look = Pick<Settings, 'areasOff'> & Partial<Pick<Settings, 'simple' | 'display'>>
+/** What the user chose comes first, then what the simple mode or a ready-made choice says. */
+export const isOn = (s: Look, area: Area) => s.display?.[area] ?? (s.simple ? area === 'cards' : !s.areasOff.includes(area))
+export const isShown = (s: Look, part: Part) => s.display?.[part] ?? !(s.simple && NOT_SIMPLE.has(part))
 type Off = Pick<Settings, 'areasOff'>
-export const isOn = (s: Off, area: Area) => !s.areasOff.includes(area)
 /** Whether at least one of them is on. */
-export const anyOn = (s: Off, area?: Area | Area[]) => !area || [area].flat().some(a => isOn(s, a))
+export const anyOn = (s: Look, area?: Area | Area[]) => !area || [area].flat().some(a => isOn(s, a))
 
 /** The settings as they work with the areas that are on: what belongs to another one is off as well. */
 export function withAreas(s: Settings): Settings {
-  if (s.simple) s = { ...s, areasOff: ALL_AREAS.filter(a => a !== 'cards'), calendarTasks: false, reviewDay: 'off' }
-  if (!s.areasOff.length) return s
+  if (s.simple) s = { ...s, reviewDay: 'off' }
+  if (!isShown(s, 'tasks')) s = { ...s, calendarTasks: false }
+  if (!isShown(s, 'goal')) s = { ...s, goalKind: 'off' }
+  if (ALL_AREAS.every(a => isOn(s, a) === !s.areasOff.includes(a))) { if (!s.areasOff.length) return s } else s = { ...s, areasOff: ALL_AREAS.filter(a => !isOn(s, a)) }
   const [cards, learn, upkeep] = [isOn(s, 'cards'), isOn(s, 'learn'), isOn(s, 'upkeep')]
   return {
     ...s,

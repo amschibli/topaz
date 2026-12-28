@@ -1,11 +1,11 @@
 import { fold, insteadOf, wordsOf } from '../fuzzy.ts'
 import { t } from '../i18n.ts'
-import { AREAS } from './areas.ts'
+import { AREAS, PARTS } from './areas.ts'
 import { DEFAULTS, sectionsFor, type Item, type Section, type Settings } from './schema.ts'
 
 /** Words to find the sections that are not made of simple settings. */
 const EXTRA: Record<string, string> = {
-  areas: Object.values(AREAS).flat().join(' '),
+  areas: [...Object.values(AREAS).flat(), ...PARTS.flatMap(g => [g.title, ...g.parts.flatMap(p => p.slice(1))])].join(' ') + ' ' + t`show hide areas simple mode`,
   calendar: t`calendar account school work CalDAV link ICS Outlook reminder before events minutes`,
   notes: t`web page clipper bookmark button save article`, reminders: t`quiet night weekend holidays notifications push`,
   connect: t`languagetool grammar spelling style dictionary nextcloud onlyoffice office issues github gitlab forgejo gitea mail imap tasks caldav`,

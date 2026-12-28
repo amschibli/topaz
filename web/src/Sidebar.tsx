@@ -15,7 +15,8 @@ import { pageOf, type FileDoc, type FileTexts } from './fileTexts.ts'
 import { useTextsVersion } from './useFileTexts.ts'
 import { pageName, type Place } from './pdf/place.ts'
 import type { SavedSearch } from './queries.ts'
-import { useSettings } from './settings/store.ts'
+import { isShown } from './settings/areas.ts'
+import { settings, useSettings } from './settings/store.ts'
 import { Marked } from './Marked.tsx'
 import { howOf, isPhone, type How } from './screen.ts'
 
@@ -167,7 +168,7 @@ export function Sidebar(p: Props) {
             { name: t`New folder`, run: p.onNewFolder }, ...uploadMenu(p.files, ''), { name: t`Select several`, run: () => marks.onStart() },
             { name: t`Find and replace…`, run: () => p.onReplace(plain) },
             // On a PC these are at the left.
-            ...(isPhone() ? [{ name: t`Scratchpad`, run: p.onScratch }, ...(p.onGraph ? [{ name: t`Graph`, run: p.onGraph }] : [])] : []),
+            ...(isPhone() ? [...(isShown(settings.get(), 'scratch') ? [{ name: t`Scratchpad`, run: p.onScratch }] : []), ...(p.onGraph ? [{ name: t`Graph`, run: p.onGraph }] : [])] : []),
           ]))}><Ellipsis /></button>
           <button className="icon phone-only" onClick={p.onSettings} aria-label={t`Settings`}><Settings /></button>
         </div>

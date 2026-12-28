@@ -9,7 +9,7 @@ import { GoalBar } from './learn/GoalBar.tsx'
 import { LessonsToday } from './learn/LessonsToday.tsx'
 import type { Planning } from './calendar/CalendarDialogs.tsx'
 import { stepsOf } from './runs/runs.ts'
-import { isOn } from './settings/areas.ts'
+import { isOn, isShown, type Part } from './settings/areas.ts'
 import { useActive } from './settings/store.ts'
 import { TaskRow } from './tasks/Tasks.tsx'
 import { byPerson, namesText } from './tasks/people.ts'
@@ -62,10 +62,12 @@ const NO_TASKS: Groups = { overdue: [], today: [], later: [], none: [], waiting:
 export function Home(p: Props) {
   const prefs = useActive()
   const [cards, learn] = [isOn(prefs, 'cards'), isOn(prefs, 'learn')]
-  const { simple } = prefs
+  const shown = (part: Part) => isShown(prefs, part)
+  const tasks = shown('tasks')
   const count = useReviewCounts(p.dbName)[p.day]
   // Without a single flashcard there is nothing to reach.
   const goal = prefs.goalKind === 'cards' && !p.hasCards ? null : goalOf(prefs, count, p.focus, p.left ?? 1)
+  const due = cards && p.due > 0 && shown('due')
   const now = [...p.tasks.overdue, ...p.tasks.today]
   const owed = byPerson(p.tasks.waiting.filter(x => x.due && x.due <= p.day))
   const notes = (list: string[]) => (
@@ -78,14 +80,14 @@ export function Home(p: Props) {
           <h1>{DAY.format(new Date())}</h1>
           <button onClick={p.onToday}><CalendarPlus />{t`Open daily note`}</button>
         </header>
-        <QuickNote {...p.capture} />
+        {shown('quick') && <QuickNote {...p.capture} />}
         <div className="home-columns">
           <div>
-            <Suspense><DayOverview dbName={p.dbName} vault={p.vault} tasks={simple ? NO_TASKS : p.tasks} onLesson={p.onLesson} onTick={p.onTick} onOpenTask={p.onOpenTask} onPlan={p.onPlan} /></Suspense>
+            {shown('day') && (shown('calendar') || tasks) && <Suspense><DayOverview dbName={p.dbName} vault={p.vault} tasks={tasks ? p.tasks : NO_TASKS} onLesson={p.onLesson} onTick={p.onTick} onOpenTask={p.onOpenTask} onPlan={p.onPlan} /></Suspense>}
             {learn && <LessonsToday {...p.lessons} />}
             {prefs.reviewDay !== 'off' && new Date().getDay() === { friday: 5, saturday: 6, sunday: 0 }[prefs.reviewDay] && <button className="learn-link" onClick={p.onReview}><NotebookPen />{t`Look back on your week`}</button>}
-            {(goal || (cards && p.due > 0)) && <div className="due-today">
-              {cards && p.due > 0 && (
+            {(goal || due) && <div className="due-today">
+              {due && (
               <section className="due-cards"><p><strong>{p.due}</strong> {p.due === 1 ? t`flashcard is due` : t`flashcards are due`}</p><button className="primary" onClick={() => { location.hash = '#review/' }}>{t`Review`}</button></section>
             )}
               {goal && <GoalBar goal={goal} onSettings={p.onGoal} />}
@@ -100,13 +102,13 @@ export function Home(p: Props) {
                 {p.expiring.length > 5 && <button className="link" onClick={() => { location.hash = '#cleanup' }}>{t`${p.expiring.length - 5} more`}</button>}
               </section>
             )}
-            {!simple && p.runs.length > 0 && (
+            {isOn(prefs, 'runbooks') && p.runs.length > 0 && (
               <section>
                 <h2><ListChecks />{t`Runbooks in progress`}</h2>
                 <ul className="note-links">{p.runs.map(r => { const steps = stepsOf(r.text); return <li key={r.path}><button onClick={() => p.onOpen(r.path)}><ListChecks /><span>{nameOf(r.path)}</span><small>{t`${steps.filter(s => s.state !== 'open').length} of ${steps.length} steps`}</small></button></li> })}</ul>
               </section>
             )}
-            {!simple && <section>
+            {tasks && shown('homeTasks') && <section>
               <h2>{t`Tasks for today`}</h2>
               {now.length ? <ul className="tasks">{now.slice(0, 8).map(t => <TaskRow key={`${t.path}/${t.line}`} task={t} onTick={p.onTick} onOpen={p.onOpenTask} showDate={t.due !== p.tasks.today[0]?.due} />)}</ul> : <p className="muted">{t`Nothing due.`}</p>}
               {owed.length > 0 && <button className="learn-link" onClick={() => { location.hash = '#tasks' }}><Hourglass />{t`Due from others: ${namesText(owed.map(o => o.name))}`}</button>}
@@ -114,8 +116,8 @@ export function Home(p: Props) {
             </section>}
           </div>
           <div>
-            {p.pins.length > 0 && <section><h2><Pin />{t`Pinned`}</h2>{notes(p.pins)}</section>}
-            <section><h2>{t`Recent notes`}</h2>{p.recent.length ? notes(p.recent.slice(0, 8)) : <p className="muted">{t`Notes you open show up here.`}</p>}</section>
+            {p.pins.length > 0 && shown('pins') && <section><h2><Pin />{t`Pinned`}</h2>{notes(p.pins)}</section>}
+            {shown('recent') && <section><h2>{t`Recent notes`}</h2>{p.recent.length ? notes(p.recent.slice(0, 8)) : <p className="muted">{t`Notes you open show up here.`}</p>}</section>}
           </div>
         </div>
       </div>

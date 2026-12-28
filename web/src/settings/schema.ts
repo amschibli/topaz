@@ -1,6 +1,6 @@
 /** Everything that can be set, with its default and how the settings window shows it. */
 import { isExamStart, isPlan, type ExamStart, type Plan } from '../learn/plans.ts'
-import { anyOn, type Area } from './areas.ts'
+import { anyOn, type Area, type Part } from './areas.ts'
 import type { NoteKind } from '../calendar/lessons.ts'
 import { COLORINGS, type Coloring } from '../graphColors.ts'
 import { t } from '../i18n.ts'
@@ -150,6 +150,8 @@ export interface Settings {
   backup: 'all' | 'notes' | 'off'
   /** What the user does not need, see areas.ts. */
   areasOff: Area[]
+  /** What the user shows or hides by hand, whatever the simple mode or a ready-made choice says, see areas.ts. */
+  display: Partial<Record<Area | Part, boolean>>
   /** Shows only notes, flashcards and the calendar, with few buttons and settings, see areas.ts. Set by server/src/store.ts for a new account. */
   simple: boolean
   /** Set by server/src/store.ts for a new account, until it has been greeted. */
@@ -177,7 +179,7 @@ export interface Settings {
   keys: Record<string, string>
 }
 export const DEFAULTS: Settings = {
-  areasOff: [], simple: false, welcome: false, cardTags: '', cardReviewTags: '', cardLeaveOut: '', cardInline: '', cardInlineBoth: '', cardLines: '', cardLinesBoth: '', cardFolders: 'auto', cardBury: 'auto',
+  areasOff: [], display: {}, simple: false, welcome: false, cardTags: '', cardReviewTags: '', cardLeaveOut: '', cardInline: '', cardInlineBoth: '', cardLines: '', cardLinesBoth: '', cardFolders: 'auto', cardBury: 'auto',
   language: 'auto', theme: 'system', accent: 'malachite', tinted: true, uiSize: 15, density: 'comfortable', reduceMotion: false, graphFloat: true,
   textFont: 'atkinson', textSize: 17, lineHeight: 'normal', textWidth: 'normal', markup: 'live', propertiesInText: 'compact', openReading: false,
   lineNumbers: false, spellcheck: true, warnSecrets: true, wordCount: true, linkPreviews: true, selectionBar: true,
@@ -234,7 +236,7 @@ export const SECTIONS: Section[] = [
       { key: 'graphFloat', advanced: true, label: t`Let the graph float`, hint: t`The notes in the graph keep moving gently. Without it, the graph rests until you touch it, which saves battery.`, type: 'toggle' },
     ] },
   ] },
-  { id: 'areas', title: t`Areas`, groups: [] },
+  { id: 'areas', title: t`What you see`, groups: [] },
   { id: 'editor', title: t`Editor`, groups: [
     { title: t`Text`, items: [
       { key: 'textFont', label: t`Font of notes`, type: 'select', options: [['atkinson', 'Atkinson Hyperlegible'], ['serif', 'Source Serif'], ['system', t`Font of the device`], ['mono', t`Monospace`]] },
@@ -466,6 +468,7 @@ export function clean(raw: unknown): Partial<Settings> {
       : key === 'examStart' ? isExamStart(v)
       : key === 'eventReminders' ? isRecord(v) && Object.values(v).every(x => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 1440)
       : key === 'noteKinds' ? isRecord(v) && Object.values(v).every(x => x === 'lesson' || x === 'meeting')
+      : key === 'display' ? isRecord(v) && Object.values(v).every(x => typeof x === 'boolean')
       : key === 'focusMinutes' ? ['15', '25', '45', '60', '90'].includes(v as string)
       : key === 'taskGroup' ? GROUPINGS.includes(v as Grouping)
       : key === 'graphColors' ? COLORINGS.includes(v as Coloring)

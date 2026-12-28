@@ -16,7 +16,7 @@ const TIPS: { icon: typeof Search; name: string; about: () => string; area?: Are
   { icon: TerminalSquare, name: t`Runbooks`, about: () => t`Give a note the tag #runbook, and you can tick off its steps each time you need them.`, area: 'runbooks' },
   { icon: CalendarDays, name: t`Calendar`, about: () => t`Your events and tasks in one place. You add a calendar in the settings under “Connections”.` },
   { icon: Search, name: t`Find`, about: () => (isPhone() ? t`The search above your notes looks through all of them, also through PDF files.` : t`Ctrl+K searches all notes. Ctrl+P finds every function of Topaz by its name.`) },
-  { icon: Settings, name: t`Adjust`, about: () => t`In the settings under “Areas” you switch parts of Topaz on or off at any time.` },
+  { icon: Settings, name: t`Adjust`, about: () => t`In the settings under “What you see” you switch parts of Topaz on or off at any time.` },
 ]
 
 /** The app has no calendar yet. */

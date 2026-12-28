@@ -8,7 +8,7 @@ const TIPS = [
   { icon: GalleryVerticalEnd, name: t`Flashcards`, about: t`“Create flashcard” makes a card from a question and an answer. Topaz asks you again at the right time.` },
   { icon: CalendarDays, name: t`Calendar`, about: t`Shows your events. You add your calendar in the settings under “Calendar and tasks”.` },
   { icon: Search, name: t`Find`, about: t`The search above your notes looks through all of them.` },
-  { icon: Settings, name: t`More`, about: t`Topaz can do much more. In the settings under “Areas” you switch off the simple mode at any time.` },
+  { icon: Settings, name: t`More`, about: t`Topaz can do much more. In the settings under “What you see” you add what you need.` },
 ]
 /** The app has no calendar yet. */
 const HERE = TIPS.filter(x => !phoneApp || x.icon !== CalendarDays)

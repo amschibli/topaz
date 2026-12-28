@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseNote } from '../src/cards/parse.ts'
 import { DEFAULTS as CARDS, ownCardSettings } from '../src/cards/settings.ts'
-import { ALL_AREAS, commandOn, PACKS, withAreas } from '../src/settings/areas.ts'
+import { ALL_AREAS, commandOn, isOn, isShown, PACKS, PARTS, withAreas } from '../src/settings/areas.ts'
 import { findSettings } from '../src/settings/find.ts'
 import { clean, DEFAULTS, fewSections, ITEMS, sectionsFor, type Settings } from '../src/settings/schema.ts'
 
@@ -64,11 +64,35 @@ describe('the simple mode', () => {
     expect(s.areasOff).toEqual(['mail'])
     expect(withAreas(S).simple).toBe(false)
   })
+  it('shows what someone adds, and hides what they take away', () => {
+    const s = withAreas({ ...S, simple: true, display: { graph: true, cards: false, tasks: true, calendar: false } })
+    expect(s.areasOff).toEqual(ALL_AREAS.filter(x => x !== 'graph'))
+    expect([isShown(s, 'tasks'), isShown(s, 'calendar'), isShown(s, 'ai'), isShown(s, 'read')]).toEqual([true, false, false, true])
+    expect(withAreas(s)).toEqual(s)
+  })
   it('has few settings, but always the one that switches it off', () => {
     const all = sectionsFor({ ...S, simple: true })
     const few = fewSections(all)
     expect(few.map(x => x.id)).toEqual(['appearance', 'areas', 'editor', 'calendar', 'cards', 'reminders', 'account'])
     expect(few.flatMap(x => x.groups.flatMap(g => g.items)).length).toBeLessThan(17)
     expect(few.every(x => !x.more.length)).toBe(true)
+  })
+})
+
+describe('single parts', () => {
+  it('are all there at first, and each can be hidden', () => {
+    const ids = PARTS.flatMap(g => g.parts.map(p => p[0]))
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(withAreas(S)).toBe(S)
+    for (const id of ids) expect([isShown(S, id), isShown({ ...S, display: { [id]: false } }, id)]).toEqual([true, false])
+  })
+  it('take along what belongs to them', () => {
+    expect(withAreas({ ...S, calendarTasks: true, goalKind: 'cards', display: { tasks: false, goal: false } })).toMatchObject({ calendarTasks: false, goalKind: 'off' })
+    expect(isOn({ ...S, areasOff: ['mail'], display: { mail: true } }, 'mail')).toBe(true)
+  })
+  it('are only taken over from the server if they are valid', () => {
+    expect(clean({ display: { tasks: false, 'of a later version': true } }).display).toEqual({ tasks: false, 'of a later version': true })
+    expect(clean({ display: { tasks: 'no' } }).display).toBeUndefined()
+    expect(clean({ display: [] }).display).toBeUndefined()
   })
 })

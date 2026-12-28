@@ -68,7 +68,7 @@ import { SimpleBar } from './simple/SimpleBar.tsx'
 import { find as search } from './search.ts'
 import { comboOf, keyOf, type Command } from './settings/keys.ts'
 import { hasOwnColors } from './settings/schema.ts'
-import { commandOn, isOn, type Area } from './settings/areas.ts'
+import { commandOn, isOn, isShown, type Area, type Part as Shown } from './settings/areas.ts'
 import { isDark, settings, useActive } from './settings/store.ts'
 import { toggleWidth, useWide } from './width.ts'
 import { PluginPanel } from './plugins/PluginPanel.tsx'
@@ -201,6 +201,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { settings: obsidianSettings, error: settingsError } = useStoredSettings('topaz-vault:', dbName, api.vaultSettings, readVaultSettings)
   const prefs = useActive()
   const on = (area: Area) => isOn(prefs, area)
+  const has = (part: Shown) => isShown(prefs, part)
   const { simple } = prefs
   /** The question of a flashcard that is being written, or null. */
   const [newCard, setNewCard] = useState<{ path: string; front: string } | null>(null)
@@ -1069,7 +1070,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
 
   return (
     <div className={`workspace ${simple ? 'simple' : ''} ${shown || cards || graph || page ? 'has-note' : ''} ${inNote ? 'in-note' : ''} ${graph ? 'graph-page' : ''} ${details && openPath ? 'has-details' : ''} ${sidebarShown ? '' : 'no-sidebar'} ${assistant ? 'has-assistant' : ''} ${focusMode ? 'focus-mode' : ''}`}>
-      <Rail off={simple ? [...prefs.areasOff, 'tasks'] : prefs.areasOff} view={current} assistant={assistant} tasks={tasks.overdue.length + tasks.today.length} cards={due}
+      <Rail off={[...prefs.areasOff, ...(['calendar', 'tasks', 'ai', 'scratch'] as const).filter(x => !has(x))]} view={current} assistant={assistant} tasks={tasks.overdue.length + tasks.today.length} cards={due}
         onView={v => { location.hash = v === 'notes' ? '' : '#' + v }} onAssistant={() => setAssistant(a => !a)} scratch={scratchOpen} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} />
       <Sidebar vault={vault} meaning={meaning} texts={texts} onPicture={path => setShowText({ path })} openPath={shown} reveal={reveal} searchBox={searchBox} status={status} failed={s.kind === 'error'}
         onOpen={open} onCreate={askNew} onNewNote={newNote} onNewFolder={() => newFolder()} onReplace={setReplacing} files={fileActions} pins={pins} searches={prefs.searches}
@@ -1085,7 +1086,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           {cards && <div className="note-title">{cards.deck === null ? t`Flashcards` : cards.exam ? t`Exam` : cards.listen ? t`Listen` : cards.deck.replaceAll('/', ' / ') || t`All flashcards`}</div>}
           {graph && <div className="note-title">{graph.around ? t`Around “${nameOf(graph.around)}”` : t`Graph`}</div>}
           {page && <div className="note-title">{{ calendar: t`Calendar`, tasks: t`Tasks`, home: t`Home`, learn: t`Learn`, cleanup: t`Clean up` }[page]}</div>}
-          {!shown && <button className="phone-only icon" aria-label={t`Scratchpad`} onClick={() => void toggleScratch()}><StickyNote /></button>}
+          {!shown && has('scratch') && <button className="phone-only icon" aria-label={t`Scratchpad`} onClick={() => void toggleScratch()}><StickyNote /></button>}
           {openPath && note && (
             <>
               <div className="note-title">
@@ -1098,17 +1099,19 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                 <span>{isWaiting(note) ? (s.kind === 'offline' || s.kind === 'error' ? t`On this device` : t`Syncing…`) : t`Synced`}</span>
               </span>
               {canBoard && <button className="details-toggle board-toggle" onClick={() => showBoard(openPath, !board)}>{board ? t`Text` : t`Board`}</button>}
-              {!board && <button className="icon" aria-label={reading ? t`Edit` : t`Reading view`} title={hint('reading', reading ? t`Edit` : t`Reading view`)} onClick={toggleReading}>{reading ? <PenLine /> : <BookOpen />}</button>}
-              {!board && !simple && <button className="icon draw-toggle" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
-              {!board && !simple && <button className="icon" aria-label={t`Write on the page`} title={t`Write on the page, over and between the text`} aria-pressed={inkOn} onPointerDown={e => e.preventDefault()} onClick={toggleInk}><NotebookPen /></button>}
-              {!board && !simple && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
-              <button className="icon desktop-only beside-toggle" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
-              {!phoneApp && <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>}
-              <button className="icon details-toggle" aria-label={t`Details`} title={hint('details', t`Outline, properties and links`)} aria-expanded={details} onClick={() => showDetails(!details)}>{phone ? <X /> : <PanelRight />}</button>
+              {!board && (reading || has('read')) && <button className="icon" aria-label={reading ? t`Edit` : t`Reading view`} title={hint('reading', reading ? t`Edit` : t`Reading view`)} onClick={toggleReading}>{reading ? <PenLine /> : <BookOpen />}</button>}
+              {!board && has('draw') && <button className="icon draw-toggle" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
+              {!board && has('draw') && <button className="icon" aria-label={t`Write on the page`} title={t`Write on the page, over and between the text`} aria-pressed={inkOn} onPointerDown={e => e.preventDefault()} onClick={toggleInk}><NotebookPen /></button>}
+              {!board && has('width') && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
+              {has('beside') && <button className="icon desktop-only beside-toggle" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>}
+              {!phoneApp && has('ai') && <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>}
+              {(details || has('details')) && <button className="icon details-toggle" aria-label={t`Details`} title={hint('details', t`Outline, properties and links`)} aria-expanded={details} onClick={() => showDetails(!details)}>{phone ? <X /> : <PanelRight />}</button>}
               <details className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.menu-items')) e.currentTarget.open = false }}
                 onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false }}>
                 <summary aria-label={t`Note menu`}><Ellipsis /></summary>
                 {simple ? <div className="menu-items">
+                  {has('details') && <button className="phone-only" onClick={() => showDetails(!details)}><PanelRight />{t`Details`}</button>}
+                  {!board && has('draw') && <button className="phone-only" onClick={() => draw()}><Signature />{t`Write by hand`}</button>}
                   <button onClick={() => askRename(openPath)}><FolderInput />{t`Rename or move`}</button>
                   {!alone && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share`}</button>}
                   {!board && !phoneApp && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
@@ -1271,7 +1274,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
             <Calendar expiries={expiries} vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} onDaily={d => void openToday(d)} onTick={tick} onOpenTask={openTask} onLesson={o => void openLesson(o)} onPlan={setPlanning} onNotice={setNotice} />
         )}
         {hashPath && !shown && <p className="empty muted">{vault.notes.size ? t`There is no note “${nameOf(hashPath)}” here.` : t`Loading notes…`}</p>}
-        {home && <Home onGoal={() => setSettingsAt('cards')} onSnippets={on('runbooks') && hasSnippets(vault.notes.values()) ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} hasCards={!!allCards?.total} focus={vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0} pins={pins} recent={recent} runs={[...vault.notes.values()].filter(n => runOf(n)?.running)} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: draw, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
+        {home && <Home onGoal={() => setSettingsAt('cards')} onSnippets={on('runbooks') && hasSnippets(vault.notes.values()) ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} hasCards={!!allCards?.total} focus={vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0} pins={pins} recent={recent} runs={[...vault.notes.values()].filter(n => runOf(n)?.running)} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: has('draw') ? draw : undefined, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
           lessons={{ notes: toRepeat(lessonsToday, formatDate(new Date(), 'HH:mm')), onAsk: paths => askAi(repeatLessons(paths)), onCards: path => setDrafting({ path }), onOpen: path => open(path) }} onPlan={setPlanning} onReview={() => setReviewing(true)}
           onOpen={path => open(path)} onTick={tick} onOpenTask={openTask} onToday={() => void openToday()} />}
         </Crash>

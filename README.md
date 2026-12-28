@@ -186,8 +186,8 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   between them. Ctrl+click on a note in the sidebar opens it in a **tab**; in the list of Ctrl+P, Ctrl+Enter does that and Alt+Enter
   opens it beside. Tabs and halves are kept per device. A phone shows one note at a time.
 - **Simple mode:** shows only notes, flashcards and your calendar, with short menus, few settings and buttons for bold text, headings, lists, pictures and **Create flashcard**, which asks for
-  a question and its answer. In a note, flashcards look like cards; choose one to change its text. When a card is due stands in the file, but not on the screen. New accounts start with it and can choose something else in the window that greets them. It only hides things: you switch it off in Settings → Areas.
-- **Areas** (Settings → Areas) switch off what you do not need: flashcards, learning, graph, meetings, runbooks, checks and expiry dates, issues, mail and extensions. A new account starts without runbooks, issues and mail,
+  a question and its answer. In a note, flashcards look like cards; choose one to change its text. When a card is due stands in the file, but not on the screen. New accounts start with it and can choose something else in the window that greets them. It only hides things: you add what you need, or switch it off, in Settings → What you see.
+- **What you see** (Settings → What you see) is up to you: hide single parts of the main bar and of the home page, and the buttons above a note. Menus and the search for commands still lead to them. Whole **areas** can be switched off as well: flashcards, learning, graph, meetings, runbooks, checks and expiry dates, issues, mail and extensions. A new account starts without runbooks, issues and mail,
   and a welcome window asks once what you need.
   They then disappear from the navigation, the menus, the commands and the settings. Nothing is deleted. Mails are not fetched and nothing is reminded of while their area is off.
 - **Settings** (Ctrl+,) covers look, editor, notes, calendar, flashcards, AI, sync, shortcuts and account. They are stored in your

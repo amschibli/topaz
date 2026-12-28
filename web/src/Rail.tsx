@@ -22,8 +22,8 @@ export function Rail(p: Props) {
       {item('cards', t`Flashcards`, GalleryVerticalEnd, '', p.cards)}
       {item('learn', t`Learn`, GraduationCap, 'desktop-only')}
       {item('graph', t`Graph`, Waypoints, 'desktop-only')}
-      {!phoneApp && <button aria-expanded={p.assistant} onClick={p.onAssistant}><span className="glyph"><Sparkles /></span><span>{t`Ask AI`}</span></button>}
-      <button className="desktop-only" aria-expanded={p.scratch} onClick={p.onScratch}><span className="glyph"><StickyNote /></span><span>{t`Scratchpad`}</span></button>
+      {!phoneApp && !p.off.includes('ai') && <button aria-expanded={p.assistant} onClick={p.onAssistant}><span className="glyph"><Sparkles /></span><span>{t`Ask AI`}</span></button>}
+      {!p.off.includes('scratch') && <button className="desktop-only" aria-expanded={p.scratch} onClick={p.onScratch}><span className="glyph"><StickyNote /></span><span>{t`Scratchpad`}</span></button>}
       <button className="desktop-only last" onClick={p.onSettings}><span className="glyph"><Settings /></span><span>{t`Settings`}</span></button>
     </nav>
   )

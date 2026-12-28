@@ -57,8 +57,9 @@ export function Tasks({ groups, day, onTick, onOpen, onPriority, onPlan, onNewBo
   onPlan: (t: Task) => void
   groups: Groups; day: string; onTick: (t: Task) => void; onOpen: (t: Task) => void; onPriority: (t: Task, p: Priority) => void; onNewBoard: () => void
 }) {
-  const { taskGroup: by, taskOrder: order, myNames, areasOff } = useSettings()
-  const withIssues = isOn({ areasOff }, 'issues')
+  const s = useSettings()
+  const { taskGroup: by, taskOrder: order, myNames } = s
+  const withIssues = isOn(s, 'issues')
   const [shown, setShown] = useState(opened)
   const toggle = (id: string, open: boolean) => {
     if (opened.has(id) === open) return
