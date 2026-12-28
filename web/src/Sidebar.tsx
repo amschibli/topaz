@@ -37,6 +37,8 @@ interface Props {
   onCreate: (name: string) => void
   onNewNote: () => void
   onNewFolder: () => void
+  /** Find and replace in all notes. */
+  onReplace: (find: string) => void
   onToday: () => void
   /** Null if the user has switched it off. */
   onGraph: (() => void) | null
@@ -156,6 +158,7 @@ export function Sidebar(p: Props) {
           {/* A row of pictures says little, so the rest is here with words. */}
           <button className="icon" aria-label={t`More`} title={t`More`} onClick={e => setMenu(menuAt(e, t`More`, [
             { name: t`New folder`, run: p.onNewFolder }, ...uploadMenu(p.files, ''), { name: t`Select several`, run: () => marks.onStart() },
+            { name: t`Find and replace…`, run: () => p.onReplace(plain) },
             // On a PC these are at the left.
             ...(isPhone() ? [{ name: t`Scratchpad`, run: p.onScratch }, ...(p.onGraph ? [{ name: t`Graph`, run: p.onGraph }] : [])] : []),
           ]))}><Ellipsis /></button>

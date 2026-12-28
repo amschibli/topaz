@@ -210,6 +210,8 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   the note stays as it is.
 - **Details** (Alt+I) shows the outline, the properties of a note and the notes that link to it. Changing a property only rewrites its own
   lines in the YAML; comments and formatting of the rest stay. Nested YAML can only be edited in the text.
+- **Find and replace in all notes** (Ctrl+Shift+F, or the menu … above the notes) shows each place before anything changes. Untick what should stay. Places in links start unticked, because
+  the link would lead somewhere else; rename the note instead. The review times of flashcards are never touched. **Undo** brings everything back.
 - **Search** finds notes that contain all words, in the name or the text. The button in the search field narrows it down by folder, date
   and tag. The same can be typed:
 

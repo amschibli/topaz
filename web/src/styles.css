@@ -1843,3 +1843,28 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .no-view { max-width: 440px; text-align: center; }
 .no-view a { display: inline-block; margin-top: 8px; padding: 8px 16px; border: 1px solid var(--edge); border-radius: 8px; color: var(--text); text-decoration: none; }
 .no-view a:hover { background: var(--hover); }
+.replace-all { width: min(860px, calc(100% - 32px)); max-height: calc(100dvh - 48px); }
+.replace-all[open], .replace-all form { display: flex; flex-direction: column; min-height: 0; }
+.replace-all form { flex: 1; gap: 12px; }
+.replace-all form > p { margin: 0; }
+.replace-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+.replace-fields label { display: grid; gap: 4px; }
+.replace-fields :is(input, select) { width: 100%; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); }
+.replace-options { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.replace-all .replace-list { flex: 1; min-height: 120px; overflow: auto; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.replace-list > li { padding: 8px 0; }
+.replace-list > li + li { border-top: 1px solid var(--line); }
+.replace-list li li, .replace-note { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.replace-list li li { padding: 3px 0 3px 26px; }
+.replace-list label.check { align-items: flex-start; min-width: 0; }
+.replace-list label.check input { margin-top: 3px; }
+.replace-list label.check span { min-width: 0; overflow-wrap: anywhere; }
+.replace-list li li button { flex: none; }
+.replace-list del { border-radius: 2px; background: light-dark(#f1b5a9, #7d3b30); }
+.replace-list ins { margin-left: 2px; border-radius: 2px; background: light-dark(#a5dcb9, #2f6646); text-decoration: none; }
+@media (max-width: 720px) {
+  .replace-all[open], .replace-all form { display: block; }
+  .replace-all form > :is(div, ul, p) { margin-top: 12px; }
+  .replace-all .replace-list { overflow: visible; }
+  .replace-all form > .actions { position: sticky; bottom: -24px; margin: 0 0 -24px; padding: 12px 0 24px; background: var(--raised); }
+}

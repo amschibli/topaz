@@ -137,6 +137,7 @@ const PictureText = later(async () => (await import('./PictureText.tsx')).Pictur
 const Summary = later(async () => (await import('./learn/Summary.tsx')).Summary)
 const Snippets = later(async () => (await import('./Snippets.tsx')).Snippets)
 const Compare = later(async () => (await import('./Compare.tsx')).Compare)
+const ReplaceAll = later(async () => (await import('./ReplaceAll.tsx')).ReplaceAll)
 const DrawingDialog = later(async () => (await import('./drawing/DrawingDialog.tsx')).DrawingDialog)
 const TableDialog = later(async () => (await import('./bases/TableDialog.tsx')).TableDialog)
 const ShareDialog = later(async () => (await import('./share/ShareDialog.tsx')).ShareDialog)
@@ -240,6 +241,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   /** The note of a meeting that gets its minutes. */
   const [minutes, setMinutes] = useState<string | null>(null)
   const [comparing, setComparing] = useState<[Part, Part] | null>(null)
+  /** What to look for at the start. */
+  const [replacing, setReplacing] = useState<string | null>(null)
   /** The open section of the settings. "" is the list of sections, null means closed. */
   const [settingsAt, setSettingsAt] = useState<string | null>(null)
   const [draft] = useState(() => new DraftStore())
@@ -520,7 +523,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { addTasks, addFiles, scratched, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, keepDrawing, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus } = adding(desk, setWriteOut, setMinutes)
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
-  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
+  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
   const followNow = useRef(follow)
   followNow.current = follow
   const actions = useRef({ attach, insert, tickStep })
@@ -913,6 +916,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'pin', name: openPath && prefs.pins.includes(openPath) ? t`Unpin this note` : t`Pin this note`, run: () => togglePin(openPath!), when: onNote },
     { id: 'rename', name: t`Rename or move this note`, key: 'F2', run: () => askRename(shown!), when: !!shown },
     { id: 'find', name: t`Find and replace in this note`, key: 'Ctrl+F', run: find, when: writing },
+    { id: 'replace-all', name: t`Find and replace in all notes`, key: 'Ctrl+Shift+F', run: () => { const text = (palette ? selected.current : getSelection()?.toString() ?? '').trim(); setReplacing(text.length > 100 || text.includes('\n') ? '' : text) } },
     { id: 'highlight', name: t`Highlight`, key: 'Ctrl+Shift+H', run: highlight, when: writing },
     { id: 'problem', name: t`Next mistake in the text`, key: 'Alt+K', run: nextMistake, when: writing },
     { id: 'table', name: t`Insert table`, run: inEditor('insertTable'), when: writing },
@@ -997,7 +1001,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       <Rail off={prefs.areasOff} view={current} assistant={assistant} tasks={tasks.overdue.length + tasks.today.length} cards={due}
         onView={v => { location.hash = v === 'notes' ? '' : '#' + v }} onAssistant={() => setAssistant(a => !a)} scratch={scratchOpen} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} />
       <Sidebar vault={vault} meaning={meaning} texts={texts} onPicture={path => setShowText({ path })} openPath={shown} reveal={reveal} searchBox={searchBox} status={status} failed={s.kind === 'error'}
-        onOpen={open} onCreate={askNew} onNewNote={newNote} onNewFolder={() => newFolder()} files={fileActions} pins={pins} searches={prefs.searches}
+        onOpen={open} onCreate={askNew} onNewNote={newNote} onNewFolder={() => newFolder()} onReplace={setReplacing} files={fileActions} pins={pins} searches={prefs.searches}
         onSaveSearch={saveSearch} onForgetSearch={query => settings.set('searches', prefs.searches.filter(x => x.query !== query))}
         query={query} onQuery={setQuery} onRenameTag={askRenameTag} onToday={() => void openToday()}
         onGraph={on('graph') ? go('#graph') : null} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} onSync={() => void vault.sync()} />
@@ -1224,6 +1228,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           else vault.update(path, old => placed(old, spot, how, text).text)
         }} onTask={scratched.task} onNote={scratched.note} />}
       {snippets && <Snippets vault={vault} onOpen={(path, at) => open(path, { at })} onClose={() => setSnippets(false)} />}
+      {replacing !== null && <ReplaceAll vault={vault} start={replacing} onReplace={replaceAll} onOpen={(path, at) => open(path, { at })} onClose={() => setReplacing(null)} />}
       {comparing && <Compare vault={vault} start={comparing} onPick={pickNote} onClose={() => setComparing(null)} />}
       {deletedOpen && <Deleted vault={vault} onRestore={restoreDeleted} onRestored={path => { if (isPage(path)) open(path); setNotice({ text: t`“${nameOf(path)}” is back.` }) }} onClose={() => setDeletedOpen(false)} />}
       {palette && <Palette how={palette} commands={commands} paths={[...vault.notes.keys(), ...[...vault.files.keys()].filter(isPage)]} aliases={[...vault.notes.values()].flatMap(n => aliasesOf(n).map((a): [string, string] => [a, n.path]))} recent={recent} onOpen={(path, how) => open(path, {}, how)} onClose={() => setPalette(null)} />}

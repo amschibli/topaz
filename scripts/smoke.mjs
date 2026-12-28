@@ -1512,6 +1512,31 @@ The disk is small.
     await page.keyboard.press('Escape')
     await rail('Graph').waitFor()
   })
+  await step('PC: find and replace in all notes, and undo it', async () => {
+    const [one, two, word] = [`Swap one ${id}`, `Swap two ${id}`, `apple${id}`]
+    const texts = [`${word} and ${word.toUpperCase()}\n\n[[${word}]] stays\n`, `---\nfruit: ${word}\n---\nOnly ${word}\n`]
+    await elsewhere(one + '.md', texts[0])
+    await elsewhere(two + '.md', texts[1])
+    await page.reload()
+    // One of them is open, so it changes through its editor.
+    await page.getByRole('button', { name: one, exact: true }).click()
+    await title(one)
+    await page.keyboard.press('Control+Shift+F')
+    const dialog = page.getByRole('dialog', { name: 'Find and replace in all notes' })
+    await dialog.getByLabel('Find', { exact: true }).fill(word)
+    await dialog.getByLabel('Replace with').fill('pear')
+    await dialog.getByText('5 places in 2 notes').waitFor()
+    await dialog.getByText('1 place is in a link.').waitFor()
+    // The one in the properties stays.
+    await dialog.getByRole('checkbox', { name: /^fruit/ }).uncheck()
+    await shot('pc-replace-all')
+    await dialog.getByRole('button', { name: 'Replace 3 places' }).click()
+    await eventually(() => remote(one + '.md'), `pear and pear\n\n[[${word}]] stays\n`, 'text of the open note')
+    await eventually(() => remote(two + '.md'), `---\nfruit: ${word}\n---\nOnly pear\n`, 'text of the other note')
+    await page.locator('.notice').getByRole('button', { name: 'Undo' }).click()
+    await eventually(() => remote(one + '.md'), texts[0], 'first text again')
+    await eventually(() => remote(two + '.md'), texts[1], 'second text again')
+  })
   await step('PC: find and replace, tables, callouts, footnotes, aliases', async () => {
     const own = `Rich ${id}`
     await elsewhere(own + '.md', `---\naliases: [Alias ${id}]\n---\none cat, two cat\n\n> [!warning] Careful\n> with this\n\nA fact[^1] and [[Alias ${id}]]\n\n| Plant | Color |\n|---|---|\n| Rose | [[Welcome\\|red]] |\n\n[^1]: The source\n`)
@@ -4077,7 +4102,7 @@ The disk is small.
     const put = await fetch(davUrl + encodeURIComponent(daily), { method: 'PUT', body: text.split('\n').filter(l => !l.includes(id)).join('\n'), headers: { Authorization, 'If-Match': r.headers.get('etag') } })
     if (put.ok) break
   }
-  for (const f of [`Menu ${id}.md`, `List ${id}.md`, `Runbook ${id}.md`, `Plants ${id}.pdf`, `Plants ${id}.md`, `Manual ${id}.docx`, `Slides ${id}.pptx`, `Slides ${id}.md`, `Lecture ${id}.md`, `Lessons/Event ${id}`, `Cert ${id}.md`, `Tools ${id}.md`, `Ports ${id}.md`, `Exam ${id}`, `Mistake ${id}.md`, `Server Backup ${id}.md`]) await dav(f, 'DELETE')
+  for (const f of [`Swap one ${id}.md`, `Swap two ${id}.md`, `Menu ${id}.md`, `List ${id}.md`, `Runbook ${id}.md`, `Plants ${id}.pdf`, `Plants ${id}.md`, `Manual ${id}.docx`, `Slides ${id}.pptx`, `Slides ${id}.md`, `Lecture ${id}.md`, `Lessons/Event ${id}`, `Cert ${id}.md`, `Tools ${id}.md`, `Ports ${id}.md`, `Exam ${id}`, `Mistake ${id}.md`, `Server Backup ${id}.md`]) await dav(f, 'DELETE')
   for (const m of (await (await dav('Runs', 'PROPFIND')).text()).matchAll(/files\/demo\/(Runs\/[^<]*)<\/d:href>/g)) if (decodeURIComponent(m[1]).includes(id)) await dav(decodeURIComponent(m[1]), 'DELETE')
   const list = await (await dav('', 'PROPFIND')).text()
   for (const m of list.matchAll(/files\/demo\/([^<]*conflict[^<]*)<\/d:href>/g)) {
