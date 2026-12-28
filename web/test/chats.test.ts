@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { allChats, answerText, forgetChat, forgetChats, KEEP, keepChat, settled, titleOf, type Chat } from '../src/ai/chats.ts'
+import { allChats, answerText, drafts, openTabs, setOpenTabs, withoutTab, forgetChat, forgetChats, KEEP, keepChat, settled, titleOf, type Chat } from '../src/ai/chats.ts'
 import { fit, isPhoto, shrink } from '../src/shrink.ts'
 import { beginning } from '../src/LinkPreview.tsx'
 
@@ -68,4 +69,24 @@ it('shows the start of a note, or of the part a link leads to', () => {
   const long = beginning('line\n'.repeat(3000))
   expect(long.length).toBeLessThan(4010)
   expect(long.endsWith('line\n\n…')).toBe(true)
+})
+
+describe('tabs of the chat', () => {
+  it('come back, but not those with nothing in them', () => {
+    expect(openTabs('t').tabs).toHaveLength(1)
+    setOpenTabs('t', { tabs: [{ key: 'a', chat: 'one' }, { key: 'b', chat: null }, { key: 'c', chat: null }], at: 'b' })
+    drafts.set('c', 'not sent')
+    expect(openTabs('t')).toEqual({ tabs: [{ key: 'a', chat: 'one' }, { key: 'c', chat: null }], at: 'c' })
+    // What older versions stored was just the chat, and anything else is no reason to fail.
+    sessionStorage.setItem('topaz-chat:t', 'old')
+    expect(openTabs('t').tabs).toMatchObject([{ chat: 'old' }])
+    for (const bad of ['{', '{"tabs":3}', '{"tabs":[null]}']) { sessionStorage.setItem('topaz-chat:t', bad); expect(openTabs('t').tabs).toMatchObject([{ chat: null }]) }
+  })
+  it('make room for the one next to them, and one always stays', () => {
+    const tabs = ['a', 'b', 'c'].map(key => ({ key, chat: null }))
+    expect(withoutTab({ tabs, at: 'b' }, 'b')).toMatchObject({ at: 'c' })
+    expect(withoutTab({ tabs, at: 'c' }, 'c')).toMatchObject({ at: 'b' })
+    expect(withoutTab({ tabs, at: 'a' }, 'c')).toMatchObject({ at: 'a', tabs: [{ key: 'a' }, { key: 'b' }] })
+    expect(withoutTab({ tabs: tabs.slice(0, 1), at: 'a' }, 'a').tabs).toHaveLength(1)
+  })
 })

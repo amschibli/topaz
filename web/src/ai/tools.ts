@@ -7,6 +7,7 @@ import { fold, foldedText } from '../search.ts'
 import type { FileDoc } from '../fileTexts.ts'
 import type { Near } from '../meaning.ts'
 import type { Vault } from '../vault.ts'
+import type { CardProposal } from './cards.ts'
 
 type Notes = Pick<Vault, 'notes' | 'links' | 'connections'>
 const PART = 30_000
@@ -15,6 +16,7 @@ const PART = 30_000
 export type Proposal =
   | { kind: 'edit'; path: string; summary: string; edits: Edit[] }
   | { kind: 'create'; path: string; content: string }
+  | CardProposal
 interface Edit { old_text: string; new_text: string }
 /** Meant for the AI, which can then correct itself. */
 export class ToolError extends Error {}
@@ -76,6 +78,22 @@ export function searchNotes(vault: Notes, input: Record<string, unknown>, near: 
   return { found: hits.length + more.length, text: [show(hits), more.length && 'Similar in meaning, without these words:\n\n' + show(more)].filter(Boolean).join('\n\n') || 'No notes found. Try other words.' }
 }
 
+/** The folders and tags that there are, so that something new gets a place that fits. */
+export function listPlaces(vault: Notes, input: Record<string, unknown> = {}): string {
+  const folders = new Map<string, number>(), tags = new Map<string, number>()
+  const add = (to: Map<string, number>, key: string) => to.set(key, (to.get(key) ?? 0) + 1)
+  for (const n of notesFor(vault, { folder: input.folder })) {
+    add(folders, folderOf(n.path) || '(no folder)')
+    for (const tag of new Set(metaOf(n).tags)) add(tags, '#' + tag.replace(/^#/, ''))
+  }
+  const show = (all: Map<string, number>) => {
+    // If there are too many, those with the most notes are the ones to know.
+    const list = [...all].sort((a, b) => b[1] - a[1]).slice(0, 150).sort((a, b) => a[0].localeCompare(b[0])).map(([name, n]) => `${name}: ${n}`)
+    return (list.join('\n') || '(none)') + (all.size > 150 ? `\n(and ${all.size - 150} more)` : '')
+  }
+  return `Folders, with the number of notes directly in them:\n${show(folders)}\n\nTags, with the number of notes:\n${show(tags)}`
+}
+
 export function readNote(vault: Notes, input: Record<string, unknown>, files: FileDoc[] = []): { path: string; text: string } {
   const wanted = string(input, 'path').trim().replace(/^\/+/, '').toLowerCase()
   const file = wanted && (files.find(f => f.path.toLowerCase() === wanted) ?? files.find(f => f.path.toLowerCase().endsWith('/' + wanted)))
@@ -111,7 +129,7 @@ export function applyEdits(text: string, edits: Edit[]): string {
 }
 
 /** Checks a proposal of the AI before the user sees it. */
-export function readProposal(vault: Notes, name: string, input: Record<string, unknown>): Proposal {
+export function readProposal(vault: Notes, name: string, input: Record<string, unknown>): Exclude<Proposal, CardProposal> {
   if (name === 'propose_note') {
     let path = string(input, 'path').trim().replace(/^\/+/, '')
     if (!/\.md$/i.test(path)) path += '.md'

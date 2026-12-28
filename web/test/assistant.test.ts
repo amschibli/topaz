@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { diffLines } from '../src/ai/diff.ts'
-import { applyEdits, lostSchedules, rank, readNote, readProposal, searchNotes } from '../src/ai/tools.ts'
+import { aboutCards, addCards, lostCards, newCards, readCards } from '../src/ai/cards.ts'
+import { applyEdits, listPlaces, lostSchedules, rank, readNote, readProposal, searchNotes } from '../src/ai/tools.ts'
+import { parseNote } from '../src/cards/parse.ts'
+import { DEFAULTS } from '../src/cards/settings.ts'
 import { LinkIndex } from '../src/links.ts'
 import { connect } from '../src/meta.ts'
 
@@ -32,6 +35,64 @@ describe('what the AI can look up', () => {
     expect(readNote(vault, { path: 'Long.md', offset: 60_000 }).text).not.toContain('offset')
     expect(() => readNote(vault, { path: 'Nope' })).toThrow(/no note/)
     expect(() => readNote(vault, { path: '' })).toThrow(/no note/)
+  })
+})
+
+it('tells the folders and tags', () => {
+  expect(listPlaces(vault)).toBe('Folders, with the number of notes directly in them:\n(no folder): 4\nBiology: 1\n\nTags, with the number of notes:\n#bio: 1')
+  expect(listPlaces(vault, { folder: 'Nope' })).toContain('(none)')
+})
+
+describe('flashcards from the chat', () => {
+  const s = DEFAULTS
+  const card = (front: string, back = 'A', kind?: string) => ({ front, back, ...(kind && { kind }) })
+  const make = (path: string, cards: unknown, more = {}, settings = s) => {
+    const { proposal, skipped } = readCards(vault, { path, cards, ...more }, settings)
+    const before = vault.notes.get(proposal.path)?.text ?? ''
+    const after = addCards(proposal, before, settings)
+    return { proposal, skipped, before, after, found: parseNote(proposal.path, after, settings) }
+  }
+  it('always show up, also if the note had no tag for them', () => {
+    const { proposal, before, after, found } = make('Garden', [card('What do plants need?', 'Water'), card('Two\nlines?', 'yes::no'), card('dog', 'Hund', 'both_ways'), card('Leaves are ==green==.', '', 'gaps')], { topic: '#Biology/My garden' })
+    expect(proposal).toMatchObject({ path: 'Garden.md', create: false })
+    expect(after.startsWith(before)).toBe(true)
+    expect(after).toContain('#flashcards/Biology/My-garden\n\nWhat do plants need?::Water\n')
+    expect(found.map(q => q.type)).toEqual(['basic', 'multi', 'reversed', 'cloze'])
+    expect(found[0]!.decks).toEqual(['flashcards/Biology/My-garden'])
+    const added = newCards('Garden.md', before, after, s)
+    expect(added).toEqual({ cards: 4, deck: 'flashcards/Biology/My-garden' })
+    expect(aboutCards(added)).toContain('4 new flashcards now. They are on the page “Flashcards”, in the deck “flashcards/Biology/My-garden”')
+    expect(aboutCards(newCards('Garden.md', before, before, s))).toBe('')
+    // Only the new ones count for the deck. Under two headings, it is the one above.
+    expect(newCards('a.md', '#flashcards/x\n\nA::1\n', '#flashcards/x\n\nA::1\n\n#flashcards/y\n\nB::1\n', s)).toEqual({ cards: 1, deck: 'flashcards/y' })
+    expect(newCards('a.md', '', '#flashcards/x\n\n# One\n\nA::1\n\n# Two\n\nB::1\n', s)).toEqual({ cards: 2, deck: 'flashcards/x' })
+  })
+  it('go into a new note, or below the cards that are there, with other settings too', () => {
+    expect(make('School/New', [card('Q')])).toMatchObject({ proposal: { path: 'School/New.md', create: true }, after: '#flashcards\n\nQ::A\n' })
+    const own = { ...s, flashcardTags: ['#cards'], singleLineCardSeparator: ';;' }
+    expect(make('School/New', [card('Q')], {}, own).after).toBe('#cards\n\nQ;;A\n')
+    const folders = { ...s, convertFoldersToDecks: true }
+    expect(make('Leaf', [card('Q')], {}, folders).found).toHaveLength(2)
+    expect(() => make('New', [card('Q')], {}, folders)).toThrow(/in a folder/)
+  })
+  it('leave out what the note asks already, and say what is wrong', () => {
+    const all = vaultOf({ 'Deck.md': '#flashcards/x\n\nOld?::yes\n<!--SR:!2027-01-01,3,250-->\n' })
+    const { proposal, skipped } = readCards(all, { path: 'Deck', cards: [card('old?'), card('New?'), card('New?')] }, s)
+    expect([proposal.cards, skipped]).toEqual([['New?::A'], 2])
+    expect(addCards(proposal, all.notes.get('Deck.md').text, s)).toBe('#flashcards/x\n\nOld?::yes\n<!--SR:!2027-01-01,3,250-->\n\nNew?::A\n')
+    expect(() => readCards(all, { path: 'Deck', cards: [card('Old?')] }, s)).toThrow(/already/)
+    expect(() => make('Garden', [card('Q'), card('Q2', '')])).toThrow(/Card 2/)
+    expect(() => make('Garden', [card('no gap', '', 'gaps')])).toThrow(/==answer==/)
+    expect(() => make('Garden', [null])).toThrow(/Card 1/)
+    for (const bad of [undefined, [], 'x']) expect(() => make('Garden', bad)).toThrow(/missing/)
+    for (const bad of ['', '../x', '.obsidian/x']) expect(() => make(bad, [card('Q')]), bad).toThrow()
+  })
+  it('are noticed if a change writes them without the tag', () => {
+    expect(lostCards('a.md', '', '# Cards\n\nOne?::1\nTwo?::2\n', s)).toBe(2)
+    expect(lostCards('a.md', '', '#flashcards\n\nOne?::1\n', s)).toBe(0)
+    // Code, a highlighted word, and what was there before.
+    expect(lostCards('a.md', 'x::y\n', 'x::y\n\nUse `std::sort`, it is ==fast==.\n', s)).toBe(0)
+    expect(newCards('a.md', '', '#flashcards\n\nOne?::1\n', null)).toEqual({ cards: 0 })
   })
 })
 

@@ -302,7 +302,9 @@ note goes on with it. The trash can there takes it out of the note; its file sta
 - **Each drawing is an SVG file** next to your other pictures, so other programs show it, too. If one of them changes it, Topaz only shows it from then on.
 - Without a connection, new drawings wait on the device like other files. A changed one becomes a new file, and the note shows that one.
 - If the app is closed in the middle of a drawing, Topaz offers to go on with it the next time.
-- The search does not find handwriting.
+- **Search in handwriting:** once an AI may read pictures (Settings → AI → [Text in pictures and files](#text-in-pictures-and-files)), it also reads your drawings, and the search and the chat find
+  what you wrote. The button **Handwriting as text** in an open drawing shows the text, to copy it or put it into the note. After a change, the drawing is read again: by itself if that is turned on,
+  otherwise with that button or **Read all now**. Long pages are cut into several pictures. Each one is a request to the AI.
 
 ## Runbooks
 
@@ -545,6 +547,9 @@ cards there yourself, for which some of them want a paid account.
 remembered. "Learned well" means an interval of three weeks or more. Answers are counted from now on and only in Topaz, because
 the `SR` comments hold no history. The counts are stored in `topaz.db`, not in the notes.
 
+**Flashcards without a tag** below the decks lists notes with questions and answers that are never asked, because the tag is missing. One click adds it. **No flashcards** hides a
+note there on this device. Topaz only lists notes in which at least one card ends with a question mark, because two colons also occur in addresses and properties.
+
 **Weak topics** below the decks shows in which decks or notes most cards are weak: often answered with Again or Hard, and not known for three weeks
 yet. **Practice** starts a round of up to 20 cards, the weak ones first. This rests on the schedules in the notes. A topic needs
 at least four cards that were studied.
@@ -555,6 +560,9 @@ The arrow keys go back and on. It does not change when a card
 comes back. The voice is that of your browser or phone. If there is none, Topaz says so and waits. On Linux, that needs `speech-dispatcher` with a voice such as
 `espeak-ng`, and Brave, Chrome and Chromium have to be started with `--enable-speech-dispatcher`. Leave the screen on, because most phones stop reading when it is off; Topaz keeps it on
 where the browser allows that.
+
+**Edit a card while you learn:** the pencil above the card, or E. It changes the card in its note, and when it comes back stays the same. If you remove a gap from a sentence, the other gaps keep
+their dates. Pictures with hidden parts are changed in the note.
 
 **Difficult cards** below the decks are those you often answered with Again or Hard. The button with the stars next to one asks the AI for a clearer
 card, or for several smaller ones. You can edit or leave out each of them, and the old card stays until you choose Replace. The new ones start
@@ -683,6 +691,15 @@ every change line by line, and nothing is written until you approve it. It sends
 selected in it, and whatever the AI looks up; the chat shows each search and each note it read. The search runs in your browser. It goes
 by words, and also by meaning if that is set up (below). The chat needs a model that can use tools.
 
+**Flashcards from the chat:** ask for them in your own words, such as "make 5 flashcards from this note". The AI only gives the questions and answers; Topaz writes them
+into the note, with the tag they need, so they are in **Flashcards** as soon as you approve. It can also make cards that are asked both ways or have gaps, and leaves out
+questions that the note has already. The change says how many cards are new, and **Learn these flashcards** opens their deck.
+
+**Several chats at once:** the numbers above the text field are your open chats, and + adds one, up to six. Each goes on by itself while you use another. A dot on a number means that
+the AI has answered or waits for you there, a ring that it still works. Closing a tab stops its AI; the chat stays among the earlier ones.
+
+You can close the chat while the AI works. It goes on, and Topaz tells you when there is an answer or something to decide. **Stop** ends it. What you typed stays until you reload the page.
+
 The last 30 chats are kept, only on this device, until you log out. "New chat" shows them below the suggestions, and you can go on with each. **Save in a note** below an answer
 puts it, with your question as a heading, into a note you choose or a new one. Settings → AI turns keeping them off, which also deletes them.
 
@@ -708,7 +725,7 @@ write in: some of the small ones only know English.
 
 ### Text in pictures and files
 
-**Settings → AI → Text in pictures and files** makes photos of the blackboard, worksheets and scans searchable. Choose a service and, if you like,
+**Settings → AI → Text in pictures and files** makes your handwriting, photos of the blackboard, worksheets and scans searchable. Choose a service and, if you like,
 another model for it. Topaz first shows it a test picture, because some models answer without being able to see anything. Then:
 
 - Click a picture and choose **Text** to read a single one. The text can be copied, added below the picture in the note, or explained by the AI.
@@ -799,8 +816,8 @@ The settings list all shortcuts and can change most of them.
 | H, P, T, E | In a PDF: highlighter, pen, text, eraser |
 | Ctrl+click | Follow a link on the line you are editing |
 | Ctrl+S | Sync now |
-| Space, then 1 to 4 | Flashcards: show the answer, then Again, Hard, Good or Easy |
-| A, U | Flashcards: ask the AI about the card, undo the last answer |
+| Space, then 1 to 4 | Flashcards: show the answer, then Again, Hard, Good or Easy; Space also means Good |
+| A, U, E | Flashcards: ask the AI about the card, undo the last answer, edit the card |
 
 ## How saving works
 

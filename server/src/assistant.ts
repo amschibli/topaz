@@ -1,7 +1,7 @@
 /** The AI that searches the notes and proposes changes. The browser runs its tools on its own copy of the vault. */
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
-import { AiError, checkStop, claude, claudeParams, explain, openai, readStyle, reasoning, withStyle, type AiConfig } from './ai.ts'
+import { AiError, checkStop, claude, claudeParams, explain, GOOD_CARDS, openai, readStyle, reasoning, withStyle, type AiConfig } from './ai.ts'
 
 export type Turn =
   | { role: 'user'; text: string; open?: string; selection?: string; day?: string }
@@ -24,6 +24,31 @@ const TOOLS = [
     description: 'Returns the text of a note and the notes that link to it, or the text of a picture or PDF file. Long ones come in parts. Files cannot be edited.',
     schema: { path: text('Path of the note as given by search_notes'), offset: { type: 'integer', description: 'Where to continue in a long note' } },
     required: ['path'],
+  },
+  {
+    name: 'list_places',
+    description: 'Lists the folders and tags of the notes, with how many notes each has. Use it before you make a new note, or to get an overview.',
+    schema: { folder: text('Only this folder and those in it') },
+    required: [],
+  },
+  {
+    name: 'propose_cards',
+    description: 'Shows the user new flashcards and waits for their decision. The app writes them at the end of the note, in the right form and with the tag they need, so that they show up on the page “Flashcards”. Always use this for new flashcards, never propose_edit or propose_note. Put all cards for one note into one call.',
+    schema: {
+      path: text('The note that gets the cards: usually the one they are about. If there is none with this path, it is made; then give the folder and end in .md.'),
+      topic: text('Subject of the cards, such as Biology/Cells. It names the deck if the note has no tag for flashcards yet.'),
+      cards: {
+        type: 'array',
+        items: {
+          type: 'object', required: ['front', 'back'], additionalProperties: false,
+          properties: {
+            front: text('The question. For gaps, the whole sentence with each gap as ==answer=='), back: text('The answer. Empty for gaps.'),
+            kind: { type: 'string', enum: ['question', 'both_ways', 'gaps'], description: 'question is the normal one. both_ways also asks from the answer to the question, for example for vocabulary. gaps hides words in a sentence.' },
+          },
+        },
+      },
+    },
+    required: ['path', 'cards'],
   },
   {
     name: 'propose_edit',
@@ -67,11 +92,26 @@ Answering from notes:
 - Keep apart what the notes say and what you add from general knowledge. If the notes say nothing about it, say so.
 
 Changing notes:
-- Change notes only when the user asks for it, with propose_edit or propose_note. The user sees every change and decides.
+- Change notes only when the user asks for it, with propose_cards, propose_edit or propose_note. The user sees every change and decides.
+- When the user asks for a change, propose it right away with the tool. Do not write it into your answer first, and do not ask whether you should. Ask only if you cannot tell what is wanted.
+- A new note goes into a folder that fits, with tags that are in use already. list_places tells which there are.
 - Change only what was asked for. Keep the user's wording, language and formatting elsewhere.
-- Keep comments like <!--SR:!2026-01-01,3,250--> exactly where they are: they hold the schedules of flashcards. A flashcard is written Question::Answer on one line.
+- Keep comments like <!--SR:!2026-01-01,3,250--> exactly where they are: they hold the schedules of flashcards.
 - If the user rejects a change, do not propose the same one again. Ask what they would like instead.
 - Do not repeat the content of a change in your answer, since the user has just seen it.
+- Say that something was done only if the result of the tool says so. If a tool reports a problem, correct it yourself and try again before you bother the user.
+
+Flashcards:
+- Write new ones with propose_cards. If they come from a note, read it first, and put them into that note unless the user wants them elsewhere.
+- Unless the user wants more or other things, use only what the notes say.
+${GOOD_CARDS}
+- Write them in the language of the note. If the user names no number, make as many as the text is worth, and rather few good ones.
+- To correct a card that is there already, use propose_edit.
+
+How notes are written here:
+- Links to notes are [[Note name]] or [[Note name#Heading]]. Tags are #tag or #tag/part, without spaces.
+- A task is a line like "- [ ] Text 📅 2026-12-31", with the date only if there is one. Work out dates like "next Friday" from today's date.
+- Tables, code blocks, mermaid diagrams and formulas are shown.
 
 Answer in the user's language, briefly unless they want more. Use Markdown, and LaTeX as $...$ or $$...$$ for formulas.
 

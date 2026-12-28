@@ -5,9 +5,9 @@ import { CLOZE, clozeText, locate, parseNote, type Question } from './parse.ts'
 import type { CardSettings } from './settings.ts'
 
 /** The start of a line in a list or a quote. It belongs to the note and not to the question. */
-const MARK = /^\s*(?:(?:[-*+]|\d+[.)]|>)\s+)+/
+export const MARK = /^\s*(?:(?:[-*+]|\d+[.)]|>)\s+)+/
 /** The deck that a card names itself. */
-const OWN = /^\s*#[^\s#]+\s+/
+export const OWN = /^\s*#[^\s#]+\s+/
 const plain = (s: string) => s.replace(new RegExp(`[${Object.values(CLOZE).join('')}]`, 'g'), '')
 const sides = (c: { front: string; back: string }) => ({ front: plain(c.front).replace(MARK, ''), back: plain(c.back).replace(MARK, '') })
 /** What the AI has to know about a card. The others of the same text are replaced together with it. */

@@ -9,7 +9,7 @@ export type Item =
   | { kind: 'answer'; text: string; /** The note it was saved in. */ saved?: string }
   | { kind: 'step'; text: string; path?: string }
   | { kind: 'tool'; id: string; title: string; server: string; host: string; input: string; status: 'open' | 'running' | 'done' | 'failed' | 'rejected'; result?: string }
-  | { kind: 'proposal'; id: string; proposal: Proposal; before: string; after: string; status: Status }
+  | { kind: 'proposal'; id: string; proposal: Proposal; before: string; after: string; status: Status; /** How many flashcards it adds, and to which deck. */ cards?: number; deck?: string }
 export interface Chat { id: string; /** When something was last said. */ at: number; items: Item[]; turns: Turn[]; style: AiStyle; /** The tools of the user that it began with. Older chats have none. */ own?: AiTool[] }
 
 /** So many are kept. They hold text of notes, so they stay on this device and go when the user logs out. */
@@ -35,7 +35,31 @@ export async function keepChat(dbName: string, chat: Chat) {
 export const forgetChat = (dbName: string, id: string) => store(dbName).use('readwrite', s => { s.delete(id) })
 export const forgetChats = (dbName: string) => store(dbName).drop()
 
-/** The chat that is on the screen, so that closing the panel or loading the page again does not end it. A new window starts without one. */
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+/** What was typed, but not sent yet, for each tab. Closing the panel does not lose it. */
+export const drafts = new Map<string, string>()
+
+/** The tabs of the chat, so that closing the panel or loading the page again does not end them. A new window starts without any. */
+export interface Tab { key: string; /** The kept chat in it. */ chat: string | null }
+export interface Tabs { tabs: Tab[]; /** The key of the one on the screen. */ at: string }
 const KEY = 'topaz-chat:'
-export const openChat = (dbName: string) => { try { return sessionStorage.getItem(KEY + dbName) } catch { return null } }
-export const setOpenChat = (dbName: string, id: string | null) => { try { if (id) sessionStorage.setItem(KEY + dbName, id); else sessionStorage.removeItem(KEY + dbName) } catch { /* storage is blocked */ } }
+export function openTabs(dbName: string): Tabs {
+  let saved: unknown = null
+  try {
+    const text = sessionStorage.getItem(KEY + dbName)
+    // Before there were tabs, this was just the chat.
+    if (text) saved = text.startsWith('{') ? JSON.parse(text) : { tabs: [{ key: newId(), chat: text }] }
+  } catch { /* storage is blocked, or holds something else */ }
+  const { tabs, at } = (saved ?? {}) as { tabs?: unknown; at?: unknown }
+  const list = (Array.isArray(tabs) ? tabs as Tab[] : []).filter(x => typeof x?.key === 'string' && (typeof x.chat === 'string' || drafts.get(x.key)))
+  if (!list.length) list.push({ key: newId(), chat: null })
+  return { tabs: list, at: list.some(x => x.key === at) ? at as string : list.at(-1)!.key }
+}
+export const setOpenTabs = (dbName: string, tabs: Tabs) => { try { sessionStorage.setItem(KEY + dbName, JSON.stringify(tabs)) } catch { /* storage is blocked */ } }
+/** The one next to it takes its place. One tab always stays. */
+export function withoutTab(o: Tabs, key: string): Tabs {
+  const i = o.tabs.findIndex(x => x.key === key)
+  if (i < 0 || o.tabs.length < 2) return o
+  const tabs = o.tabs.filter(x => x.key !== key)
+  return { tabs, at: o.at === key ? tabs[Math.min(i, tabs.length - 1)]!.key : o.at }
+}

@@ -14,7 +14,7 @@ export const MAX_FILE = 200 * 1024 * 1024
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : t`Something went wrong`)
 
 export type Ask = { title: string; label: string; value: string; submit: string; /** Any text is fine, also none. */ free?: boolean; run: (value: string) => Promise<void> | void }
-export type Notice = { text: string; action?: { label: string; run: () => void } }
+export type Notice = { text: string; /** Only good to know, so it goes away by itself. */ brief?: boolean; action?: { label: string; run: () => void } }
 /** One of several notes. With `create`, a new name is fine as well. */
 export type Picking = { title: string; paths: string[]; run: (path: string) => void; create?: (name: string) => void }
 /** Where to put the cursor after a note opens. */

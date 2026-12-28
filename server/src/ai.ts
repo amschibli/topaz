@@ -204,11 +204,13 @@ const PASSAGE_CARDS_SCHEMA = {
 const PASSAGES = `
 
 The text consists of passages from a document the user is reading, each with an id. In "source", give the id of the passage a card rests on. Passages can begin or end in the middle of a sentence, and hold page numbers and headings. Ignore those, and tables of contents, references and exercises without a solution. Do not mention the passage or the page in a card.`
+/** Also for the chat. */
+export const GOOD_CARDS = `- Each card asks for one fact or idea, and can be understood without seeing the note.
+- Keep questions precise and answers short. Prefer "why" and "how" over trivia where the text supports it.`
 const CARDS_SYSTEM = `You write flashcards for spaced repetition from the user's own notes.
 
 - Use only what the text says. If it holds little worth learning, return few cards or none.
-- Each card asks for one fact or idea, and can be understood without seeing the note.
-- Keep questions precise and answers short. Prefer "why" and "how" over trivia where the text supports it.
+${GOOD_CARDS}
 - Write in the language of the text. Markdown and LaTeX in $...$ are allowed.
 - Do not repeat questions that are listed as existing cards.
 

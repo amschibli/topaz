@@ -200,7 +200,7 @@ mark { background: light-dark(#ffe9a3, #5d4c12); color: inherit; border-radius: 
 kbd { font: inherit; font-size: 0.833rem; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
 .editor { flex: 1; min-height: 0; }
 .note-body { flex: 1; min-height: 0; display: flex; }
-.note-body[hidden] { display: none; }
+.note-body[hidden], .assistant[hidden] { display: none; }
 .note-body .editor { min-width: 0; }
 .toolbar { display: none; }
 @media (min-width: 721px) { .phone-only { display: none !important; } }
@@ -318,6 +318,16 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; backgr
 .ask-ai form { display: flex; align-items: end; gap: 8px; }
 
 .assistant header h2 { margin-right: auto; }
+.chat-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.chat-tabs > span { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; }
+.chat-tabs > .current { border-color: var(--accent); background: var(--raised); }
+.chat-tabs button { position: relative; min-width: 30px; min-height: 28px; padding: 0 8px; border: 0; background: none; font-size: 0.867rem; color: var(--muted); }
+.chat-tabs .current > button:first-child { color: var(--accent); font-weight: 600; }
+.chat-tabs .icon { padding: 0 6px; }
+.chat-tabs .icon svg { width: 14px; height: 14px; }
+.chat-tabs i { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.chat-tabs i.works { background: none; border: 1.5px solid var(--muted); }
+@media (pointer: coarse) { .chat-tabs button { min-width: 40px; min-height: 40px; } }
 .chat .step { margin: 4px 0; color: var(--muted); font-size: 0.867rem; overflow-wrap: anywhere; }
 .chat .step button { padding: 0 4px; min-height: 0; color: var(--accent); text-align: left; }
 .chat .md { margin: 10px 0; }
@@ -338,7 +348,8 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; backgr
 .change .old { background: light-dark(#fbe3de, #45231d); }
 .change .new { background: light-dark(#dcf1e4, #1d3a2a); }
 .change .gap { color: var(--muted); }
-.change .actions { align-items: center; }
+.change .actions { align-items: center; flex-wrap: wrap; }
+.change .actions button { white-space: nowrap; }
 .tool-use details { margin: 0 0 8px; }
 .tool-use summary { color: var(--muted); font-size: 0.867rem; }
 .tool-use details pre { margin-top: 6px; }
@@ -792,7 +803,7 @@ summary.callout-title { cursor: pointer; }
 .card-list li > .icon { display: inline-grid; flex: none; width: auto; color: var(--accent); }
 .old-card { display: grid; gap: 4px; margin-bottom: 14px; padding: 10px 12px; border-left: 3px solid var(--line); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .improved button { color: var(--accent); }
-.difficult h2 { margin: 32px 0 4px; font-size: 1.133rem; }
+:is(.difficult, .outdated, .untagged) h2 { margin: 32px 0 4px; font-size: 1.133rem; }
 .difficult p { margin: 0; }
 .difficult .deck-actions { margin-top: 8px; }
 .exam-start { display: grid; gap: 14px; }
@@ -1506,6 +1517,10 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 @media (max-width: 720px) { .summary-from { grid-template-columns: 1fr; } }
 
 /* Flashcards whose note has changed */
+.untagged ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.untagged li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.untagged .name { min-width: 0; padding: 0 2px; overflow-wrap: anywhere; text-align: left; font-weight: 600; }
+.untagged-actions { display: flex; gap: 8px; margin-left: auto; }
 .outdated ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .outdated li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
 .outdated li > p { margin: 0 0 8px; overflow-wrap: anywhere; }

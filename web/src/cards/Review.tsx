@@ -1,5 +1,5 @@
 import { cardsText, t } from '../i18n.ts'
-import { FileText, Keyboard, Mic, Sparkles, Undo2 } from 'lucide-react'
+import { FileText, Keyboard, Mic, Pencil, Sparkles, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Html } from '../Html.tsx'
 import { nameOf } from '../links.ts'
@@ -11,6 +11,9 @@ import { settings as preferences, useSettings } from '../settings/store.ts'
 import type { Vault } from '../vault.ts'
 import { AskAi } from './AskAi.tsx'
 import { answer, idOf, questionsOf, reviewQueue, takeBack, turnFor, type Item, type Undo } from './deck.ts'
+import { fieldsOf, withEdited } from './edit.ts'
+import { EditCard } from './EditCard.tsx'
+import type { Question } from './parse.ts'
 import { linksFor } from '../embeds.ts'
 import { planLimit } from '../learn/plans.ts'
 import { countReview, syncReviews, useReviewCounts } from './log.ts'
@@ -52,6 +55,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
   const [shown, setShown] = useState(false)
   const [asking, setAsking] = useState<{ first?: string; talk?: boolean } | null>(null)
   const [typed, setTyped] = useState('')
+  const [editing, setEditing] = useState<Question | null>(null)
   const [history, setHistory] = useState<{ undo: Undo; queue: Item[]; again: boolean }[]>([])
   const [error, setError] = useState('')
   const { showIntervals, typeAnswers } = useSettings()
@@ -114,7 +118,9 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
       const rating = RATINGS[Number(e.key) - 1]
       if ((e.key === ' ' || e.key === 'Enter') && !shown && turn && !el.closest('button, a, summary')) setShown(true)
       else if (rating && shown && turn) rate(rating[0])
+      else if (e.key === ' ' && shown && turn && !asking && !el.closest('button, a, summary')) rate('good')
       else if (e.key === 'u') undo()
+      else if (e.key === 'e' && turn && fieldsOf(turn.q)) setEditing(turn.q)
       else if (e.key === 'a' && shown && turn) setAsking({})
       else if (e.key === 'v' && shown && turn) setAsking({ talk: true })
       else if (e.key === 'c' && shown && turn && typed.trim()) setAsking({ first: checkText(typed) })
@@ -124,7 +130,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [shown, turn, rate, undo, typed])
+  }, [shown, turn, rate, undo, typed, asking])
 
   if (problem) return <div className="cards"><p className="error" role="alert">{problem}</p></div>
   if (loading || !queue) return <div className="cards"><p className="muted" role="status">{t`Loading…`}</p></div>
@@ -157,6 +163,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
             <FileText />{[nameOf(q.path), ...q.headings.filter(h => h !== nameOf(q.path))].join(' › ')}
           </button>
           <span role="status">{t`${queue.length - at} left`}</span>
+          {fieldsOf(q) && <button className="icon" aria-label={t`Edit the card`} title={t`Edit the card (E)`} onClick={() => setEditing(q)}><Pencil /></button>}
           <button className="icon" aria-label={t`Type the answers`} aria-pressed={typeAnswers} title={t`Type the answers (T)`} onClick={toggleTyping}><Keyboard /></button>
           {undoButton}
         </div>
@@ -188,7 +195,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
               )}
               <div className="ratings">
                 {RATINGS.map(([r, label], i) => (
-                  <button key={r} className={r} onClick={() => rate(r)} title={String(i + 1)}>{label}{showIntervals && <small>{waitText(next[r])}</small>}</button>
+                  <button key={r} className={r} onClick={() => rate(r)} title={r === 'good' ? `${i + 1}, ${t`Space`}` : String(i + 1)}>{label}{showIntervals && <small>{waitText(next[r])}</small>}</button>
                 ))}
               </div>
             </>
@@ -206,6 +213,10 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
           )}
         </div>
       </div>
+      {editing && <EditCard vault={vault} q={editing} settings={s!} onClose={() => setEditing(null)} onDone={(now, was) => {
+        setQueue(list => list && withEdited(list, editing, now, was))
+        setHistory(list => list.map(h => ({ ...h, queue: withEdited(h.queue, editing, now, was) })))
+      }} />}
       {asking && <AskAi key={idOf(item) + (asking.first ?? '') + (asking.talk ?? '')} first={asking.first} talkNow={asking.talk} q={q} card={card} text={vault.notes.get(q.path)!.text} onClose={() => setAsking(null)} onAiSettings={onAiSettings} />}
     </div>
   )

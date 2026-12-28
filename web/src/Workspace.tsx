@@ -119,7 +119,7 @@ const Exam = later(async () => (await import('./cards/Exam.tsx')).Exam, <PageLoa
 const Listen = later(async () => (await import('./cards/Listen.tsx')).Listen, <PageLoads />)
 const Learn = later(async () => (await import('./learn/Learn.tsx')).Learn, <PageLoads />)
 const Calendar = later(async () => (await import('./calendar/Calendar.tsx')).Calendar, <PageLoads />)
-const Assistant = later(async () => (await import('./ai/Assistant.tsx')).Assistant)
+const Chats = later(async () => (await import('./ai/Chats.tsx')).Chats)
 const SettingsWindow = later(async () => (await import('./settings/SettingsWindow.tsx')).SettingsWindow)
 const LinkPreview = later(async () => (await import('./LinkPreview.tsx')).LinkPreview)
 const OcclusionDialog = later(async () => (await import('./cards/OcclusionDialog.tsx')).OcclusionDialog)
@@ -247,8 +247,18 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   // On a phone it covers everything, so there it always starts closed.
   const [assistant, setAssistant] = useState(() => localStorage.getItem('topaz-assistant') === 'shown' && !isPhone())
   useEffect(() => { if (!isPhone()) localStorage.setItem('topaz-assistant', assistant ? 'shown' : 'hidden') }, [assistant])
+  /** Closing the chat does not stop the AI. It goes on unseen until its answer was looked at. */
+  const [chatGoesOn, setChatGoesOn] = useState(false)
+  const chatNotice = useRef<Notice | null>(null)
+  const tellOfChat = (text: string, brief: boolean) => setNotice(chatNotice.current = { text, brief, action: { label: t`Open chat`, run: () => setAssistant(true) } })
+  useEffect(() => { if (assistant) setNotice(n => (n === chatNotice.current ? null : n)) }, [assistant])
   const [drafting, setDrafting] = useState<{ path: string; passages?: Passage[] } | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
+  useEffect(() => {
+    if (!notice?.brief) return
+    const timer = setTimeout(() => setNotice(n => (n === notice ? null : n)), 10_000)
+    return () => clearTimeout(timer)
+  }, [notice])
   const [updateReady, setUpdateReady] = useState<(() => void) | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [sidebar, setSidebar] = useState(() => localStorage.getItem('topaz-sidebar') !== 'hidden')
@@ -602,7 +612,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     const v = view.current
     if (!v) return
     if (!prefs.grammar || !prefs.grammarUrl.trim()) setNotice({ text: t`The grammar check is off. You can set it up in the settings under Connections.` })
-    else if (!editing()!.nextProblem(v)) setNotice({ text: t`No mistakes were found.` })
+    else if (!editing()!.nextProblem(v)) setNotice({ text: t`No mistakes were found.`, brief: true })
   }
   const highlight = () => {
     const v = view.current
@@ -634,10 +644,10 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       else if (n.kind === 'refused') setNotice({ text: t`The server does not allow you to change “${nameOf(n.path)}”.` })
       else if (n.kind === 'unreadable') setNotice({ text: n.count === 1 ? t`1 note is not valid text and cannot be shown.` : t`${n.count} notes are not valid text and cannot be shown.` })
       else if (!here) return
-      else if (n.kind === 'merged') setNotice({ text: t`Merged with changes from another device.` })
+      else if (n.kind === 'merged') setNotice({ text: t`Merged with changes from another device.`, brief: true })
       else if (n.kind === 'restored') setNotice({ text: t`This note had been deleted elsewhere. Your changes brought it back.` })
       else if (n.kind === 'deleted') setNotice({ text: t`“${nameOf(n.path)}” was deleted on another device.` })
-      else setNotice({ text: t`Updated with changes from another device.` })
+      else setNotice({ text: t`Updated with changes from another device.`, brief: true })
     }
     void vault.sync()
     const poll = () => { if (document.visibilityState === 'visible') void vault.sync() }
@@ -1156,7 +1166,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       </main>
       {scratchOpen && <Crash><Scratchpad vault={vault} dbName={dbName} path={scratchNote} linksOf={linksOf} onTask={scratched.task} onNote={scratched.note} onMove={scratched.move(scratchNote)} onLarge={() => { setScratch(false); setViewMode({ path: scratchNote, reading: false }); open(scratchNote, { focus: true }) }} onClose={() => setScratch(false)} /></Crash>}
       {running.filter(h => h.panel).sort((a, b) => a.used - b.used).map(h => <Crash key={h.info.id}><PluginPanel host={h} onOpen={path => { if (vault.notes.has(path)) open(path) }} /></Crash>)}
-      <Crash>{assistant && <Assistant vault={vault} meaning={meaning} texts={texts} dbName={dbName} onSave={saveAnswer} openName={openPath && nameOf(openPath)} openPath={openPath} start={asked} onStarted={() => setAsked(null)} onClose={() => setAssistant(false)} onAiSettings={() => setSettingsAt('ai')}
+      <Crash>{(assistant || chatGoesOn) && <Chats key={dbName} hidden={!assistant} onGoesOn={setChatGoesOn} onNews={tellOfChat} vault={vault} meaning={meaning} texts={texts} cards={cardSettings} dbName={dbName} onSave={saveAnswer} openName={openPath && nameOf(openPath)} openPath={openPath} start={asked} onStarted={() => setAsked(null)} onClose={() => setAssistant(false)} onAiSettings={() => setSettingsAt('ai')}
         context={() => {
           const v = view.current
           if (!openPath || !v || !prefs.aiContext) return {}
@@ -1192,7 +1202,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {comparing && <Compare vault={vault} start={comparing} onPick={pickNote} onClose={() => setComparing(null)} />}
       {deletedOpen && <DeletedNotes vault={vault} onRestore={restoreDeleted} onClose={() => setDeletedOpen(false)} />}
       {palette && <Palette how={palette} commands={commands} paths={[...vault.notes.keys(), ...[...vault.files.keys()].filter(isPage)]} aliases={[...vault.notes.values()].flatMap(n => aliasesOf(n).map((a): [string, string] => [a, n.path]))} recent={recent} onOpen={(path, how) => open(path, {}, how)} onClose={() => setPalette(null)} />}
-      {hiding && <OcclusionDialog vault={vault} path={hiding} config={cardSettings} onClose={() => setHiding(null)} onSaved={n => setNotice({ text: n === 1 ? t`The picture has 1 flashcard now.` : t`The picture has ${n} flashcards now.` })} />}
+      {hiding && <OcclusionDialog vault={vault} path={hiding} config={cardSettings} onClose={() => setHiding(null)} onSaved={n => setNotice({ text: n === 1 ? t`The picture has 1 flashcard now.` : t`The picture has ${n} flashcards now.`, brief: true })} />}
       {drafting && <DraftCards vault={vault} {...drafting} config={cardSettings} onClose={() => setDrafting(null)}
         onAiSettings={() => { setDrafting(null); setSettingsAt('ai') }}
         onAdded={n => setNotice({ text: n === 1 ? t`Added 1 flashcard at the end of “${nameOf(drafting.path)}”.` : t`Added ${n} flashcards at the end of “${nameOf(drafting.path)}”.`, ...(!halves.includes(drafting.path) && { action: { label: t`Open`, run: () => open(drafting.path, {}, phone ? 'here' : 'beside') } }) })} />}
@@ -1201,7 +1211,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {writeOut && <TranscribeDialog vault={vault} files={writeOut.files} onInsert={(file, text) => insertTranscript(writeOut.note, file, text)} onAiSettings={() => { setWriteOut(null); setSettingsAt('ai') }} onClose={() => setWriteOut(null)} />}
       {showText && <PictureText key={`${showText.path} ${showText.page}`} vault={vault} texts={texts} {...showText} openPath={openPath} onOpen={(path, at) => open(path, { at })} onInsert={insertPictureText}
         onQuote={(text, page) => quotePdf(showText.path, text, { page, selection: null })} onAsk={(text, page) => askAboutText(showText.path, text, page)} onAiSettings={() => setSettingsAt('ai')} onClose={() => setShowText(null)} />}
-      {drawing && <DrawingDialog start={drawing.drawing} existing={!!drawing.path} unsaved={!!drawing.unsaved} onDraft={d => { const { unsaved: _, ...draft } = drawing; void keepDraft(dbName, { ...draft, drawing: d }) }} onSave={d => saveDrawing(drawing, d)} onRemove={() => removeDrawing(drawing)} onClose={() => { setDrawing(null); void keepDraft(dbName, null) }} />}
+      {drawing && <DrawingDialog start={drawing.drawing} existing={!!drawing.path} unsaved={!!drawing.unsaved} onDraft={d => { const { unsaved: _, ...draft } = drawing; void keepDraft(dbName, { ...draft, drawing: d }) }} onSave={d => saveDrawing(drawing, d)} onText={() => { if (drawing.path) setShowText({ path: drawing.path }) }} onRemove={() => removeDrawing(drawing)} onClose={() => { setDrawing(null); void keepDraft(dbName, null) }} />}
       {tableAt && <TableDialog code={tableAt.code} files={baseFiles} folders={otherFolders()} tags={allTags(vault.notes.values())} onSave={saveTable} onClose={() => setTableAt(null)} />}
       {choosing && <PickFolder title={choosing.title} folders={choosing.folders} onPick={choosing.run} onClose={() => setChoosing(null)} />}
       {filling && <Fill code={filling.code} path={openPath ?? ''} text={(openPath && vault.notes.get(openPath)?.text) || ''} onDone={copied => { setFilling(null); filling.done(copied) }} />}
