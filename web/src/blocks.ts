@@ -45,7 +45,7 @@ class RichWidget extends WidgetType {
       const box = document.createElement('div')
       box.className = 'md table-block'
       box.innerHTML = view.state.facet(linkHost)?.html(code) ?? ''
-      enrich(box, false)
+      void enrich(box, false)
       followInside(box)
       for (const img of box.querySelectorAll('img')) img.addEventListener('load', () => view.requestMeasure())
       return box

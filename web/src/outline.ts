@@ -16,6 +16,17 @@ export function outlineOf(text: string): Heading[] {
   })
   return out
 }
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+/** The number of the heading that "A" or "A#B" means, or -1. */
+export function headingIndex(headings: Heading[], target: string): number {
+  let i = -1
+  for (const part of target.split('#').filter(Boolean)) {
+    i = headings.findIndex((h, n) => n > i && plain(h.title) === plain(part))
+    if (i < 0) return -1
+  }
+  return i
+}
+export const sameTitle = (a: string, b: string) => plain(a) !== '' && plain(a) === plain(b)
 /** The part of a note under a heading ("A" or "A#B"), or the block with an id ("^id"). Null if there is none. */
 export function sectionOf(text: string, target: string): string | null {
   if (target.startsWith('^')) {
@@ -31,13 +42,8 @@ export function sectionOf(text: string, target: string): string | null {
     }
     return lines.slice(from, at + 1).join('\n').replace(id, '')
   }
-  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   const headings = outlineOf(text)
-  let i = -1
-  for (const part of target.split('#').filter(Boolean)) {
-    i = headings.findIndex((h, n) => n > i && plain(h.title) === plain(part))
-    if (i < 0) return null
-  }
+  const i = headingIndex(headings, target)
   if (i < 0) return null
   const end = headings.find((h, n) => n > i && h.level <= headings[i]!.level)
   return text.slice(headings[i]!.at, end?.at)

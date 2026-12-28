@@ -1843,3 +1843,71 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .no-view { max-width: 440px; text-align: center; }
 .no-view a { display: inline-block; margin-top: 8px; padding: 8px 16px; border: 1px solid var(--edge); border-radius: 8px; color: var(--text); text-decoration: none; }
 .no-view a:hover { background: var(--hover); }
+.replace-all { width: min(860px, calc(100% - 32px)); max-height: calc(100dvh - 48px); }
+.replace-all[open], .replace-all form { display: flex; flex-direction: column; min-height: 0; }
+.replace-all form { flex: 1; gap: 12px; }
+.replace-all form > p { margin: 0; }
+.replace-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+.replace-fields label { display: grid; gap: 4px; }
+.replace-fields :is(input, select) { width: 100%; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); }
+.replace-options { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.replace-all .replace-list { flex: 1; min-height: 120px; overflow: auto; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.replace-list > li { padding: 8px 0; }
+.replace-list > li + li { border-top: 1px solid var(--line); }
+.replace-list li li, .replace-note { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.replace-list li li { padding: 3px 0 3px 26px; }
+.replace-list label.check { align-items: flex-start; min-width: 0; }
+.replace-list label.check input { margin-top: 3px; }
+.replace-list label.check span { min-width: 0; overflow-wrap: anywhere; }
+.replace-list li li button { flex: none; }
+.replace-list del { border-radius: 2px; background: light-dark(#f1b5a9, #7d3b30); }
+.replace-list ins { margin-left: 2px; border-radius: 2px; background: light-dark(#a5dcb9, #2f6646); text-decoration: none; }
+@media (max-width: 720px) {
+  .replace-all[open], .replace-all form { display: block; }
+  .replace-all form > :is(div, ul, p) { margin-top: 12px; }
+  .replace-all .replace-list { overflow: visible; }
+  .replace-all form > .actions { position: sticky; bottom: -24px; margin: 0 0 -24px; padding: 12px 0 24px; background: var(--raised); }
+}
+.reshape { width: min(560px, calc(100% - 32px)); }
+.reshape form { display: grid; gap: 12px; }
+.reshape form > p { margin: 0; }
+.reshape label { display: grid; gap: 4px; }
+.reshape :is(label input, select) { width: 100%; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); }
+.reshape blockquote { max-height: 130px; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; overflow: auto; background: var(--bg); font-size: 0.867rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reshape ol { max-height: 45vh; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; overflow: auto; background: var(--bg); list-style: none; counter-reset: note; }
+.reshape li { display: flex; align-items: center; gap: 4px; padding: 6px 0; counter-increment: note; }
+.reshape li + li { border-top: 1px solid var(--line); }
+.reshape li::before { content: counter(note) '.'; min-width: 1.6em; color: var(--muted); }
+.reshape li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reshape-button { display: inline-flex; align-items: center; justify-self: start; gap: 6px; border-color: var(--line); font-size: 0.867rem; }
+.reshape-button svg { width: 16px; height: 16px; }
+.details .reshape-button { margin-top: 8px; }
+/* Several notes as one document. It is only there while it is printed or written to a file, and never seen on the screen. */
+.book { position: fixed; top: 0; left: -10000px; width: 700px; color: #1d2424; background: #fff; color-scheme: light; }
+.book-title { display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.book-name { margin: 0 0 .4em; font-size: 2.6em; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.book-date { margin: 0; color: #5b6666; }
+.book-contents-title { margin: 0 0 .8em; font-size: 1.8em; font-weight: 700; }
+.book-contents ul { margin: 0; padding: 0; list-style: none; }
+.book-contents a { color: inherit; text-decoration: none; }
+.book-contents li { margin: .2em 0; }
+.book-level-1 { padding-top: .35em; font-weight: 600; }
+.book-level-2 { padding-left: 1.6em; }
+.book-list { max-height: 40vh; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; overflow: auto; background: var(--bg); list-style: none; }
+.reshape .book-list label { display: flex; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reshape .book-list li::before { content: none; }
+.reshape label.check { display: flex; }
+.reshape label.check input { width: auto; min-height: 0; }
+.book-options { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+@page book { margin: 20mm 20mm 22mm; @bottom-center { content: counter(page); font: 9pt system-ui, sans-serif; color: #5b6666; } }
+@page book:first { @bottom-center { content: ''; } }
+@media print {
+  .printing-book > :is(#root, :not(.book)):not(.book) { display: none !important; }
+  .printing-book > .book { position: static; width: auto; page: book; font-size: 11pt; }
+  .book-title { height: 200mm; }
+  .book > * + * { break-before: page; }
+  .book :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .book :is(pre, img, table, blockquote, .diagram, .callout) { break-inside: avoid; }
+  .book table { width: auto; max-width: 100%; }
+  .book .code-box pre { padding-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}

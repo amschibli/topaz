@@ -5,6 +5,7 @@ import { notesText, t } from '../i18n.ts'
 import { addTag } from '../learn/notes.ts'
 import { hashOf, isPage, nameOf, nextcloudLink } from '../links.ts'
 import { linkMention, type Mention } from '../mentions.ts'
+import type { Change } from '../ReplaceAll.tsx'
 import { metaOf } from '../meta.ts'
 import { OfflineFiles } from '../offlineFiles.ts'
 import { pending } from '../pdf/pending.ts'
@@ -19,6 +20,9 @@ import { pathFromHash } from './address.ts'
 import { errorText, MAX_FILE, type Desk } from './desk.ts'
 
 export interface FilingParts {
+  duplicate: (path: string) => void
+  askMerge: (paths: string[]) => void
+  askBook: (folder: string) => void
   offlineFiles: OfflineFiles
   /** Shows a new folder in the sidebar. */
   setReveal: (folder: string) => void
@@ -33,7 +37,7 @@ export interface FilingParts {
 
 /** Moving, renaming, tagging and deleting notes, files and folders. Nearly all of it can be undone. */
 export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, openPath, tabs, setTabs, setHashPath, setNotice, setAsk, open, closeNote, askNew, changeNote }: Desk,
-  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder, showDeleted }: FilingParts) {
+  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder, showDeleted, duplicate, askMerge, askBook }: FilingParts) {
   const newFolder = (inside = '') => setAsk({
     title: t`New folder`, label: t`Folder name`, value: inside && inside + '/', submit: t`Create`, run: v => { vault.createFolder(v); setReveal(v + '/') },
   })
@@ -142,6 +146,21 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
         () => { for (const [path, { old, now }] of before) if (vault.notes.get(path)?.text === now) changeNote(path, () => old) })
     },
   })
+  /** Notes that have changed since then are left alone, here and when it is undone. */
+  const replaceAll = (changes: Change[], places: number) => {
+    const swap = (list: Change[], back = false) => list.filter(c => {
+      const [from, to] = back ? [c.now, c.old] : [c.old, c.now]
+      if (vault.notes.get(c.path)?.text !== from) return false
+      changeNote(c.path, () => to)
+      return true
+    })
+    const done = swap(changes)
+    const left = changes.length - done.length
+    undoable((left ? t`Replaced in ${notesText(done.length)}. ${notesText(left)} had just changed and were left as they are.` : places === 1 ? t`Replaced 1 place.` : t`Replaced ${places} places in ${notesText(done.length)}.`), () => {
+      const kept = done.length - swap(done, true).length
+      setNotice({ text: kept ? t`Undone, except in ${notesText(kept)} that changed since then.` : t`Everything is as before.`, brief: !kept })
+    })
+  }
   /** Files and folders from this device. What is there already stays as it is. */
   const addFiles = async ({ files, folders }: Upload, folder: string) => {
     if (!files.length && !folders.length) return
@@ -194,6 +213,8 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     moveFolder: (folder, to) => attempt(() => moveFolder(folder, [to, folder.split('/').at(-1)!].filter(Boolean).join('/'))),
     askMove: (paths, done) => setChoosing({ title: paths.length === 1 ? t`Move “${nameOf(paths[0]!)}”` : t`Move ${paths.length}`, folders: otherFolders(), run: folder => { moveTo(paths, folder); done?.() } }),
     askMoveFolder: folder => setChoosing({ title: t`Move “${folder.split('/').at(-1)!}”`, folders: otherFolders(folder), run: to => fileActions.moveFolder(folder, to) }),
+    duplicate, askMerge: (paths, done) => { askMerge(paths); done?.() },
+    askBook,
     askRename, askTag, remove: removeAll, removeFolder, shareFolder,
     askRenameFolder: folder => setAsk({
       title: t`Rename folder`, label: t`New name. Links are updated.`, value: folder, submit: t`Rename`, run: to => moveFolder(folder, to),
@@ -245,5 +266,5 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     setNotice({ text: t`Linked in “${nameOf(m.path)}”.`, action: { label: t`Undo`, run: () => vault.update(m.path, t => (t === now ? before : t)) } })
   }
 
-  return { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, makeLink }
+  return { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink }
 }

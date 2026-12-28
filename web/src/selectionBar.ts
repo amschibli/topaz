@@ -2,6 +2,7 @@ import { StateEffect, StateField, type Extension } from '@codemirror/state'
 import { EditorView, showTooltip, type Tooltip } from '@codemirror/view'
 import { bold, code, highlight, italic, link } from './commands.ts'
 import { t } from './i18n.ts'
+import { SPLIT_START } from './reshape.ts'
 import { forText, OWN_START } from './own/ownTools.ts'
 
 const BUTTONS: { label: string; look: string; title: string; run: (view: EditorView) => unknown }[] = [
@@ -21,7 +22,8 @@ function draw(view: EditorView) {
   // The selection would be gone if a button took the focus.
   dom.onpointerdown = dom.onmousedown = e => e.preventDefault()
   const own = { label: t`Tools`, look: '', title: t`Own tools`, run: () => window.dispatchEvent(new Event(OWN_START)) }
-  for (const b of forText().length ? [...BUTTONS, own] : BUTTONS) {
+  const split = { label: t`New note`, look: '', title: t`Make this a note of its own`, run: () => window.dispatchEvent(new Event(SPLIT_START)) }
+  for (const b of [...BUTTONS, split, ...(forText().length ? [own] : [])]) {
     const el = dom.appendChild(document.createElement('button'))
     el.type = 'button'
     el.title = b.title

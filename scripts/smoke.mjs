@@ -1512,6 +1512,105 @@ The disk is small.
     await page.keyboard.press('Escape')
     await rail('Graph').waitFor()
   })
+  await step('PC: duplicate, split and merge notes, and undo it', async () => {
+    const [a, b, c] = [`Shape a ${id}`, `Shape b ${id}`, `Shape c ${id}`]
+    const texts = { [a]: `# Start\n\n## Part ${id}\n\nQ::A #flashcards\n<!--SR:!2026-12-28,3,250-->\n\n## Rest\n\nend\n`, [b]: `about b\n`, [c]: `[[${a}#Part ${id}]] and [[${b}]]\n` }
+    for (const [name, text] of Object.entries(texts)) await elsewhere(name + '.md', text)
+    await page.reload()
+    await page.getByRole('button', { name: a, exact: true }).click()
+    await title(a)
+    const menu = async name => { await page.getByLabel('Note menu').click(); await page.locator('.menu-items').getByRole('button', { name }).click() }
+    const undo = () => page.locator('.notice').getByRole('button', { name: 'Undo' }).click()
+    await menu('Duplicate')
+    await title(`${a} (copy)`)
+    await eventually(() => remote(`${a} (copy).md`), texts[a].replace(/<!--.*-->\n/, ''), 'copy without its schedule')
+    await undo()
+    await title(a)
+    await eventually(() => remote(`${a} (copy).md`), null, 'deleted note')
+
+    await menu('Split…')
+    const split = page.getByRole('dialog', { name: 'Make a part a note of its own' })
+    await split.getByLabel('Part').selectOption({ label: `\u2003Part ${id}` })
+    await shot('pc-split')
+    await split.getByRole('button', { name: 'Create' }).click()
+    await eventually(() => remote(a + '.md'), `# Start\n\n[[Part ${id}]]\n\n## Rest\n\nend\n`, 'link instead of the part')
+    await eventually(() => remote(`Part ${id}.md`), /Q::A #flashcards\n<!--SR:!2026-12-28,3,250-->/, 'new note')
+    await eventually(() => remote(c + '.md'), `[[Part ${id}]] and [[${b}]]\n`, 'link to the new note')
+    await undo()
+    for (const name of [a, c]) await eventually(() => remote(name + '.md'), texts[name], 'text as before')
+    await eventually(() => remote(`Part ${id}.md`), null, 'deleted note')
+
+    await menu('Merge with…')
+    const merge = page.getByRole('dialog', { name: 'Merge notes' })
+    await merge.getByRole('button', { name: 'Add a note…' }).click()
+    await page.keyboard.type(b)
+    await page.keyboard.press('Enter')
+    await merge.getByText(b).waitFor()
+    await shot('pc-merge')
+    await merge.getByRole('button', { name: 'Merge 2 notes' }).click()
+    await eventually(() => remote(a + '.md'), texts[a] + `\n# ${b}\n\nabout b\n`, 'both in one')
+    await eventually(() => remote(c + '.md'), `[[${a}#Part ${id}]] and [[${a}#${b}|${b}]]\n`, 'link to the part')
+    await eventually(() => remote(b + '.md'), null, 'deleted note')
+    await undo()
+    for (const name of [a, b, c]) await eventually(() => remote(name + '.md'), texts[name], 'all as before')
+  })
+  await step('PC: a folder as one document, as a Word file and for a PDF', async () => {
+    const folder = `Book ${id}`
+    assert((await dav(folder, 'MKCOL')).ok)
+    await elsewhere(`${folder}/First.md`, 'See [[Second]].\n\n$x^2$\n')
+    await elsewhere(`${folder}/Second.md`, '## Part\n\nSECONDTEXT\n')
+    await page.reload()
+    const start = async () => {
+      await page.locator('aside button.folder', { hasText: folder }).click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Export as one document…' }).click()
+    }
+    await start()
+    const dialog = page.getByRole('dialog', { name: 'Export as one document' })
+    await shot('pc-book')
+    const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Word file' }).click()])
+    assert.equal(download.suggestedFilename(), folder + '.docx')
+    const files = unzipSync(new Uint8Array(await readFile(await download.path())))
+    const text = Buffer.from(files['word/document.xml']).toString()
+    for (const x of ['SECONDTEXT', '<m:oMath>', 'w:anchor="book_1"', folder]) assert(text.includes(x), x)
+    await page.evaluate(() => { window.realPrint = window.print; window.print = () => { window.printed = document.title } })
+    await start()
+    await dialog.getByRole('button', { name: 'PDF file' }).click()
+    await page.waitForFunction(() => window.printed)
+    assert.equal(await page.evaluate(() => window.printed), folder)
+    // Only the document is on the paper, and nothing of the app.
+    await page.emulateMedia({ media: 'print' })
+    assert.equal(await page.locator('#root').isVisible(), false)
+    assert.equal(await page.locator('.book').getByText('SECONDTEXT').isVisible(), true)
+    await page.emulateMedia({ media: 'screen' })
+    await page.evaluate(() => { dispatchEvent(new Event('afterprint')); window.print = window.realPrint })
+    assert.equal(await page.locator('.book').count(), 0)
+    await dav(folder, 'DELETE')
+  })
+  await step('PC: find and replace in all notes, and undo it', async () => {
+    const [one, two, word] = [`Swap one ${id}`, `Swap two ${id}`, `apple${id}`]
+    const texts = [`${word} and ${word.toUpperCase()}\n\n[[${word}]] stays\n`, `---\nfruit: ${word}\n---\nOnly ${word}\n`]
+    await elsewhere(one + '.md', texts[0])
+    await elsewhere(two + '.md', texts[1])
+    await page.reload()
+    // One of them is open, so it changes through its editor.
+    await page.getByRole('button', { name: one, exact: true }).click()
+    await title(one)
+    await page.keyboard.press('Control+Shift+F')
+    const dialog = page.getByRole('dialog', { name: 'Find and replace in all notes' })
+    await dialog.getByLabel('Find', { exact: true }).fill(word)
+    await dialog.getByLabel('Replace with').fill('pear')
+    await dialog.getByText('5 places in 2 notes').waitFor()
+    await dialog.getByText('1 place is in a link.').waitFor()
+    // The one in the properties stays.
+    await dialog.getByRole('checkbox', { name: /^fruit/ }).uncheck()
+    await shot('pc-replace-all')
+    await dialog.getByRole('button', { name: 'Replace 3 places' }).click()
+    await eventually(() => remote(one + '.md'), `pear and pear\n\n[[${word}]] stays\n`, 'text of the open note')
+    await eventually(() => remote(two + '.md'), `---\nfruit: ${word}\n---\nOnly pear\n`, 'text of the other note')
+    await page.locator('.notice').getByRole('button', { name: 'Undo' }).click()
+    await eventually(() => remote(one + '.md'), texts[0], 'first text again')
+    await eventually(() => remote(two + '.md'), texts[1], 'second text again')
+  })
   await step('PC: find and replace, tables, callouts, footnotes, aliases', async () => {
     const own = `Rich ${id}`
     await elsewhere(own + '.md', `---\naliases: [Alias ${id}]\n---\none cat, two cat\n\n> [!warning] Careful\n> with this\n\nA fact[^1] and [[Alias ${id}]]\n\n| Plant | Color |\n|---|---|\n| Rose | [[Welcome\\|red]] |\n\n[^1]: The source\n`)
@@ -4077,7 +4176,7 @@ The disk is small.
     const put = await fetch(davUrl + encodeURIComponent(daily), { method: 'PUT', body: text.split('\n').filter(l => !l.includes(id)).join('\n'), headers: { Authorization, 'If-Match': r.headers.get('etag') } })
     if (put.ok) break
   }
-  for (const f of [`Menu ${id}.md`, `List ${id}.md`, `Runbook ${id}.md`, `Plants ${id}.pdf`, `Plants ${id}.md`, `Manual ${id}.docx`, `Slides ${id}.pptx`, `Slides ${id}.md`, `Lecture ${id}.md`, `Lessons/Event ${id}`, `Cert ${id}.md`, `Tools ${id}.md`, `Ports ${id}.md`, `Exam ${id}`, `Mistake ${id}.md`, `Server Backup ${id}.md`]) await dav(f, 'DELETE')
+  for (const f of [`Shape a ${id}.md`, `Shape b ${id}.md`, `Shape c ${id}.md`, `Swap one ${id}.md`, `Swap two ${id}.md`, `Menu ${id}.md`, `List ${id}.md`, `Runbook ${id}.md`, `Plants ${id}.pdf`, `Plants ${id}.md`, `Manual ${id}.docx`, `Slides ${id}.pptx`, `Slides ${id}.md`, `Lecture ${id}.md`, `Lessons/Event ${id}`, `Cert ${id}.md`, `Tools ${id}.md`, `Ports ${id}.md`, `Exam ${id}`, `Mistake ${id}.md`, `Server Backup ${id}.md`]) await dav(f, 'DELETE')
   for (const m of (await (await dav('Runs', 'PROPFIND')).text()).matchAll(/files\/demo\/(Runs\/[^<]*)<\/d:href>/g)) if (decodeURIComponent(m[1]).includes(id)) await dav(decodeURIComponent(m[1]), 'DELETE')
   const list = await (await dav('', 'PROPFIND')).text()
   for (const m of list.matchAll(/files\/demo\/([^<]*conflict[^<]*)<\/d:href>/g)) {

@@ -170,6 +170,9 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 - **Scratchpad** (Alt+Q) is one page for what has no place yet. It opens above everything else, on the phone too, and you just write. What you select there, or
   the block with the cursor, becomes a task, a note of its own or a part of another note with one click. It is an ordinary note, `Scratchpad.md`; Settings → Notes sets another one.
 - **Reading view** (Ctrl+E) shows the finished note. **Print or save as PDF** uses it, too.
+- **Export a folder as one document:** right-click a folder (or hold it on a phone) → **Export as one document…**. Choose the notes and their order; each becomes a chapter,
+  after a title page and a table of contents. Links between the notes lead to the chapters. You get a PDF from the print window of your browser, or a Word file with pictures, tables,
+  formulas and footnotes that you can go on editing. One note alone: the command **Save this note as a Word file or PDF**.
 - **Version history** (menu of a note) shows what a note said before it was changed, compared with now, and restores it. Topaz
   keeps the old text before a change, at most every ten minutes per note (always if much text goes away), up to 50 versions for 90 days.
   The time can be changed or the history turned off in Settings → Sync. The versions are encrypted in `topaz.db`. Changes made in
@@ -212,6 +215,10 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   the note stays as it is.
 - **Details** (Alt+I) shows the outline, the properties of a note and the notes that link to it. Changing a property only rewrites its own
   lines in the YAML; comments and formatting of the rest stay. Nested YAML can only be edited in the text.
+- **Duplicate, split and merge:** in the menu of a note. A copy learns its flashcards from the start. **Split** makes the selected text, or the part under a heading, a note of its own
+  and leaves a link. **Merge** puts several notes into the first one, in the order you choose. Links to them are changed, so they still lead to the same text, and **Undo** brings everything back.
+- **Find and replace in all notes** (Ctrl+Shift+F, or the menu … above the notes) shows each place before anything changes. Untick what should stay. Places in links start unticked, because
+  the link would lead somewhere else; rename the note instead. The review times of flashcards are never touched. **Undo** brings everything back.
 - **Search** finds notes that contain all words, in the name or the text. The button in the search field narrows it down by folder, date
   and tag. The same can be typed:
 

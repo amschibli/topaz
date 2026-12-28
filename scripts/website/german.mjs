@@ -33,6 +33,9 @@ export const TEXTS = [
   ['>Get Topaz</a>', '>Topaz installieren</a>'], ['See what it does</a>', 'Funktionen ansehen</a>'], ['View the code on GitHub</a>', 'Code auf GitHub ansehen</a>'],
   ['aria-pressed="false">Note</button>', 'aria-pressed="false">Notiz</button>'], ['aria-pressed="true">Card</button>', 'aria-pressed="true">Karteikarte</button>'],
   // ---- The app ----
+  ['Shows only what you need', 'Zeigt nur, was du brauchst'], ['When you start, choose school, IT or everything. You can switch each part on or off later.', 'Beim Start wählst du Schule, IT oder alles. Jeden Bereich kannst du später ein- oder ausschalten.'],
+  ['Several people on one server', 'Mehrere Personen auf einem Server'], ['Invite your family or classmates with a link. They all get an account and notes of their own.', 'Lade Familie oder Mitschüler per Link ein. Alle erhalten ein eigenes Konto mit eigenen Notizen.'],
+  ['Deleted by mistake?', 'Aus Versehen gelöscht?'], ['You can bring back deleted notes, pictures and PDFs, normally for at least 30 days.', 'Gelöschte Notizen, Bilder und PDFs kannst du zurückholen, normalerweise mindestens 30 Tage lang.'],
   ['Notes, cards and calendar in one window', 'Notizen, Karteikarten und Kalender in einem Fenster'],
   ['Install it as a program on your computer. With a server of your own, you can also use it in the browser and on your phone.', 'Topaz gibt es als Programm für deinen Computer. Mit einem eigenen Server nutzt du es zusätzlich im Browser und auf dem Handy.'],
   ['Drawing of the Topaz window: folders on the left, a note about photosynthesis in the middle, its outline and linked notes on the right', 'Das Topaz-Fenster als Zeichnung: links die Ordner, in der Mitte eine Notiz zur Photosynthese, rechts Gliederung und verlinkte Notizen'],
@@ -72,7 +75,7 @@ export const TEXTS = [
   ['Read aloud', 'Karteikarten anhören'],
   ['Listen to a deck: first the question, then the answer when you are ready.', 'Topaz liest die Frage vor und wartet mit der Antwort, bis du bereit bist.'],
   ['For the whole class', 'Mit der Klasse teilen'],
-  ['Share a note or a whole chapter with a link. Your classmates can read it without an account, but not change it.', 'Teile eine Notiz oder ein ganzes Kapitel per Link. Zum Lesen ist kein Konto nötig, und bearbeiten kannst nur du.'],
+  ['Share a note, a chapter or a whole deck with a link. Your classmates can read it and study the cards without an account, but not change anything.', 'Teile eine Notiz, ein Kapitel oder einen ganzen Stapel per Link. Zum Lesen und Lernen ist kein Konto nötig, und bearbeiten kannst nur du.'],
   // ---- The day ----
   ['Lessons, free time and tasks on one page', 'Dein ganzer Tag auf einen Blick'],
   ['Topaz puts your calendars next to what is due, and shows the gaps in between.', 'Topaz zeigt Stundenplan, Termine und fällige Aufgaben auf einer Seite. So siehst du sofort, wo noch Zeit frei ist.'],
@@ -174,6 +177,7 @@ export const TEXTS = [
   ["['Lab report.md', 'Tasks inside a note', `<h3>Lab report</h3>", "['Laborbericht.md', 'Aufgaben in einer Notiz', `<h3>Laborbericht</h3>"], ['Write down the results</label>', 'Ergebnisse aufschreiben</label>'], ['Draw the diagram 📅', 'Diagramm zeichnen 📅'], ['Ana: Send the photos', 'Ana: Fotos schicken'],
   ['All open tasks also appear on one page, sorted by date. Tasks for other people are listed by name.', 'Alle offenen Aufgaben stehen zusätzlich auf einer eigenen Seite, nach Datum sortiert. Aufgaben für andere sind dort nach Namen aufgeführt.'],
   ['>Start again</button>', '>Von vorn</button>'], ['>Approve</button>', '>Übernehmen</button>'], ['>Discard</button>', '>Verwerfen</button>'], ["'Written into the note.'", "'In der Notiz gespeichert.'"], ["'Nothing was changed.'", "'Die Notiz bleibt unverändert.'"],
+  ['Pause flashcards you do not need for now', 'Karteikarten pausieren, die du gerade nicht brauchst'],
   ['Search that forgives typing mistakes', 'Suche, die Tippfehler verzeiht'], ['Search by meaning, with a model on your server', 'Suche nach Bedeutung statt Wortlaut, mit einem Modell auf deinem Server'], ['Kanban boards', 'Kanban-Boards'], ['Voice notes, turned into text by an AI', 'Sprachnotizen, von einer KI in Text umgewandelt'],
   ['Two notes side by side, and tabs', 'Tabs und zwei Notizen nebeneinander'], ['Templates and a daily note', 'Vorlagen und Tagesnotizen'], ['Save web pages without the ads', 'Webseiten ohne Werbung speichern'], ['Word and PowerPoint files to read and quote', 'Aus Word- und PowerPoint-Dateien zitieren'],
   ['Reminders on your phone, with quiet times', 'Erinnerungen auf dem Handy, mit Ruhezeiten'], ['A focus timer and a daily goal', 'Fokus-Timer und Tagesziel'], ['Plugins that can only do what you allow', 'Plugins, die nur das dürfen, was du erlaubst'], ['Weekly review', 'Wochenrückblick'],
