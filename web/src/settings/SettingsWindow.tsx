@@ -2,7 +2,7 @@ import { ClipButton } from '../clip/ClipButton.tsx'
 import { desktop } from '../desktop.ts'
 import { TranscribePart } from '../recording/TranscribeDialog.tsx'
 import { t } from '../i18n.ts'
-import { Bell, Bot, Calendar, ChevronLeft, ChevronRight, CircleUser, FileText, GalleryVerticalEnd, Keyboard, Palette, PenLine, Plug, Puzzle, RefreshCw, Wrench, X, type LucideIcon } from 'lucide-react'
+import { Bell, Bot, Calendar, ChevronLeft, ChevronRight, CircleUser, FileText, GalleryVerticalEnd, Keyboard, LayoutGrid, Palette, PenLine, Plug, Puzzle, RefreshCw, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { api } from '../api.ts'
 import type { OfflineFiles } from '../offlineFiles.ts'
@@ -22,6 +22,7 @@ import { OfflinePart } from './OfflineFiles.tsx'
 import { isLocal } from '../links.ts'
 import { placeText } from './Offsite.tsx'
 import { Devices } from './Devices.tsx'
+import { People } from './People.tsx'
 import { Passkeys } from './Passkeys.tsx'
 import { GrammarPart } from './GrammarPart.tsx'
 import { IssueAccounts } from './IssueAccounts.tsx'
@@ -36,10 +37,12 @@ import { ReadingPart } from './ReadingPart.tsx'
 import type { FileTexts } from '../fileTexts.ts'
 import type { Meaning } from '../meaning.ts'
 import { findSettings } from './find.ts'
-import { ACCENTS, SECTIONS, type Item, type Settings, type SectionId } from './schema.ts'
+import { isOn } from './areas.ts'
+import { AreasPart } from './AreasPart.tsx'
+import { ACCENTS, DEFAULTS, sectionsFor, type Group, type Item, type Settings, type SectionId } from './schema.ts'
 import { settings, useSettings } from './store.ts'
 
-const ICONS: Record<SectionId, LucideIcon> = { reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, connect: Plug, tools: Wrench, plugins: Puzzle, sync: RefreshCw, keys: Keyboard, account: CircleUser }
+const ICONS: Record<SectionId, LucideIcon> = { areas: LayoutGrid, reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, connect: Plug, tools: Wrench, plugins: Puzzle, sync: RefreshCw, keys: Keyboard, account: CircleUser }
 export interface SyncInfo { status: string; failed: boolean; address: string; notes: number; files: number }
 interface Props {
   vault: Vault
@@ -70,8 +73,10 @@ export function SettingsWindow(p: Props) {
   const q = fold(query.trim())
   // On a wide window there is always a section open. A phone starts with the list.
   const wide = matchMedia('(min-width: 721px)').matches
-  const current = SECTIONS.find(x => x.id === (p.section ?? (wide ? 'appearance' : '')))
-  const found = useMemo(() => (q ? findSettings(q) : []), [q])
+  const hasPlugins = usePlugins().installed.length > 0
+  const sections = useMemo(() => sectionsFor(s, hasPlugins), [s, hasPlugins])
+  const current = sections.find(x => x.id === (p.section ?? (wide ? 'appearance' : '')))
+  const found = useMemo(() => (q ? findSettings(q, s, hasPlugins) : []), [q, s, hasPlugins])
   const go = (id: string | null) => { setQuery(''); p.onSection(id) }
 
   return (
@@ -80,7 +85,7 @@ export function SettingsWindow(p: Props) {
         <header><h2>{t`Settings`}</h2><button className="icon phone-only" aria-label={t`Close settings`} onClick={p.onClose}><X /></button></header>
         <input type="search" value={query} aria-label={t`Search settings`} placeholder={t`Search settings`} onChange={e => setQuery(e.target.value)} />
         <ul>
-          {SECTIONS.map(x => {
+          {sections.map(x => {
             const Icon = ICONS[x.id]
             return <li key={x.id}><button aria-current={!q && current?.id === x.id ? 'true' : undefined} onClick={() => go(x.id)}><Icon /><span>{x.title}</span><ChevronRight className="phone-only" /></button></li>
           })}
@@ -114,13 +119,15 @@ export function SettingsWindow(p: Props) {
                 <section key={g.title}>
                   <h3>{g.title}</h3>
                   {g.note && <p className="muted">{g.note}</p>}
-                  {g.items.filter(i => !i.when || i.when(s)).map(i => <Row key={i.key} item={i} s={s} />)}
+                  {g.items.map(i => <Row key={i.key} item={i} s={s} />)}
                 </section>
               ))}
+              {current.more.length > 0 && <Advanced groups={current.more} s={s} />}
+              {current.id === 'areas' && <AreasPart />}
               {current.id === 'ai' && <MeaningPart meaning={p.meaning} />}
               {current.id === 'ai' && <ReadingPart texts={p.texts} />}
               {current.id === 'ai' && <TranscribePart />}
-              {current.id === 'connect' && <><GrammarPart s={s} /><NextcloudTasks /><IssueAccounts /><MailAccounts /></>}
+              {current.id === 'connect' && <><GrammarPart s={s} /><NextcloudTasks />{isOn(s, 'issues') && <IssueAccounts />}{isOn(s, 'mail') && <MailAccounts />}</>}
               {current.id === 'tools' && <><OwnTools /><McpServers /></>}
               {current.id === 'plugins' && <PluginsPart />}
               {current.id === 'notes' && !desktop && <ClipButton />}
@@ -134,6 +141,23 @@ export function SettingsWindow(p: Props) {
         </div>
       </div>
     </dialog>
+  )
+}
+
+/** What few people ever change. It tells if something in it is not as usual. */
+function Advanced({ groups, s }: { groups: Group[]; s: Settings }) {
+  const changed = groups.flatMap(g => g.items).filter(i => s[i.key] !== DEFAULTS[i.key]).length
+  return (
+    <details className="advanced">
+      <summary>{t`Advanced`}{changed > 0 && <span className="muted">{changed === 1 ? t`1 changed` : t`${changed} changed`}</span>}</summary>
+      {groups.map(g => (
+        <section key={g.title}>
+          <h3>{g.title}</h3>
+          {g.note && <p className="muted">{g.note}</p>}
+          {g.items.map(i => <Row key={i.key} item={i} s={s} />)}
+        </section>
+      ))}
+    </details>
   )
 }
 
@@ -189,7 +213,7 @@ function SyncPart({ sync, onSyncNow, onDownloadAgain, onDeleted, onExport, onCle
         {desktop && isLocal(sync.address) && <button onClick={() => void desktop!.openFolder()}>{t`Open the folder`}</button>}
         <button onClick={onDownloadAgain}>{t`Download everything again`}</button>
         <button onClick={onExport}>{t`Download as ZIP`}</button>
-        <button onClick={onDeleted}>{t`Deleted notes`}</button>
+        <button onClick={onDeleted}>{t`Deleted notes and files`}</button>
         <button onClick={onCleanup}>{t`Clean up`}</button>
         {onChangeVault && <button onClick={onChangeVault}>{t`Connect another vault`}</button>}
       </div>
@@ -235,7 +259,7 @@ function Shortcuts({ commands }: { commands: Command[] }) {
       {Object.keys(keys).length > 0 && <div className="setting-actions"><button onClick={() => settings.set('keys', {})}>{t`Use all default shortcuts`}</button></div>}
       <h3>{t`Fixed shortcuts`}</h3>
       <ul className="shortcuts fixed">
-        {[[t`Bold, italic`, 'Ctrl+B, Ctrl+I'], [t`Undo, redo`, 'Ctrl+Z, Ctrl+Y'], [t`Follow a link while writing`, t`Ctrl+click`], [t`Flashcards: show answer`, t`Space`], [t`Flashcards: rate the answer`, t`1 to 4`], [t`Flashcards: ask AI, undo`, 'A, U']].map(([a, b]) => <li key={a}><span>{a}</span><kbd>{b}</kbd></li>)}
+        {[[t`Bold, italic`, 'Ctrl+B, Ctrl+I'], [t`Undo, redo`, 'Ctrl+Z, Ctrl+Y'], [t`Follow a link while writing`, t`Ctrl+click`], [t`Flashcards: show answer`, t`Space`], [t`Flashcards: rate the answer`, t`1 to 4`], [t`Flashcards: ask AI, undo`, 'A, U'], [t`Flashcards: pause the card`, 'P']].map(([a, b]) => <li key={a}><span>{a}</span><kbd>{b}</kbd></li>)}
       </ul>
     </section>
   )
@@ -268,6 +292,7 @@ function Account({ username, onLogout }: Props) {
       </section>
       <Devices key={`d${changed}`} />
       <Passkeys key={`p${changed}`} username={username} />
+      <People username={username} />
       <Shares key={`s${changed}`} />
       <AccessTokens key={`t${changed}`} username={username} />
       <section>

@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, ListTodo, NotebookPen, Sparkles, Timer } from 'lucide-react'
+import { BookOpen, GalleryVerticalEnd, GraduationCap, ListTodo, NotebookPen, Sparkles, Timer } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore, type ComponentProps, type FormEvent } from 'react'
 import { deckTree, questionsOf, type Deck } from '../cards/deck.ts'
 import { drawExam, setExam } from '../cards/exam.ts'
@@ -15,8 +15,6 @@ import type { Notice } from '../workspace/desk.ts'
 import type { VaultSettings } from '../vaultSettings.ts'
 import { remindFocus } from '../reminders/push.ts'
 import { readFocus, startFocus, useFocus } from './focus.ts'
-import { goalOf } from './goal.ts'
-import { GoalBar } from './GoalBar.tsx'
 import { lastDays, learnedLine } from './journal.ts'
 import { LessonsToday } from './LessonsToday.tsx'
 import { dueNotes } from './notes.ts'
@@ -71,7 +69,6 @@ export function Learn({ vault, dbName, config, settings, day, onOpen, onNote, on
   let streak = 0
   // Today is not over yet, so it cannot break the row.
   for (let i = days.length - 1; i >= 0; i--) { if (active(days[i]!)) streak++; else if (i < days.length - 1) break }
-  const goal = goalOf(wanted, counts[day], days.at(-1)?.minutes ?? 0, s && !problem ? root.due + root.fresh : 1)
   const topics = new Map<string, number>()
   for (const [topic, n] of week.flatMap(d => d.topics)) topics.set(topic, (topics.get(topic) ?? 0) + n)
   const learned = week.flatMap(d => d.learned.map(text => ({ text, path: d.path! }))).reverse()
@@ -79,13 +76,8 @@ export function Learn({ vault, dbName, config, settings, day, onOpen, onNote, on
   return (
     <div className="home learn">
       <div className="home-page">
-        <header><h1>{t`Learn`}</h1></header>
+        <header><h1>{t`Learn`}</h1>{root.due > 0 && <button onClick={() => { location.hash = '#review/' }}><GalleryVerticalEnd />{t`Review ${cardsText(root.due)}`}</button>}</header>
         {problem && <p className="error" role="alert">{problem}</p>}
-        <section className="due-cards">
-          <p>{root.due > 0 ? <><strong>{root.due}</strong> {root.due === 1 ? t`flashcard is due` : t`flashcards are due`}</> : t`No flashcards are due. Well done!`}</p>
-          {root.due > 0 ? <button className="primary" onClick={() => { location.hash = '#review/' }}>{t`Review`}</button> : <button onClick={() => { location.hash = '#cards' }}>{t`Flashcards`}</button>}
-        </section>
-        {goal && <GoalBar goal={goal} onSettings={onGoal} />}
         <Suspense><WeekPlan dbName={dbName} questions={questions} notes={reading} counts={counts} day={day} onSettings={onGoal} onWork={w => {
           if (w.kind === 'note') onOpen(w.to)
           else if (w.kind === 'test') practise(dbName, questions, w.to)

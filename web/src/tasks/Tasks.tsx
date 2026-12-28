@@ -4,6 +4,7 @@ import { locale, t } from '../i18n.ts'
 import { nameOf } from '../links.ts'
 import { IssueList } from './IssueList.tsx'
 import { useIssues, type Issue } from './issues.ts'
+import { isOn } from '../settings/areas.ts'
 import { settings, useSettings } from '../settings/store.ts'
 import { byPerson, withoutPerson } from './people.ts'
 import { plain } from './plain.ts'
@@ -44,8 +45,8 @@ const ORDER_NAMES: Record<Order, string> = { date: t`Date`, priority: t`Priority
 const nameOfGroup = (by: Grouping, key: string) => by === 'date' ? TIMES[key]! : by === 'priority' ? PRIORITIES[Number(key)]! : by === 'note' ? nameOf(key)
   : by === 'folder' ? key.replaceAll('/', ' / ') || t`Top folder` : key ? '#' + key : t`Without a tag`
 
-/** The groups that are open. All are closed when the app starts. */
-let opened: ReadonlySet<string> = new Set()
+/** The groups that are open. When the app starts, those are that matter now. */
+let opened: ReadonlySet<string> = new Set(['dateoverdue', 'datetoday'])
 
 /** Open tasks of all notes, sorted into groups. */
 export function Tasks({ groups, day, onTick, onOpen, onPriority, onPlan, onNewBoard, onNames, onAddIssue, onOpenNote }: {
@@ -56,7 +57,8 @@ export function Tasks({ groups, day, onTick, onOpen, onPriority, onPlan, onNewBo
   onPlan: (t: Task) => void
   groups: Groups; day: string; onTick: (t: Task) => void; onOpen: (t: Task) => void; onPriority: (t: Task, p: Priority) => void; onNewBoard: () => void
 }) {
-  const { taskGroup: by, taskOrder: order, myNames } = useSettings()
+  const { taskGroup: by, taskOrder: order, myNames, areasOff } = useSettings()
+  const withIssues = isOn({ areasOff }, 'issues')
   const [shown, setShown] = useState(opened)
   const toggle = (id: string, open: boolean) => {
     if (opened.has(id) === open) return
@@ -65,7 +67,7 @@ export function Tasks({ groups, day, onTick, onOpen, onPriority, onPlan, onNewBo
     else next.delete(id)
     setShown(opened = next)
   }
-  const { issues, reload } = useIssues(true)
+  const { issues, reload } = useIssues(withIssues)
   const all = useMemo(() => Object.values(groups).flat() as Task[], [groups])
   const list = useMemo(() => arrange(groups, day, by, order), [groups, day, by, order])
   // Names in notes of meetings. Before the user has said which one is their own, all of these tasks stay in the list.
@@ -110,7 +112,7 @@ export function Tasks({ groups, day, onTick, onOpen, onPriority, onPlan, onNewBo
             })}
           </section>
         )}
-        <IssueList issues={issues} tasks={all} day={day} dateText={dateText} shown={shown} onToggle={toggle} onReload={reload} onAdd={onAddIssue} onOpen={onOpenNote} />
+        {withIssues && <IssueList issues={issues} tasks={all} day={day} dateText={dateText} shown={shown} onToggle={toggle} onReload={reload} onAdd={onAddIssue} onOpen={onOpenNote} />}
         <div className="deck-actions"><button onClick={onNewBoard}>{t`New Kanban board`}</button></div>
       </div>
     </div>

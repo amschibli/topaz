@@ -31,6 +31,16 @@ export interface ExportNote {
   back: string
   schedules: (AnkiSchedule | null)[]
 }
+/** Whether these cards, which came from a browser, can be written into a deck. */
+export function isExport(notes: unknown): notes is ExportNote[] {
+  const isText = (v: unknown) => typeof v === 'string'
+  const isSchedule = (s: any) => s === null || (/^\d{4}-\d\d-\d\d$/.test(s?.due) && !Number.isNaN(Date.parse(s.due)) && Number.isFinite(s.interval) && Number.isInteger(s.ease))
+  return Array.isArray(notes) && notes.length > 0 && notes.every(n =>
+    isText(n?.deck) && isText(n.id) && isText(n.front) && isText(n.back) && ['basic', 'reversed', 'cloze'].includes(n.kind)
+    && Array.isArray(n.schedules) && n.schedules.every(isSchedule)
+    // Anki has one card for each number, and refuses one without its gap.
+    && (n.kind !== 'cloze' || (n.schedules.length > 0 && n.schedules.length <= 500 && n.schedules.every((_: unknown, i: number) => n.front.includes(`{{c${i + 1}::`)))))
+}
 export interface MediaFile { name: string; data: Uint8Array }
 
 const MAX_DB = 300 * 1024 * 1024

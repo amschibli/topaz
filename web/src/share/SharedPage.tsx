@@ -4,10 +4,12 @@ import { Html } from '../Html.tsx'
 import { locale, t } from '../i18n.ts'
 import { folderOf, LinkIndex, mediaKind, nameOf } from '../links.ts'
 import { readingHtml } from '../Reading.tsx'
+import type { SharedCard } from './deck.ts'
+import { SharedDeck } from './SharedDeck.tsx'
 import { fileSize } from '../settings/OfflineFiles.tsx'
 
 /** `notes` are those of a folder, by their path in it. */
-interface Shared { notes?: string[]; title: string; text: string; expires: number; files: { target: string; size: number }[] }
+interface Shared { notes?: string[]; title: string; text: string; expires: number; files: { target: string; size: number }[]; /** Instead of notes. */ cards?: SharedCard[] }
 /** Larger files are only loaded when somebody wants them. */
 const AT_ONCE = 25 * 1024 * 1024
 const DATE = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' })
@@ -42,6 +44,7 @@ export function SharedPage({ secret }: { secret: string }) {
 
   if (!first) return <main className="shared-page">{problem ? <p role="alert">{problem}</p> : <p className="muted">{t`Loading…`}</p>}</main>
   const until = <span className="muted"><Clock />{t`Visible until ${DATE.format(first.expires)}`}</span>
+  if (first.cards) return <main className="shared-page"><header><strong>{first.title}</strong>{until}</header><SharedDeck cards={first.cards} get={get} /></main>
   if (!notes) return <main className="shared-page"><header><strong>{first.title}</strong>{until}</header><SharedNote note={first} get={get} at="" /></main>
   if (at) {
     return (

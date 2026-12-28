@@ -1,16 +1,20 @@
 import { cardsText, notesText, t } from '../i18n.ts'
-import { ChevronRight, Headphones, Sparkles } from 'lucide-react'
+import { ChevronRight, Headphones, Pause, Share2, Sparkles } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu.tsx'
 import { api } from '../api.ts'
+import { alone } from '../desktop.ts'
+import { ShareDeck } from '../share/ShareDeck.tsx'
 import type { Vault } from '../vault.ts'
 import { exportNotes, planImport } from './convert.ts'
-import { deckTree, questionsOf, type Deck, type Item } from './deck.ts'
+import { deckTree, pauseCard, questionsOf, type Deck, type Item } from './deck.ts'
 import { cardLine, difficultCards, examOpen, setExam } from './exam.ts'
 import { CardList } from './Exam.tsx'
 import { ImproveCard } from './ImproveCard.tsx'
 import { useReviewCounts } from './log.ts'
 import { OutdatedCards } from './OutdatedCards.tsx'
 import { useOutdated } from './useOutdated.ts'
+import { PausedCards } from './PausedCards.tsx'
 import { Statistics } from './Statistics.tsx'
 import { ExportTable, ImportTable } from './TableDialogs.tsx'
 import { tableNotes, type TableOptions } from './table.ts'
@@ -37,6 +41,8 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
   const [improved, setImproved] = useState<{ text: string; undo?: () => void } | null>(null)
   const [busy, setBusy] = useState('')
   const [table, setTable] = useState<'import' | 'export' | null>(null)
+  const [menu, setMenu] = useState<MenuAt | null>(null)
+  const [sharing, setSharing] = useState<Deck | null>(null)
   const [toggled, setToggled] = useState(() => readToggled(dbName))
   const toggle = (path: string) => {
     const next = new Set(toggled)
@@ -99,6 +105,8 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
     return t`Exported ${cardsText(root.total)}.`
   })
+  const imports = [{ name: t`Import Anki deck`, run: () => file.current!.click() }, { name: t`Import a table…`, run: () => setTable('import') }]
+  const exports = [{ name: t`Export all to Anki`, run: () => void exportDeck() }, { name: t`Export as a table…`, run: () => setTable('export') }]
   const canReview = !problem && root.due + root.fresh > 0
 
   return (
@@ -115,8 +123,9 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
             </div>
             <table>
               <thead><tr><th>{t`Deck`}</th><th>{t`Due`}</th><th>{t`New`}</th><th>{t`Total`}</th></tr></thead>
-              <tbody>{root.children.map(d => <Row key={d.path} deck={d} depth={0} locked={!!problem} toggled={toggled} onToggle={toggle} />)}</tbody>
+              <tbody>{root.children.map(d => <Row key={d.path} deck={d} depth={0} locked={!!problem} toggled={toggled} onToggle={toggle} onShare={setSharing} />)}</tbody>
             </table>
+            {sharing && <ShareDeck vault={vault} questions={questions} settings={settings} deck={sharing.path} name={sharing.name} onClose={() => setSharing(null)} />}
           </>
         ) : (
           <div>
@@ -128,11 +137,11 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
         <div className="deck-actions">
           <input ref={file} type="file" accept=".apkg" hidden aria-label={t`Anki deck`}
             onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importDeck(f) }} />
-          <button disabled={!!busy || !!problem} onClick={() => file.current!.click()}>{busy && busy !== EXPORTING ? busy : t`Import Anki deck`}</button>
-          <button disabled={!!busy || !root.total} onClick={exportDeck}>{busy === EXPORTING ? busy : t`Export all to Anki`}</button>
-          <button disabled={!!busy || !!problem} onClick={() => setTable('import')}>{t`Import a table…`}</button>
-          <button disabled={!!busy || !root.total} onClick={() => setTable('export')}>{t`Export as a table…`}</button>
+          {/* Someone without cards most likely wants to bring some. */}
+          {busy || root.total ? <button disabled={!!busy} aria-haspopup="menu" onClick={e => setMenu(menuAt(e, t`Import and export`, [...(problem ? [] : imports), ...exports]))}>{busy || t`Import and export…`}</button>
+            : imports.map(i => <button key={i.name} disabled={!!problem} onClick={i.run}>{i.name}</button>)}
         </div>
+        {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
         {table === 'import' && <ImportTable onImport={importTable} onClose={() => setTable(null)} />}
         {table === 'export' && <ExportTable root={root} questions={questions} onDone={(n, skipped) => setMessage({ text: [t`Exported ${cardsText(n)}.`, skipped > 0 && t`Left out, because a side has only a picture: ${cardsText(skipped)}.`].filter(Boolean).join(' ') })} onClose={() => setTable(null)} />}
         {!problem && <UntaggedCards vault={vault} settings={settings} dbName={dbName} onOpen={onOpen} />}
@@ -143,10 +152,14 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
             <h2>{t`Difficult cards`} <span className="muted">{difficult.length}</span></h2>
             <p className="muted">{t`You often answered these with Again or Hard. Simpler wording, or two cards instead of one, usually helps.`}</p>
             {improved && <p className="improved" role="status">{improved.text} {improved.undo && <button onClick={improved.undo}>{t`Undo`}</button>}</p>}
-            <CardList items={difficult.slice(0, 8)} onOpen={onOpen} extra={i => <button className="icon" aria-label={t`Improve with AI: ${cardLine(i.q.cards[i.index]!)}`} title={t`Improve with AI`} onClick={() => setImproving(i)}><Sparkles /></button>} />
+            <CardList items={difficult.slice(0, 8)} onOpen={onOpen} extra={i => <>
+              <button className="icon" aria-label={t`Improve with AI: ${cardLine(i.q.cards[i.index]!)}`} title={t`Improve with AI`} onClick={() => setImproving(i)}><Sparkles /></button>
+              <button className="icon" aria-label={t`Pause: ${cardLine(i.q.cards[i.index]!)}`} title={t`Pause this card`} onClick={() => pauseCard(vault, i, true, settings)}><Pause /></button>
+            </>} />
             {difficult.length > 0 && <div className="deck-actions"><button onClick={() => { setExam(dbName, { items: difficult.slice(0, 50), at: 0, wrong: [] }); location.hash = '#exam' }}>{difficult.length > 50 ? t`Practice the hardest 50` : t`Practice them`}</button></div>}
           </section>
         )}
+        {!problem && <PausedCards vault={vault} questions={questions} settings={settings} onOpen={onOpen} />}
         {improving && <ImproveCard vault={vault} item={improving} settings={settings} onClose={() => setImproving(null)} onAiSettings={onAiSettings} onDone={(n, before, after) => {
           const { path } = improving.q
           setImproved({
@@ -160,7 +173,7 @@ export function Decks({ vault, dbName, config, day, onOpen, onAiSettings }: { va
   )
 }
 
-function Row({ deck, depth, locked, toggled, onToggle }: { deck: Deck; depth: number; locked: boolean; toggled: Set<string>; onToggle: (path: string) => void }) {
+function Row({ deck, depth, locked, toggled, onToggle, onShare }: { onShare: (deck: Deck) => void; deck: Deck; depth: number; locked: boolean; toggled: Set<string>; onToggle: (path: string) => void }) {
   const ready = !locked && deck.due + deck.fresh > 0
   // At first only the top level is open. It is often just the tag, with all decks below it.
   const open = (depth === 0) !== toggled.has(deck.path)
@@ -173,13 +186,14 @@ function Row({ deck, depth, locked, toggled, onToggle }: { deck: Deck; depth: nu
               ? <button className="icon" aria-label={t`Subdecks of “${deck.name}”`} aria-expanded={open} onClick={() => onToggle(deck.path)}><ChevronRight /></button>
               : <span className="no-subdecks" />}
             <button disabled={!ready} onClick={() => { location.hash = '#review/' + encodeURIComponent(deck.path) }}>{deck.name}</button>
+            {!alone && <button className="icon share" aria-label={t`Share the deck “${deck.name}”`} title={t`Share by link`} onClick={() => onShare(deck)}><Share2 /></button>}
           </div>
         </td>
         <td className={deck.due ? 'due' : 'muted'}>{deck.due}</td>
         <td className={deck.fresh ? '' : 'muted'}>{deck.fresh}</td>
         <td className="muted">{deck.total}</td>
       </tr>
-      {open && deck.children.map(d => <Row key={d.path} deck={d} depth={depth + 1} locked={locked} toggled={toggled} onToggle={onToggle} />)}
+      {open && deck.children.map(d => <Row key={d.path} deck={d} depth={depth + 1} locked={locked} toggled={toggled} onToggle={onToggle} onShare={onShare} />)}
     </>
   )
 }

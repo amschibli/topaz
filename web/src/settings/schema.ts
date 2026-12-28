@@ -1,5 +1,6 @@
 /** Everything that can be set, with its default and how the settings window shows it. */
 import { isExamStart, isPlan, type ExamStart, type Plan } from '../learn/plans.ts'
+import { anyOn, type Area } from './areas.ts'
 import type { NoteKind } from '../calendar/lessons.ts'
 import { COLORINGS, type Coloring } from '../graphColors.ts'
 import { t } from '../i18n.ts'
@@ -149,6 +150,14 @@ export interface Settings {
   versionDays: '30' | '90' | '365' | 'off'
   /** Read by server/src/backup.ts. */
   backup: 'all' | 'notes' | 'off'
+  /** What the user does not need, see areas.ts, and whether they were asked. */
+  areasOff: Area[]
+  areasChosen: boolean
+  /** In the words of the user. Empty is as in the Obsidian plugin, see ownCardSettings. */
+  cardTags: string; cardReviewTags: string; cardLeaveOut: string
+  cardInline: string; cardInlineBoth: string; cardLines: string; cardLinesBoth: string
+  cardFolders: 'auto' | 'on' | 'off'
+  cardBury: 'auto' | 'on' | 'off'
   /** Not in the settings window, but kept and synced the same way. */
   pins: string[]
   searches: SavedSearch[]
@@ -167,6 +176,7 @@ export interface Settings {
   keys: Record<string, string>
 }
 export const DEFAULTS: Settings = {
+  areasOff: [], areasChosen: false, cardTags: '', cardReviewTags: '', cardLeaveOut: '', cardInline: '', cardInlineBoth: '', cardLines: '', cardLinesBoth: '', cardFolders: 'auto', cardBury: 'auto',
   language: 'auto', theme: 'system', accent: 'malachite', tinted: true, uiSize: 15, density: 'comfortable', reduceMotion: false, graphFloat: true,
   textFont: 'atkinson', textSize: 17, lineHeight: 'normal', textWidth: 'normal', markup: 'live', propertiesInText: 'compact', openReading: false,
   lineNumbers: false, activeLine: false, closeBrackets: false, spellcheck: true, warnSecrets: true, wordCount: true, linkPreviews: true, selectionBar: true,
@@ -188,6 +198,9 @@ export type Item = {
   key: Key; label: string; hint?: string
   /** Stays on this device, because a phone and a PC need different values. */
   device?: boolean
+  /** Rarely needed, so it is under “Advanced”. */
+  advanced?: true
+  area?: Area | Area[]
   /** Only shown if this holds. */
   when?: (s: Settings) => boolean
 } & (
@@ -196,8 +209,9 @@ export type Item = {
   | { type: 'toggle' | 'accent' }
   | { type: 'text' | 'long'; placeholder?: string }
 )
-export type SectionId = 'appearance' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'connect' | 'tools' | 'plugins' | 'sync' | 'keys' | 'account'
-export interface Section { id: SectionId; title: string; groups: { title: string; note?: string; items: Item[] }[] }
+export type SectionId = 'appearance' | 'areas' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'connect' | 'tools' | 'plugins' | 'sync' | 'keys' | 'account'
+export interface Group { title: string; note?: string; items: Item[]; /** Shown if one of these is on. */ area?: Area | Area[] }
+export interface Section { id: SectionId; title: string; groups: Group[]; area?: Area }
 
 const own = (s: Settings) => s.ownFolders
 export const TIMES = Array.from({ length: 38 }, (_, i): [string, string] => { const time = `${String(5 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [time, time] })
@@ -210,15 +224,16 @@ export const SECTIONS: Section[] = [
     { title: t`Colors`, items: [
       { key: 'theme', label: t`Theme`, type: 'select', options: [['system', t`Same as the device`], ['light', t`Light`], ['dark', t`Dark`], ['sapphire', t`Sapphire`]] },
       { key: 'accent', label: t`Accent color`, type: 'accent', when: s => !hasOwnColors(s) },
-      { key: 'tinted', label: t`Tint the whole interface`, hint: t`Gives backgrounds and lines a trace of the accent color.`, type: 'toggle', when: s => !hasOwnColors(s) },
+      { key: 'tinted', advanced: true, label: t`Tint the whole interface`, hint: t`Gives backgrounds and lines a trace of the accent color.`, type: 'toggle', when: s => !hasOwnColors(s) },
     ] },
     { title: t`Size and motion`, items: [
       { key: 'uiSize', label: t`Interface size`, type: 'range', min: 13, max: 20, unit: 'px', device: true },
       { key: 'density', label: t`Spacing`, type: 'select', options: [['comfortable', t`Comfortable`], ['compact', t`Compact`]], device: true },
       { key: 'reduceMotion', label: t`Reduce motion`, hint: t`Always on if your device asks for less motion.`, type: 'toggle' },
-      { key: 'graphFloat', label: t`Let the graph float`, hint: t`The notes in the graph keep moving gently. Without it, the graph rests until you touch it, which saves battery.`, type: 'toggle' },
+      { key: 'graphFloat', advanced: true, label: t`Let the graph float`, hint: t`The notes in the graph keep moving gently. Without it, the graph rests until you touch it, which saves battery.`, type: 'toggle' },
     ] },
   ] },
+  { id: 'areas', title: t`Areas`, groups: [] },
   { id: 'editor', title: t`Editor`, groups: [
     { title: t`Text`, items: [
       { key: 'textFont', label: t`Font of notes`, type: 'select', options: [['atkinson', 'Atkinson Hyperlegible'], ['serif', 'Source Serif'], ['system', t`Font of the device`], ['mono', t`Monospace`]] },
@@ -227,17 +242,17 @@ export const SECTIONS: Section[] = [
       { key: 'textWidth', label: t`Width of the text`, type: 'select', options: [['narrow', t`Narrow`], ['normal', t`Normal`], ['wide', t`Wide`], ['full', t`Full window`]] },
     ] },
     { title: t`Display`, items: [
-      { key: 'markup', label: t`Markdown`, type: 'select', options: [['live', t`Formatted while writing`], ['source', t`Plain source text`]] },
-      { key: 'propertiesInText', label: t`Properties at the top of a note`, type: 'select', options: [['compact', t`Compact line`], ['source', t`YAML text`]] },
+      { key: 'markup', advanced: true, label: t`Markdown`, type: 'select', options: [['live', t`Formatted while writing`], ['source', t`Plain source text`]] },
+      { key: 'propertiesInText', advanced: true, label: t`Properties at the top of a note`, type: 'select', options: [['compact', t`Compact line`], ['source', t`YAML text`]] },
       { key: 'openReading', label: t`Open notes in reading view`, hint: t`Practical on a phone, because tapping does not open the keyboard.`, type: 'toggle', device: true },
-      { key: 'lineNumbers', label: t`Line numbers`, type: 'toggle' },
-      { key: 'activeLine', label: t`Highlight the current line`, type: 'toggle' },
+      { key: 'lineNumbers', advanced: true, label: t`Line numbers`, type: 'toggle' },
+      { key: 'activeLine', advanced: true, label: t`Highlight the current line`, type: 'toggle' },
       { key: 'wordCount', label: t`Word count`, type: 'toggle' },
-      { key: 'linkPreviews', label: t`Show the start of a note when the mouse rests on a link`, type: 'toggle' },
+      { key: 'linkPreviews', advanced: true, label: t`Show the start of a note when the mouse rests on a link`, type: 'toggle' },
     ] },
     { title: t`Writing`, items: [
-      { key: 'selectionBar', label: t`Show buttons above text selected with the mouse`, type: 'toggle' },
-      { key: 'closeBrackets', label: t`Close brackets automatically`, type: 'toggle' },
+      { key: 'selectionBar', advanced: true, label: t`Show buttons above text selected with the mouse`, type: 'toggle' },
+      { key: 'closeBrackets', advanced: true, label: t`Close brackets automatically`, type: 'toggle' },
       { key: 'spellcheck', label: t`Check spelling`, hint: t`Uses the languages set in your browser.`, type: 'toggle' },
       { key: 'warnSecrets', label: t`Warn about passwords and keys in notes`, type: 'toggle' },
     ] },
@@ -254,26 +269,26 @@ export const SECTIONS: Section[] = [
     ] },
     { title: t`Quick capture`, items: [
       { key: 'capturePath', label: t`Note for quick capture`, hint: t`Leave empty to use the daily note.`, type: 'text', placeholder: t`Daily note` },
-      { key: 'captureTime', label: t`Add the time`, type: 'toggle' },
+      { key: 'captureTime', advanced: true, label: t`Add the time`, type: 'toggle' },
     ] },
     { title: t`Scratchpad`, note: t`One page for what has no place yet. It opens above everything else, and any part of it can become a task or a note.`, items: [
-      { key: 'scratchNote', label: t`Note for the scratchpad`, type: 'text', placeholder: 'Scratchpad' },
+      { key: 'scratchNote', advanced: true, label: t`Note for the scratchpad`, type: 'text', placeholder: 'Scratchpad' },
     ] },
-    { title: t`Runbooks`, note: t`A note with steps and the tag #runbook. Each time you start it, you get a new note with a log of what was done when.`, items: [
+    { title: t`Runbooks`, area: 'runbooks', note: t`A note with steps and the tag #runbook. Each time you start it, you get a new note with a log of what was done when.`, items: [
       { key: 'runFolder', label: t`Folder for runs`, type: 'text', placeholder: t`Top folder` },
     ] },
-    { title: t`Notes that get old`, note: t`Topaz reminds you to look at your documentation again. The day of the last check is the property “checked” in the note, and “check-every”, such as “3 months”, sets another time for one note.`, items: [
+    { title: t`Notes that get old`, area: 'upkeep', note: t`Topaz reminds you to look at your documentation again. The day of the last check is the property “checked” in the note, and “check-every”, such as “3 months”, sets another time for one note.`, items: [
       { key: 'checkMonths', label: t`Check them after`, type: 'select', options: [['0', t`Never`], ['3', t`3 months`], ['6', t`6 months`], ['12', t`1 year`]] },
       { key: 'checkTags', label: t`Notes with these tags`, hint: t`Separate several with commas.`, type: 'text', placeholder: 'runbook, server', when: s => s.checkMonths !== '0' },
     ] },
-    { title: t`Expiry dates`, note: t`For certificates, domains, licences and contracts: write the property “expires” into a note, such as 2027-03-01. Topaz lists what runs out next and reminds you. “notice”, such as “3 months”, sets another time for one note, for example to cancel a contract.`, items: [
+    { title: t`Expiry dates`, area: 'upkeep', note: t`For certificates, domains, licences and contracts: write the property “expires” into a note, such as 2027-03-01. Topaz lists what runs out next and reminds you. “notice”, such as “3 months”, sets another time for one note, for example to cancel a contract.`, items: [
       { key: 'expiryDays', label: t`Warn me`, type: 'select', options: [['7', t`7 days before`], ['14', t`14 days before`], ['30', t`30 days before`], ['60', t`60 days before`], ['90', t`90 days before`]] },
     ] },
     { title: t`Saved web pages`, items: [
-      { key: 'clipFolder', label: t`Folder for saved web pages`, type: 'text', placeholder: t`Top folder` },
+      { key: 'clipFolder', advanced: true, label: t`Folder for saved web pages`, type: 'text', placeholder: t`Top folder` },
     ] },
     { title: t`Photos`, items: [
-      { key: 'photoSize', label: t`Size of photos you add to notes`, hint: t`A photo of a phone often has 5 MB and more. Files that you drag into the sidebar always stay as they are.`, type: 'select', options: [['1600', t`Small (1600 pixels)`], ['2560', t`Good to read (2560 pixels)`], ['3840', t`Large (3840 pixels)`], ['off', t`Original`]] },
+      { key: 'photoSize', advanced: true, label: t`Size of photos you add to notes`, hint: t`A photo of a phone often has 5 MB and more. Files that you drag into the sidebar always stay as they are.`, type: 'select', options: [['1600', t`Small (1600 pixels)`], ['2560', t`Good to read (2560 pixels)`], ['3840', t`Large (3840 pixels)`], ['off', t`Original`]] },
     ] },
     { title: t`Daily notes, templates and files`, note: t`Topaz follows the settings of Obsidian in your vault, unless you set your own here. It never changes those of Obsidian.`, items: [
       { key: 'ownFolders', label: t`Use my own settings`, type: 'toggle' },
@@ -290,52 +305,63 @@ export const SECTIONS: Section[] = [
       { key: 'timeFormat', label: t`Time`, type: 'select', options: [['auto', t`As in your region`], ['24', t`24 hours`], ['12', t`12 hours`]] },
       { key: 'weekNumbers', label: t`Week numbers`, type: 'toggle' },
       { key: 'calendarTasks', label: t`Show tasks in the calendar`, type: 'toggle' },
-      { key: 'eventLength', label: t`Length of new events`, type: 'select', options: [['15', t`15 minutes`], ['30', t`30 minutes`], ['45', t`45 minutes`], ['60', t`1 hour`], ['90', t`1½ hours`], ['120', t`2 hours`]] },
-      { key: 'tomorrowFrom', label: t`Show tomorrow on the home page from`, hint: t`Once the last event of today is over.`, type: 'select', options: [['off', t`Never`], ...TIMES.filter(([time]) => time >= '12:00')] },
+      { key: 'eventLength', advanced: true, label: t`Length of new events`, type: 'select', options: [['15', t`15 minutes`], ['30', t`30 minutes`], ['45', t`45 minutes`], ['60', t`1 hour`], ['90', t`1½ hours`], ['120', t`2 hours`]] },
+      { key: 'tomorrowFrom', advanced: true, label: t`Show tomorrow on the home page from`, hint: t`Once the last event of today is over.`, type: 'select', options: [['off', t`Never`], ...TIMES.filter(([time]) => time >= '12:00')] },
     ] },
     { title: t`Free times`, note: t`Topaz looks here for time for your tasks, and for the answer to “When am I free?”.`, items: [
       { key: 'freeFrom', label: t`Free times from`, type: 'select', options: TIMES },
       { key: 'freeTo', label: t`until`, type: 'select', options: TIMES },
       { key: 'freeWeekend', label: t`Also on Saturday and Sunday`, type: 'toggle' },
     ] },
-    { title: t`Notes for lessons`, note: t`At each event, the button with the pencil creates a note with the subject and the date, and a link to the one before. A template can use {{subject}}, {{date}}, {{place}}, {{previous}} and {{about}}.`, items: [
+    { title: t`Notes for lessons`, area: 'learn', note: t`At each event, the button with the pencil creates a note with the subject and the date, and a link to the one before. A template can use {{subject}}, {{date}}, {{place}}, {{previous}} and {{about}}.`, items: [
       { key: 'lessonFolder', label: t`Folder for these notes`, hint: t`Each subject gets its own folder in it.`, type: 'text', placeholder: t`Top folder` },
       { key: 'lessonTemplate', label: t`Template for these notes`, type: 'text', placeholder: t`None` },
       { key: 'noNotesFor', label: t`Subjects that need no notes`, hint: t`Learn lists the lessons of the last two weeks without notes. These are left out. Separate several with commas.`, type: 'text', placeholder: t`Sport, Lunch` },
     ] },
-    { title: t`Notes for meetings`, note: t`An event with guests is a meeting. Its note also has the participants, an agenda, decisions and tasks. A template can use {{participants}} and {{tasks}} as well.`, items: [
+    { title: t`Notes for meetings`, area: 'meetings', note: t`An event with guests is a meeting. Its note also has the participants, an agenda, decisions and tasks. A template can use {{participants}} and {{tasks}} as well.`, items: [
       { key: 'meetingFolder', label: t`Folder for notes of meetings`, hint: t`Each meeting that repeats gets its own folder in it.`, type: 'text', placeholder: t`Top folder` },
       { key: 'meetingTemplate', label: t`Template for notes of meetings`, type: 'text', placeholder: t`None` },
       { key: 'carryTasks', label: t`Take open tasks along to the next meeting`, hint: t`In the old note they are crossed out, with a link to the new one.`, type: 'toggle' },
     ] },
     { title: t`Weekly review`, items: [
       { key: 'reviewDay', label: t`Day of the review`, hint: t`On this day the home page offers it, and a reminder comes in the evening.`, type: 'select', options: [['off', t`None`], ['friday', t`Friday`], ['saturday', t`Saturday`], ['sunday', t`Sunday`]] },
-      { key: 'reviewFolder', label: t`Folder for reviews`, type: 'text', placeholder: t`Top folder` },
+      { key: 'reviewFolder', advanced: true, label: t`Folder for reviews`, type: 'text', placeholder: t`Top folder` },
     ] },
     { title: t`Tasks`, items: [
-      { key: 'doneDate', label: t`Add the date when a task is done`, type: 'select', options: [['auto', t`If the task has dates`], ['always', t`Always`], ['never', t`Never`]] },
+      { key: 'doneDate', advanced: true, label: t`Add the date when a task is done`, type: 'select', options: [['auto', t`If the task has dates`], ['always', t`Always`], ['never', t`Never`]] },
       { key: 'myNames', label: t`Your name in notes of meetings`, hint: t`Tasks with the names of others are listed under “Waiting for others”, and yours stay with your own. Separate several names with commas. The tag #waiting marks other tasks that you wait for.`, type: 'text', placeholder: t`Sam, Sam Example` },
       { key: 'undatedTasks', label: t`Show tasks without a date`, type: 'toggle' },
-      { key: 'boardTasks', label: t`Show cards of Kanban boards as tasks`, type: 'toggle' },
-      { key: 'ignoreTaskFolders', label: t`Folders to leave out`, hint: t`Separate several with commas. The folder of templates is always left out.`, type: 'text', placeholder: t`Archive, Recipes` },
+      { key: 'boardTasks', advanced: true, label: t`Show cards of Kanban boards as tasks`, type: 'toggle' },
+      { key: 'ignoreTaskFolders', advanced: true, label: t`Folders to leave out`, hint: t`Separate several with commas. The folder of templates is always left out.`, type: 'text', placeholder: t`Archive, Recipes` },
     ] },
   ] },
   { id: 'cards', title: t`Flashcards`, groups: [
-    { title: t`Reviewing`, note: t`Tags, separators and the calculation of intervals come from the Obsidian plugin Spaced Repetition, so both always agree.`, items: [
+    { title: t`Reviewing`, area: 'cards', items: [
       { key: 'newCards', label: t`New cards per session`, type: 'select', options: [['all', t`All`], ['5', '5'], ['10', '10'], ['20', '20'], ['50', '50']] },
-      { key: 'dueOrder', label: t`Order of due cards`, type: 'select', options: [['random', t`Random`], ['oldest', t`Longest overdue first`]] },
-      { key: 'shuffleNew', label: t`Shuffle new cards`, type: 'toggle' },
-      { key: 'cardSchedule', label: t`Calculation of intervals`, hint: t`FSRS is newer and needs fewer reviews for the same result. Each card changes over at its next answer, and its schedule so far counts. If you also review in Obsidian, choose FSRS in the plugin too. It needs version 1.15.4 or newer; older ones cannot read these schedules.`, type: 'select', options: [['plugin', t`As in the Obsidian plugin`], ['fsrs', 'FSRS']] },
+      { key: 'dueOrder', advanced: true, label: t`Order of due cards`, type: 'select', options: [['random', t`Random`], ['oldest', t`Longest overdue first`]] },
+      { key: 'shuffleNew', advanced: true, label: t`Shuffle new cards`, type: 'toggle' },
+      { key: 'cardSchedule', advanced: true, label: t`Calculation of intervals`, hint: t`FSRS is newer and needs fewer reviews for the same result. Each card changes over at its next answer, and its schedule so far counts. If you also review in Obsidian, choose FSRS in the plugin too. It needs version 1.15.4 or newer; older ones cannot read these schedules.`, type: 'select', options: [['plugin', t`As in the Obsidian plugin`], ['fsrs', 'FSRS']] },
       { key: 'showIntervals', label: t`Show the next interval on the buttons`, type: 'toggle' },
       { key: 'typeAnswers', label: t`Type the answers`, hint: t`Shows what differs from the answer on the card. You still rate it yourself.`, type: 'toggle' },
       { key: 'cardSize', label: t`Text size of cards`, type: 'range', min: 15, max: 32, unit: 'px', device: true },
     ] },
-    { title: t`Daily goal`, note: t`Home and Learn show how far you are. It also counts as reached when no cards are left.`, items: [
+    { title: t`How cards are written`, area: ['cards', 'learn'], note: t`An empty field means: as in the Obsidian plugin Spaced Repetition, or as in the grey example. If you also review in Obsidian, change it only there, so that both agree. Cards that are already written another way are no longer found.`, items: [
+      { key: 'cardTags', advanced: true, label: t`Tags of notes with cards`, hint: t`Separate several with commas.`, type: 'text', placeholder: '#flashcards' },
+      { key: 'cardInline', advanced: true, label: t`Between question and answer`, type: 'text', placeholder: '::' },
+      { key: 'cardInlineBoth', advanced: true, label: t`Between them, if asked both ways`, type: 'text', placeholder: ':::' },
+      { key: 'cardLines', advanced: true, label: t`On a line of its own, between longer texts`, type: 'text', placeholder: '?' },
+      { key: 'cardLinesBoth', advanced: true, label: t`On a line of its own, if asked both ways`, type: 'text', placeholder: '??' },
+      { key: 'cardFolders', advanced: true, label: t`Folders are decks`, hint: t`Every note then counts, also without the tag.`, type: 'select', options: [['auto', t`Default`], ['on', t`Yes`], ['off', t`No`]] },
+      { key: 'cardBury', advanced: true, label: t`Only one card of a question per session`, hint: t`For questions that are asked both ways or have several gaps.`, type: 'select', options: [['auto', t`Default`], ['on', t`Yes`], ['off', t`No`]] },
+      { key: 'cardLeaveOut', advanced: true, label: t`Folders without cards`, hint: t`Separate several with commas.`, type: 'text', placeholder: t`Archive, Recipes` },
+      { key: 'cardReviewTags', advanced: true, area: 'learn', label: t`Tags of notes to read again`, hint: t`Separate several with commas.`, type: 'text', placeholder: '#review' },
+    ] },
+    { title: t`Daily goal`, area: ['cards', 'learn'], note: t`The home page shows how far you are. It also counts as reached when no cards are left.`, items: [
       { key: 'goalKind', label: t`Goal for each day`, type: 'select', options: [['off', t`None`], ['cards', t`A number of cards`], ['minutes', t`A number of minutes`]] },
       { key: 'goalCards', label: t`Cards per day`, type: 'select', options: numbers(['5', '10', '20', '30', '50', '75', '100', '150', '200']), when: s => s.goalKind === 'cards' },
       { key: 'goalMinutes', label: t`Minutes per day`, hint: t`Counts the focus timer and the time you spend on flashcards.`, type: 'select', options: numbers(['5', '10', '15', '20', '30', '45', '60', '90', '120']), when: s => s.goalKind === 'minutes' },
     ] },
-    { title: t`Your week`, note: t`Learn spreads due cards, exams and notes to read again over your free time. It leaves out your events, and the days on which you want no reminders.`, items: [
+    { title: t`Your week`, area: 'learn', note: t`Learn spreads due cards, exams and notes to read again over your free time. It leaves out your events, and the days on which you want no reminders.`, items: [
       { key: 'studyFrom', label: t`Monday to Friday from`, type: 'select', options: TIMES },
       { key: 'studyTo', label: t`until`, type: 'select', options: TIMES },
       { key: 'studyWeekendFrom', label: t`Saturday and Sunday from`, type: 'select', options: TIMES },
@@ -348,16 +374,16 @@ export const SECTIONS: Section[] = [
       { key: 'remindTime', label: t`Overview of the day`, hint: t`Comes only if there is something to do.`, type: 'select', options: [['off', t`Never`], ...TIMES] },
       { key: 'remindEvening', label: t`Once more in the evening`, hint: t`Comes only if flashcards are still due, or to repeat the lessons of the day.`, type: 'select', options: [['off', t`Never`], ...TIMES] },
       { key: 'remindFocus', label: t`When the focus timer is over`, type: 'toggle' },
-      { key: 'remindExpiry', label: t`When something runs out`, hint: t`At the time you set, a week before, the day before, and on the day itself.`, type: 'toggle' },
-      { key: 'remindBackup', label: t`If there was no good backup for two days`, type: 'toggle' },
+      { key: 'remindExpiry', area: 'upkeep', label: t`When something runs out`, hint: t`At the time you set, a week before, the day before, and on the day itself.`, type: 'toggle' },
+      { key: 'remindBackup', advanced: true, label: t`If there was no good backup for two days`, type: 'toggle' },
     ] },
     { title: t`What the overview tells`, items: [
-      { key: 'remindCards', label: t`Flashcards and notes to read again`, type: 'toggle' },
-      { key: 'remindExams', label: t`Exams`, type: 'toggle' },
+      { key: 'remindCards', area: ['cards', 'learn'], label: t`Flashcards and notes to read again`, type: 'toggle' },
+      { key: 'remindExams', area: 'learn', label: t`Exams`, type: 'toggle' },
       { key: 'remindTasks', label: t`Tasks`, type: 'toggle' },
       { key: 'remindEvents', label: t`The first event of the day`, type: 'toggle' },
     ] },
-    { title: t`What the evening asks for`, items: [
+    { title: t`What the evening asks for`, area: 'learn', items: [
       { key: 'remindLessons', label: t`Repeat the lessons of the day`, hint: t`If you wrote notes for them.`, type: 'toggle' },
     ] },
     { title: t`Quiet times`, note: t`No reminders come in these times. Only the focus timer always rings, and events at night are still announced.`, items: [
@@ -370,9 +396,9 @@ export const SECTIONS: Section[] = [
     { title: t`Answers`, note: t`Changes apply to new chats.`, items: [
       { key: 'aiLength', label: t`Length`, type: 'select', options: [['short', t`Short`], ['normal', t`Normal`], ['detailed', t`Detailed`]] },
       { key: 'aiLanguage', label: t`Language`, type: 'text', placeholder: t`Same as your question` },
-      { key: 'aiEffort', label: t`Thoroughness`, hint: t`Higher is slower and costs more. Current Claude models and Gemini use this.`, type: 'select', options: [['low', t`Low`], ['medium', t`Medium`], ['high', t`High`]] },
+      { key: 'aiEffort', advanced: true, label: t`Thoroughness`, hint: t`Higher is slower and costs more. Current Claude models and Gemini use this.`, type: 'select', options: [['low', t`Low`], ['medium', t`Medium`], ['high', t`High`]] },
       { key: 'aiInstructions', label: t`Your own instructions`, type: 'long', placeholder: t`For example: I study biology. Explain with examples from plants.` },
-      { key: 'aiContext', label: t`Tell the chat which note is open`, hint: t`Sends the name of the open note and the text you selected with each message.`, type: 'toggle' },
+      { key: 'aiContext', advanced: true, label: t`Tell the chat which note is open`, hint: t`Sends the name of the open note and the text you selected with each message.`, type: 'toggle' },
       { key: 'aiHideSecrets', label: t`Hide passwords and keys from the AI`, hint: t`Blacks out what looks like a password, key or token in your notes. It cannot find everything.`, type: 'toggle' },
     ] },
     { title: t`Chats`, items: [
@@ -392,17 +418,17 @@ export const SECTIONS: Section[] = [
       { key: 'grammarPicky', label: t`Be strict`, hint: t`Also comments on style, for formal texts.`, type: 'toggle', when: s => s.grammarUrl.trim() !== '' },
     ] },
     { title: 'Nextcloud', note: t`Word, Excel and PowerPoint files open in Nextcloud to change them, for example with OnlyOffice.`, items: [
-      { key: 'nextcloudUrl', label: t`Address of Nextcloud in the browser`, hint: t`Only needed if the server of Topaz reaches Nextcloud by another address than you do.`, type: 'text', placeholder: 'https://cloud.example.com' },
+      { key: 'nextcloudUrl', advanced: true, label: t`Address of Nextcloud in the browser`, hint: t`Only needed if the server of Topaz reaches Nextcloud by another address than you do.`, type: 'text', placeholder: 'https://cloud.example.com' },
     ] },
-    { title: t`Mail`, items: [
+    { title: t`Mail`, area: 'mail', items: [
       { key: 'mailFolder', label: t`Folder for mails`, hint: t`Notes made from mails go here. You connect a mailbox further below.`, type: 'text', placeholder: 'Mail' },
     ] },
   ] },
-  { id: 'tools', title: t`Own tools`, groups: [] },
-  { id: 'plugins', title: t`Plugins`, groups: [] },
+  { id: 'tools', title: t`Own tools`, area: 'tools', groups: [] },
+  { id: 'plugins', title: t`Plugins`, area: 'tools', groups: [] },
   { id: 'sync', title: t`Sync`, groups: [
     { title: t`Updates`, items: [
-      { key: 'pollSeconds', label: t`Look for changes`, type: 'select', options: [['15', t`Every 15 seconds`], ['30', t`Every 30 seconds`], ['60', t`Every minute`], ['300', t`Every 5 minutes`]], device: true },
+      { key: 'pollSeconds', advanced: true, label: t`Look for changes`, type: 'select', options: [['15', t`Every 15 seconds`], ['30', t`Every 30 seconds`], ['60', t`Every minute`], ['300', t`Every 5 minutes`]], device: true },
     ] },
     { title: t`Version history`, note: t`Before you change or delete a note, its old text is kept, encrypted, on the server of Topaz.`, items: [
       { key: 'versionDays', label: t`Keep old versions`, hint: t`A shorter time removes older versions at once.`, type: 'select', options: [['30', t`30 days`], ['90', t`90 days`], ['365', t`1 year`], ['off', t`Never`]] },
@@ -414,6 +440,11 @@ export const SECTIONS: Section[] = [
   { id: 'keys', title: t`Shortcuts`, groups: [] },
   { id: 'account', title: t`Account`, groups: [] },
 ]
+/** The sections for these settings, with what is rarely needed apart. Plugins that are there keep running, so their section stays too. */
+export function sectionsFor(s: Settings, hasPlugins = false): (Section & { more: Group[] })[] {
+  const part = (x: Section, advanced: boolean) => x.groups.filter(g => anyOn(s, g.area)).map(g => ({ ...g, items: g.items.filter(i => !!i.advanced === advanced && anyOn(s, i.area) && (!i.when || i.when(s))) })).filter(g => g.items.length)
+  return SECTIONS.filter(x => anyOn(s, x.area) || (x.id === 'plugins' && hasPlugins)).map(x => ({ ...x, groups: part(x, false), more: part(x, true) })).filter(x => x.id !== 'cards' || x.groups.length)
+}
 export const ITEMS = SECTIONS.flatMap(s => s.groups.flatMap(g => g.items))
 export const DEVICE_KEYS = new Set<string>(ITEMS.filter(i => i.device).map(i => i.key))
 const byKey = new Map(ITEMS.map(i => [i.key as string, i]))
@@ -426,7 +457,7 @@ export function clean(raw: unknown): Partial<Settings> {
   for (const [key, fallback] of Object.entries(DEFAULTS)) {
     const v = (raw as Record<string, unknown>)[key]
     const item = byKey.get(key)
-    const ok = key === 'pins' || key === 'cardsStillRight' || key === 'lessonsDone' || key === 'grammarWords' || key === 'grammarOff' ? Array.isArray(v) && v.every(x => typeof x === 'string')
+    const ok = key === 'areasOff' || key === 'pins' || key === 'cardsStillRight' || key === 'lessonsDone' || key === 'grammarWords' || key === 'grammarOff' ? Array.isArray(v) && v.every(x => typeof x === 'string')
       : key === 'searches' ? Array.isArray(v) && v.every(isSavedSearch)
       : key === 'plans' ? Array.isArray(v) && v.every(isPlan)
       : key === 'holidays' ? Array.isArray(v) && v.every(isHoliday)

@@ -28,11 +28,12 @@ export interface FilingParts {
   togglePin: (path: string) => void
   inNextcloud: boolean
   shareFolder: (folder: string) => void
+  showDeleted: () => void
 }
 
 /** Moving, renaming, tagging and deleting notes, files and folders. Nearly all of it can be undone. */
 export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, openPath, tabs, setTabs, setHashPath, setNotice, setAsk, open, closeNote, askNew, changeNote }: Desk,
-  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder }: FilingParts) {
+  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder, showDeleted }: FilingParts) {
   const newFolder = (inside = '') => setAsk({
     title: t`New folder`, label: t`Folder name`, value: inside && inside + '/', submit: t`Create`, run: v => { vault.createFolder(v); setReveal(v + '/') },
   })
@@ -88,13 +89,15 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
       run: v => relocate(new Map([[path, (v.toLowerCase().endsWith(end.toLowerCase()) ? v.slice(0, v.length - end.length) : v) + end]])),
     })
   }
+  const keepsFiles = () => settings.get().versionDays !== 'off'
+  /** What becomes of files. Notes have "Undo". */
+  const kept = () => (keepsFiles() ? t`Topaz keeps files for 30 days. You find them in the settings under Sync, “Deleted notes and files”.` : [t`Topaz cannot bring back files, because you keep no old versions.`, inNextcloud && t`Nextcloud may still have it in its deleted files.`].filter(Boolean).join(' '))
   const removeAll = (paths: string[], done?: () => void) => {
     const notes = paths.filter(p => vault.notes.has(p))
     const others = paths.length - notes.length
     const name = nameOf(paths[0]!)
-    const cloud = inNextcloud ? ' ' + t`Nextcloud may still have it in its deleted files.` : ''
-    if (others === 1 && !notes.length) { if (!confirm(t`Delete the file “${name}”? Topaz cannot bring it back.` + cloud)) return }
-    else if (others) { if (!confirm(t`Delete ${paths.length}, of which ${others} are files? Topaz can only bring back notes.` + cloud)) return }
+    if (others === 1 && !notes.length) { if (!confirm(t`Delete the file “${name}”?` + ' ' + kept())) return }
+    else if (others) { if (!confirm(t`Delete ${paths.length}, of which ${others} are files?` + ' ' + kept())) return }
     else if (prefs.confirmDelete && !confirm(notes.length === 1 ? t`Delete “${name}”?` : t`Delete ${notesText(notes.length)}?`)) return
     attempt(() => {
       const texts = notes.map(p => [p, vault.notes.get(p)!.text] as const)
@@ -104,7 +107,7 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
       if (here && paths.includes(here)) { const next = tabs.current.active; if (next && !isPhone()) open(next); else closeNote(true) }
       done?.()
       const text = paths.length === 1 ? t`Deleted “${name}”.` : t`Deleted ${paths.length}.`
-      if (!notes.length) setNotice({ text })
+      if (!notes.length) setNotice({ text, ...(keepsFiles() && { action: { label: t`Show deleted`, run: showDeleted } }) })
       else undoable(text, () => { for (const [p, text] of texts) vault.create(p, text); if (texts.length === 1) open(texts[0]![0]) })
     })
   }
@@ -112,7 +115,7 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     const notes = [...vault.notes.values()].filter(n => isInside(n.path, folder))
     const others = [...vault.files.keys()].filter(p => isInside(p, folder)).length
     const name = folder.split('/').at(-1)!
-    if (others ? !confirm(t`Delete the folder “${name}” with ${notesText(notes.length)} and ${others} other files? Topaz can only bring back notes.`) : notes.length > 0 && !confirm(t`Delete the folder “${name}” with ${notesText(notes.length)}?`)) return
+    if (others ? !confirm(t`Delete the folder “${name}” with ${notesText(notes.length)} and ${others} other files?` + ' ' + kept()) : notes.length > 0 && !confirm(t`Delete the folder “${name}” with ${notesText(notes.length)}?`)) return
     vault.removeFolder(folder)
     setTabs(o => existing(o, exists))
     const here = pathFromHash()

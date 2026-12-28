@@ -61,7 +61,7 @@ test('the German texts are Swiss and keep all values', () => {
 test('no text on the screen is written without t`…`', () => {
   const shown = new Set(['aria-label', 'title', 'placeholder', 'label', 'hint', 'note', 'about', 'intro', 'submit', 'alt'])
   // Names stay the same in all languages. Some are examples.
-  const names = new Set(['YYYY-MM-DD', 'Nextcloud', 'Topaz', 'Templates', 'Enter', 'https://mail.example.org', 'https://outlook.example.com/calendar.ics', 'https://cloud.example.org', 'web01', 'runbook, server', 'topaz add "Backup done"',
+  const names = new Set(['YYYY-MM-DD', 'Nextcloud', 'Topaz', 'Templates', 'Enter', 'https://mail.example.org', 'https://outlook.example.com/calendar.ics', 'https://cloud.example.org', 'web01', 'runbook, server', '#flashcards', '#review', 'topaz add "Backup done"',
     'ab', 'Scratchpad', 'Mail', 'http://languagetool:8010', 'https://cloud.example.com', 'imap.example.com', 'anna@example.com'])
   const found: string[] = []
   for (const file of files) visit(file, (n, parent) => {

@@ -1,5 +1,5 @@
 import { cardsText, t } from '../i18n.ts'
-import { FileText, Keyboard, Mic, Pencil, Sparkles, Undo2 } from 'lucide-react'
+import { FileText, Keyboard, Mic, Pause, Pencil, Sparkles, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Html } from '../Html.tsx'
 import { nameOf } from '../links.ts'
@@ -10,7 +10,7 @@ import { GoalBar } from '../learn/GoalBar.tsx'
 import { settings as preferences, useSettings } from '../settings/store.ts'
 import type { Vault } from '../vault.ts'
 import { AskAi } from './AskAi.tsx'
-import { answer, idOf, questionsOf, reviewQueue, takeBack, turnFor, type Item, type Undo } from './deck.ts'
+import { answer, idOf, pauseCard, questionsOf, reviewQueue, takeBack, turnFor, type Item, type Undo } from './deck.ts'
 import { fieldsOf, withEdited } from './edit.ts'
 import { EditCard } from './EditCard.tsx'
 import type { Question } from './parse.ts'
@@ -58,7 +58,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings,
   const [asking, setAsking] = useState<{ first?: string; talk?: boolean } | null>(null)
   const [typed, setTyped] = useState('')
   const [editing, setEditing] = useState<Question | null>(null)
-  const [history, setHistory] = useState<{ undo: Undo; queue: Item[]; again: boolean }[]>([])
+  const [history, setHistory] = useState<{ undo: Undo; queue: Item[]; again: boolean; paused?: boolean }[]>([])
   const [error, setError] = useState('')
   const { showIntervals, typeAnswers } = useSettings()
   const outdated = useOutdated(vault, problem ? null : s)
@@ -97,12 +97,19 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings,
     // With FSRS, a new card comes several times on its first day.
     setQueue(next.due <= day ? [...rest, item] : rest)
   }, [vault, dbName, day, item, turn, queue, at, s])
+  const pause = useCallback(() => {
+    if (!item || !s) return
+    const undo = pauseCard(vault, item, true, s)
+    reset()
+    if (undo) setHistory(h => [...h, { undo, queue: queue!.slice(at), again: false, paused: true }])
+    setQueue(queue!.slice(at + 1))
+  }, [vault, item, queue, at, s])
   const undo = useCallback(() => {
     const last = history.at(-1)
     if (!last || !s) return
     setHistory(history.slice(0, -1))
     reset()
-    if (takeBack(vault, last.undo, s)) { setQueue(last.queue); setError(''); countReview(dbName, day, last.again, -1) }
+    if (takeBack(vault, last.undo, s)) { setQueue(last.queue); setError(''); if (!last.paused) countReview(dbName, day, last.again, -1) }
     else setError(t`This card was changed in the meantime, so the answer cannot be taken back.`)
   }, [vault, dbName, day, history, s])
   // Sent together a little later, and when leaving.
@@ -122,6 +129,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings,
       else if (rating && shown && turn) rate(rating[0])
       else if (e.key === ' ' && shown && turn && !asking && !el.closest('button, a, summary')) rate('good')
       else if (e.key === 'u') undo()
+      else if (e.key === 'p' && turn) pause()
       else if (e.key === 'e' && turn && fieldsOf(turn.q)) setEditing(turn.q)
       else if (e.key === 'a' && shown && turn) setAsking({})
       else if (e.key === 'v' && shown && turn) setAsking({ talk: true })
@@ -132,20 +140,21 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings,
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [shown, turn, rate, undo, typed, asking])
+  }, [shown, turn, rate, undo, pause, typed, asking])
 
   if (problem) return <div className="cards"><p className="error" role="alert">{problem}</p></div>
   if (loading || !queue) return <div className="cards"><p className="muted" role="status">{t`Loading…`}</p></div>
 
   // Minutes of the focus timer are in the daily note, so here only cards count.
-  const goal = preferences.get().goalKind === 'cards' && history.length ? goalOf(preferences.get(), answered, 0, 1) : null
+  const done = history.filter(h => !h.paused).length
+  const goal = preferences.get().goalKind === 'cards' && done ? goalOf(preferences.get(), answered, 0, 1) : null
   const undoButton = history.length > 0 && <button onClick={undo} title="U"><Undo2 />{t`Undo`}</button>
   if (!turn || !item) {
     return (
       <div className="cards">
         <div className="done">
-          <h2>{history.length ? t`Done for today` : t`Nothing to review`}</h2>
-          <p>{history.length ? t`You answered ${cardsText(history.length)}.` : t`All cards in this deck are scheduled for later.`}</p>
+          <h2>{done ? t`Done for today` : t`Nothing to review`}</h2>
+          <p>{done ? t`You answered ${cardsText(done)}.` : t`All cards in this deck are scheduled for later.`}</p>
           {goal && <GoalBar goal={goal} />}
           {error && <p className="error" role="alert">{error}</p>}
           <div className="deck-actions"><button className="primary" onClick={() => { location.hash = '#cards' }}>{t`All decks`}</button>{undoButton}</div>
@@ -166,6 +175,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings,
           </button>
           <span role="status">{t`${queue.length - at} left`}</span>
           {fieldsOf(q) && <button className="icon" aria-label={t`Edit the card`} title={t`Edit the card (E)`} onClick={() => setEditing(q)}><Pencil /></button>}
+          <button className="icon" aria-label={t`Pause this card`} title={t`Pause this card: it is not asked until you continue it (P)`} onClick={pause}><Pause /></button>
           <button className="icon" aria-label={t`Type the answers`} aria-pressed={typeAnswers} title={t`Type the answers (T)`} onClick={toggleTyping}><Keyboard /></button>
           {undoButton}
         </div>

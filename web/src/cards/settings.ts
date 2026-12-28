@@ -1,4 +1,5 @@
 import { t } from '../i18n.ts'
+import type { Settings } from '../settings/schema.ts'
 
 /** The settings of the Obsidian Spaced Repetition plugin that matter here, with its defaults. */
 export interface CardSettings {
@@ -67,6 +68,25 @@ export function readSettings(raw: unknown): CardSettings {
   // The calculation refuses anything else.
   if (!(s.fsrsDesiredRetention > 0 && s.fsrsDesiredRetention <= 1)) s.fsrsDesiredRetention = DEFAULTS.fsrsDesiredRetention
   return s
+}
+
+type Own = Pick<Settings, 'cardTags' | 'cardReviewTags' | 'cardLeaveOut' | 'cardInline' | 'cardInlineBoth' | 'cardLines' | 'cardLinesBoth' | 'cardFolders' | 'cardBury'>
+const list = (text: string) => text.split(/[,\s]+/).filter(Boolean)
+/** What the user has set in Topaz goes before what the plugin says. */
+export function ownCardSettings(s: CardSettings, own: Own): CardSettings {
+  const tags = (text: string, usual: string[]) => { const all = list(text).map(x => x.replace(/^#*/, '#')).filter(x => x.length > 1); return all.length ? all : usual }
+  /** Two that are the same would make every card one kind. Then neither counts. */
+  const pair = (one: string, both: string, usual: [string, string]): [string, string] => { const next: [string, string] = [one.trim() || usual[0], both.trim() || usual[1]]; return next[0] === next[1] ? usual : next }
+  const yes = (v: 'auto' | 'on' | 'off', usual: boolean) => (v === 'auto' ? usual : v === 'on')
+  const [singleLineCardSeparator, singleLineReversedCardSeparator] = pair(own.cardInline, own.cardInlineBoth, [s.singleLineCardSeparator, s.singleLineReversedCardSeparator])
+  const [multilineCardSeparator, multilineReversedCardSeparator] = pair(own.cardLines, own.cardLinesBoth, [s.multilineCardSeparator, s.multilineReversedCardSeparator])
+  const folders = own.cardLeaveOut.split(',').map(f => f.trim().replace(/^\/+|\/+$/g, '')).filter(Boolean).map(f => `${f}/**`)
+  return {
+    ...s, singleLineCardSeparator, singleLineReversedCardSeparator, multilineCardSeparator, multilineReversedCardSeparator,
+    flashcardTags: tags(own.cardTags, s.flashcardTags), tagsToReview: tags(own.cardReviewTags, s.tagsToReview),
+    flashcardFoldersToIgnore: [...s.flashcardFoldersToIgnore, ...folders],
+    convertFoldersToDecks: yes(own.cardFolders, s.convertFoldersToDecks), burySiblingCards: yes(own.cardBury, s.burySiblingCards),
+  }
 }
 
 /** Why Topaz must not schedule cards with these plugin settings, or null. */

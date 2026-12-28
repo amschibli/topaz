@@ -6,7 +6,8 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { AiError, chat, DEFAULT_MODEL, checkObjectives, draftCards, writeMinutes, writeSummary, improveCard, listModels, readPicture, readStyle, transcribe, tutorSystem, type AiConfig, type ChatMessage } from './ai.ts'
-import { ApkgError, exportName, readApkg, writeApkg, type ExportNote } from './apkg.ts'
+import { accountRoutes } from './accounts.ts'
+import { ApkgError, exportName, isExport, readApkg, writeApkg } from './apkg.ts'
 import { isLocal } from './localVault.ts'
 import { nextcloudHome, nextcloudLink } from './nextcloud.ts'
 import { CalDav, calendarHome, CalendarError, checkIcs, checkName } from './caldav.ts'
@@ -15,6 +16,7 @@ import { findCalendars, loadAccount, loadCalendars, serverUrl, splitId, type Loa
 import { checkOwnTools, checkTurns, respond } from './assistant.ts'
 import { Access, accessRoutes, isTokenName, isZone } from './access.ts'
 import { Backups } from './backup.ts'
+import { clearFiles, deletedFileRoutes, discardFile, tooOld } from './deletedFiles.ts'
 import { embed } from './embed.ts'
 import { OffsiteError, tryPlace, type PlaceForm } from './offsite.ts'
 import { addAttachment, checkAttachmentPath, mediaType } from './attachments.ts'
@@ -72,7 +74,7 @@ const MEDIA_FOLDER = 'Flashcards/media'
 /** The name the app had before. Another one would log everybody out. */
 export const COOKIE = 'topaz_session'
 /** What works without a login. Anything else under /api is refused before its body is read, or strangers could fill the memory. */
-const OPEN = new Set(['/api/session', '/api/setup', '/api/login', '/api/login/passkey', '/api/login/passkey/options', '/api/logout', '/api/shared', '/api/shared/file'])
+const OPEN = new Set(['/api/session', '/api/setup', '/api/login', '/api/login/passkey', '/api/login/passkey/options', '/api/logout', '/api/shared', '/api/shared/file', '/api/shared/deck', '/api/invite'])
 /** Those with access tokens check them by themselves. */
 const WITH_TOKEN = /^\/api\/(?:v1|mcp)(?:\/|$)/
 const text = (v: unknown, name: string, max = 500): string => {
@@ -103,6 +105,7 @@ export async function buildApp(opts: AppOptions) {
   const backups = new Backups(store, opts.backup?.dir ?? join(opts.dataDir, 'backups'), keep, (user, at) => store.moveReminders(user, 'backup', at + 48 * 3600_000))
   let reminderTimer: NodeJS.Timeout | undefined
   let backupTimer: NodeJS.Timeout | undefined
+  let tidyTimer: NodeJS.Timeout | undefined
   app.addHook('onListen', async () => {
     reminderTimer = setInterval(() => void reminders.sendDue().catch(e => app.log.error(e)), 5000).unref()
     backupTimer = setInterval(() => {
@@ -110,8 +113,11 @@ export async function buildApp(opts: AppOptions) {
       const users = backups.sendDue()
       if (users.length) void backups.send(users).catch(e => app.log.error(e))
     }, 60_000).unref()
+    tidyTimer = setInterval(() => void (async () => {
+      for (const id of store.vaultUsers()) await clearFiles(store.openVault(id)!, store, [id, store.getVault(id)!.baseUrl], tooOld()).catch(e => app.log.error(e))
+    })(), 6 * 3600_000).unref()
   })
-  app.addHook('onClose', async () => { clearInterval(reminderTimer); clearInterval(backupTimer); store.close() })
+  app.addHook('onClose', async () => { clearInterval(reminderTimer); clearInterval(backupTimer); clearInterval(tidyTimer); store.close() })
   await app.register(cookie)
   await app.register(rateLimit, { global: false })
 
@@ -204,7 +210,7 @@ export async function buildApp(opts: AppOptions) {
     if (store.renewSession(req.cookies[COOKIE]!)) setSession(reply, req.cookies[COOKIE]!)
     const vault = store.getVault(user.id)
     return {
-      state: 'ready', username: user.username, vaultLocked: !!opts.lockVault, passkeys: store.hasPasskeys(),
+      state: 'ready', username: user.username, manages: !opts.lockVault && store.isFirst(user.id), vaultLocked: !!opts.lockVault, passkeys: store.hasPasskeys(),
       vault: vault && { url: vault.baseUrl, username: vault.username },
     }
   })
@@ -704,9 +710,9 @@ export async function buildApp(opts: AppOptions) {
   })
   app.delete<{ Querystring: { path?: string; etag?: string } }>('/api/attachment', async req => {
     const path = checkAttachmentPath(req.query.path)
-    await requireDav(req).remove(path, text(req.query.etag, 'ETag'))
+    const kept = await discardFile(requireDav(req), store, vaultOf(req), path, text(req.query.etag, 'ETag'))
     quietly(req, () => store.forgetFileTexts(...vaultOf(req), [path]))
-    return { ok: true }
+    return { ok: true, kept }
   })
   app.post<{ Body: unknown; Querystring: { path?: string } }>('/api/attachment', large, async req => {
     const dav = requireDav(req)
@@ -789,14 +795,7 @@ export async function buildApp(opts: AppOptions) {
   app.post<{ Body: Body }>('/api/apkg/export', large, async (req, reply) => {
     requireUser(req)
     const { notes, media = [] } = req.body ?? {}
-    const isText = (v: unknown) => typeof v === 'string'
-    const isSchedule = (s: any) => s === null || (/^\d{4}-\d\d-\d\d$/.test(s?.due) && !Number.isNaN(Date.parse(s.due)) && Number.isFinite(s.interval) && Number.isInteger(s.ease))
-    const valid = Array.isArray(notes) && notes.length > 0 && notes.every(n =>
-      isText(n?.deck) && isText(n.id) && isText(n.front) && isText(n.back) && ['basic', 'reversed', 'cloze'].includes(n.kind)
-      && Array.isArray(n.schedules) && n.schedules.every(isSchedule)
-      // Anki has one card for each number, and refuses one without its gap.
-      && (n.kind !== 'cloze' || (n.schedules.length > 0 && n.schedules.length <= 500 && n.schedules.every((_: unknown, i: number) => n.front.includes(`{{c${i + 1}::`)))))
-    if (!valid || !Array.isArray(media) || !media.every(m => isText(m?.name))) throw new HttpError(400, 'There are no valid cards to export')
+    if (!isExport(notes) || !Array.isArray(media) || !media.every(m => typeof m?.name === 'string')) throw new HttpError(400, 'There are no valid cards to export')
     const files: { name: string; data: Buffer }[] = []
     if (media.length) {
       const dav = requireDav(req)
@@ -811,7 +810,7 @@ export async function buildApp(opts: AppOptions) {
       }
     }
     return reply.type('application/octet-stream').header('Content-Disposition', `attachment; filename="${exportName()}"`)
-      .send(Buffer.from(writeApkg(notes as ExportNote[], files)))
+      .send(Buffer.from(writeApkg(notes, files)))
   })
 
   /** Sends one JSON object per line as they come, and at the end either "done" or an error. */
@@ -1000,6 +999,8 @@ export async function buildApp(opts: AppOptions) {
     return improveCard(ai, card, abortOnClose(reply), readStyle(b.style))
   })
 
+  deletedFileRoutes(app, { store, vaultOf, davOf: requireDav })
+  accountRoutes(app, { store, locked: !!opts.lockVault, strict, confirmPassword, startSession, userOf: requireUser })
   shareRoutes(app, { store, trees, vaultOf, davOf: requireDav })
   todoRoutes(app, { store, userOf: req => requireUser(req).id, calendars: id => vaultCalendars({ id }) })
   connectedRoutes(app, { store, userOf: req => requireUser(req).id, only: opts.lockTools })

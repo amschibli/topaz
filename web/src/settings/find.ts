@@ -1,9 +1,11 @@
 import { fold, insteadOf, wordsOf } from '../fuzzy.ts'
 import { t } from '../i18n.ts'
-import { SECTIONS, type Item } from './schema.ts'
+import { AREAS } from './areas.ts'
+import { DEFAULTS, sectionsFor, type Item, type Section, type Settings } from './schema.ts'
 
 /** Words to find the sections that are not made of simple settings. */
 const EXTRA: Record<string, string> = {
+  areas: Object.values(AREAS).flat().join(' '),
   calendar: t`calendar account school work CalDAV link ICS Outlook reminder before events minutes`,
   notes: t`web page clipper bookmark button save article`, reminders: t`quiet night weekend holidays notifications push`,
   connect: t`languagetool grammar spelling style dictionary nextcloud onlyoffice office issues github gitlab forgejo gitea mail imap tasks caldav`,
@@ -12,10 +14,11 @@ const EXTRA: Record<string, string> = {
   keys: t`keyboard shortcuts keys`, account: t`password log out devices username reset passkey fingerprint access token script server shared link`,
 }
 
-const extraText = (x: typeof SECTIONS[number]) => (EXTRA[x.id] ? fold(`${x.title} ${EXTRA[x.id]}`) : '')
+const extraText = (x: Section) => (EXTRA[x.id] ? fold(`${x.title} ${EXTRA[x.id]}`) : '')
 const itemText = (i: Item, group: string) => fold(`${i.label} ${i.hint ?? ''} ${group} ${i.type === 'select' ? i.options.map(o => o[1]).join(' ') : ''}`)
 /** The settings with this text, or else with all its words, or with similar ones. */
-export function findSettings(q: string) {
+export function findSettings(q: string, s: Settings = DEFAULTS, hasPlugins = false) {
+  const SECTIONS = sectionsFor(s, hasPlugins).map(x => ({ ...x, groups: [...x.groups, ...x.more] }))
   const that = (fits: (text: string) => boolean) => SECTIONS.map(x => ({
     ...x, extra: fits(extraText(x)),
     groups: x.groups.map(g => ({ ...g, items: g.items.filter(i => fits(itemText(i, g.title))) })).filter(g => g.items.length),

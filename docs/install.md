@@ -90,6 +90,7 @@ Accounts and settings are in `/var/lib/topaz`. Your own [settings](#settings) be
 `/usr/bin` or `/usr/local/bin`; a Node from a version manager in somebody's home folder is not found.
 
 - **To update:** `git pull && npm ci && npm run build && systemctl restart topaz`.
+- **Password forgotten:** `cd /opt/topaz && runuser -u topaz -- env TOPAZ_DATA=/var/lib/topaz node server/src/password.ts` shows a new one.
 - **Without systemd:** `npm run build`, then `npm start`. The data is then in `data` in the folder of the project, unless you set `TOPAZ_DATA`.
 
 ## Only the image

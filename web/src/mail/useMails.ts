@@ -25,7 +25,7 @@ interface Tools {
   open: (path: string) => void
 }
 /** Fetches new mails right after a sync, one device at a time, and puts them into the notes. */
-export function useMails(vault: Vault, tools: Tools) {
+export function useMails(vault: Vault, on: boolean, tools: Tools) {
   const now = useRef(tools)
   useEffect(() => { now.current = tools })
   const state = useRef({ busy: false, off: false, last: 0 })
@@ -76,11 +76,12 @@ export function useMails(vault: Vault, tools: Tools) {
     } catch { /* offline, or the next look tries again */ } finally { s.busy = false }
   }, [take])
   useEffect(() => {
+    if (!on) return
     let before = vault.state.kind
     if (before === 'synced') void run()
     const stop = vault.subscribe(() => { const kind = vault.state.kind; if (kind === 'synced' && before !== 'synced') void run(); before = kind })
     const changed = () => { void run(true) }
     window.addEventListener(MAILS_CHANGED, changed)
     return () => { stop(); window.removeEventListener(MAILS_CHANGED, changed) }
-  }, [vault, run])
+  }, [vault, run, on])
 }

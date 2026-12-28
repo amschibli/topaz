@@ -173,6 +173,17 @@ export class LocalVault extends WebDav {
       await syncFolder(join(b, '..'))
     }))
   }
+  override async discard(path: string, ifMatch: string, to: string): Promise<void> {
+    await this.mkdirs(to.split('/').slice(0, -1).join('/'))
+    await this.#do(() => this.#alone(async () => {
+      const at = this.#at(path)
+      const etag = await this.#etag(at)
+      if (etag === null) throw new DavError(404, 'Not found on the server')
+      if (etag !== ifMatch) throw new PreconditionFailed()
+      await patient(() => rename(at, this.#at(to)))
+      await syncFolder(join(at, '..'))
+    }))
+  }
   override remove(path: string, ifMatch: string): Promise<void> {
     return this.#do(() => this.#alone(async () => {
       const at = this.#at(path)

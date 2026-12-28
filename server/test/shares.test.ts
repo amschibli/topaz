@@ -177,3 +177,41 @@ describe('a shared note', () => {
     expect((await visit(secret)).status).toBe(502)
   })
 })
+
+describe('a shared deck', () => {
+  const deck = (more = {}) => ({
+    deck: 'bio', name: 'Biology', days: 7, cards: [{ front: `Q? password: ${SECRET}`, back: 'A %%remark%% ![[plan.png]]', cloze: false, files: { 'plan.png': 'plan.png' } }],
+    anki: [{ deck: 'bio', id: 'x', kind: 'basic', front: 'Q?', back: 'A <img src="plan.png">', schedules: [{ due: '2026-12-30', interval: 3, ease: 250 }] }], media: [{ name: 'plan.png', path: 'Files/plan.png' }], ...more,
+  })
+  const make = async (more = {}) => call('POST', '/api/shared-decks', deck(more))
+  const visitor = (path: string, secret: string) => call('GET', path, undefined, { authorization: 'Bearer ' + secret }, {})
+  it('shows the cards and their pictures, and nothing else', async () => {
+    const { secret } = (await make()).body
+    const { body, res } = await visitor('/api/shared', secret)
+    expect(body).toMatchObject({ title: 'Biology', cards: [{ back: 'A  ![[plan.png]]' }] })
+    for (const hidden of [SECRET, 'remark', '2026-12-30', 'Files/']) expect(res.payload).not.toContain(hidden)
+    expect(String((await visitor('/api/shared/file?target=plan.png', secret)).body)).toBe('the plan')
+    for (const t of ['hidden.png', 'Files/plan.png', '../Diary.md', '']) expect((await visitor('/api/shared/file?target=' + encodeURIComponent(t), secret)).status).toBe(404)
+    const file = await visitor('/api/shared/deck', secret)
+    expect(file.body.subarray(0, 2).toString()).toBe('PK')
+    expect(file.body.includes('2026-12-30')).toBe(false)
+    expect((await visitor('/api/shared/deck', 'x'.repeat(43))).status).toBe(404)
+    expect((await call('GET', '/api/shared-decks')).body).toMatchObject([{ name: 'Biology', cards: 1, opened: 1 }])
+  })
+  it('keeps its link when the cards are updated, and ends when it is taken back or over', async () => {
+    const { id, secret } = (await make()).body
+    expect((await make({ id, name: 'Bio 2' })).body).toEqual({ id, secret })
+    expect((await visitor('/api/shared', secret)).body.title).toBe('Bio 2')
+    expect((await make({ id: 99 })).status).toBe(404)
+    vi.setSystemTime(Date.now() + 8 * 86_400_000)
+    expect((await visitor('/api/shared', secret)).status).toBe(404)
+    vi.setSystemTime(Date.now() - 8 * 86_400_000)
+    const other = (await make()).body
+    await call('DELETE', '/api/shared-decks?id=' + other.id)
+    expect((await visitor('/api/shared', other.secret)).status).toBe(404)
+  })
+  it('refuses what is not a deck', async () => {
+    for (const bad of [{ cards: [] }, { cards: [{ front: 1 }] }, { anki: [] }, { name: ' ' }, { days: 0 }, { media: [{ name: 'x', path: '../secret.key' }] }, { media: [{ name: 'x', path: 'Diary.md' }] }]) expect((await make(bad)).status).toBe(400)
+    expect((await visitor('/api/shared-decks', 'x'.repeat(43))).status).toBe(401)
+  })
+})

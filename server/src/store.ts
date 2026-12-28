@@ -1,9 +1,10 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { backup, DatabaseSync } from 'node:sqlite'
 import { promisify } from 'node:util'
 import type { AiConfig, Provider } from './ai.ts'
+import type { ExportNote } from './apkg.ts'
 import type { CalendarAccount } from './calendarAccounts.ts'
 import type { Login, LoginFrom } from './logins.ts'
 import type { Reminder } from './reminders.ts'
@@ -29,6 +30,8 @@ async function isPassword(password: string, stored: string): Promise<boolean> {
   const cost = parts.length === 6 ? [Number(parts[1]), Number(parts[2]), Number(parts[3])] as const : [14, 8, 1] as const
   return timingSafeEqual(await scryptAsync(password, salt!, 64, work(cost)), hash!)
 }
+/** One that is easy to type: no letters and digits that look alike. */
+export const makePassword = () => Array.from({ length: 4 }, () => Array.from(randomBytes(5), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')).join('-')
 const SESSION_MS = 30 * 24 * 3600_000
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex')
 
@@ -76,7 +79,11 @@ export interface AccessToken {
 /** One note that whoever has the link may read. */
 export interface Share { id: number; userId: number; vault: string; path: string; created: number; expires: number; opened: number; last: number | null }
 
-/** Everything is keyed by user, so more accounts can be added later. */
+/** Flashcards that whoever has the link may study: a copy from the moment when the link was made or updated. Must match web/src/share/deck.ts. */
+export interface DeckData { cards: { front: string; back: string; cloze: boolean; files: Record<string, string> }[]; anki: ExportNote[]; media: { name: string; path: string }[] }
+export interface SharedDeck { id: number; userId: number; vault: string; name: string; expires: number; data: DeckData }
+
+/** Everything is keyed by user. */
 export class Store {
   #db: DatabaseSync
   #key: Buffer
@@ -164,6 +171,18 @@ export class Store {
       CREATE TABLE IF NOT EXISTS shares (
         id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL UNIQUE, secret_enc BLOB NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         vault TEXT NOT NULL, path TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, opened INTEGER NOT NULL DEFAULT 0, last INTEGER);
+      CREATE TABLE IF NOT EXISTS shared_decks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL UNIQUE, secret_enc BLOB NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        vault TEXT NOT NULL, deck TEXT NOT NULL, name TEXT NOT NULL, cards INTEGER NOT NULL, data_enc BLOB NOT NULL,
+        created INTEGER NOT NULL, updated INTEGER NOT NULL, expires INTEGER NOT NULL, opened INTEGER NOT NULL DEFAULT 0, last INTEGER);
+      CREATE TABLE IF NOT EXISTS deleted_files (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        vault TEXT NOT NULL, path TEXT NOT NULL, place TEXT NOT NULL, at INTEGER NOT NULL);
+      -- With a user it is for a new password, without one for a new account.
+      CREATE TABLE IF NOT EXISTS invites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL UNIQUE, user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, created INTEGER NOT NULL, expires INTEGER NOT NULL);
+      -- The highest number any account ever had. Files and backups are kept by this number, so nobody may get that of someone else.
+      CREATE TABLE IF NOT EXISTS last_account (one INTEGER PRIMARY KEY CHECK (one = 1), id INTEGER NOT NULL);
     `)
     // Added later, so older databases do not have it yet.
     if (!this.#db.prepare("SELECT 1 FROM pragma_table_info('reviews') WHERE name = 'seconds'").get()) this.#db.exec('ALTER TABLE reviews ADD COLUMN seconds INTEGER NOT NULL DEFAULT 0')
@@ -202,10 +221,76 @@ export class Store {
   firstUser(): User | null { return (this.#db.prepare('SELECT id, username FROM users ORDER BY id LIMIT 1').get() as unknown as User | undefined) ?? null }
   hasUsers() { return this.#db.prepare('SELECT 1 FROM users LIMIT 1').get() !== undefined }
 
-  async createUser(username: string, password: string): Promise<User> {
-    const r = this.#db.prepare('INSERT INTO users (username, password) VALUES (?, ?)').run(username, await hashPassword(password))
-    return { id: Number(r.lastInsertRowid), username }
+  async createUser(username: string, password: string): Promise<User> { return this.#addUser(username, await hashPassword(password)) }
+  #addUser(username: string, hash: string): User {
+    const { id } = this.#db.prepare('SELECT 1 + max(coalesce((SELECT max(id) FROM users), 0), coalesce((SELECT id FROM last_account), 0)) AS id').get() as { id: number }
+    this.#db.prepare('INSERT INTO users (id, username, password) VALUES (?, ?, ?)').run(id, username, hash)
+    this.#db.prepare('INSERT OR REPLACE INTO last_account VALUES (1, ?)').run(id)
+    return { id, username }
   }
+  /** All accounts, and when each was last used. */
+  users(): (User & { seen: number | null })[] {
+    return (this.#db.prepare('SELECT u.id, u.username, (SELECT max(l.seen) FROM sessions s JOIN logins l ON l.token = s.token WHERE s.user_id = u.id) AS seen FROM users u ORDER BY u.id').all() as { id: number; username: string; seen: number | null }[])
+      .map(r => ({ id: r.id, username: r.username, seen: r.seen }))
+  }
+  /** Whoever set up the server looks after the other accounts. */
+  isFirst(userId: number) { return this.firstUser()?.id === userId }
+  /** Deletes an account with all that is stored for it. Its notes on this server are only put aside. Answers in which folder, if there are any. */
+  removeUser(userId: number): string | null {
+    const files = join(this.#dir, 'files', String(userId))
+    let kept: string | null = null
+    if (existsSync(files)) {
+      kept = `files/removed-${userId}-${Date.now()}`
+      renameSync(files, join(this.#dir, kept))
+    }
+    this.#db.prepare('DELETE FROM users WHERE id = ?').run(userId)
+    return kept
+  }
+  endSessions(userId: number) { this.#db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId) }
+
+  // ---- Invitations. Only a fingerprint is stored, so the link can be shown once. ----
+  addInvite(userId: number | null, expires: number, now = Date.now()): string {
+    const secret = randomBytes(32).toString('base64url')
+    // A new link for the same person replaces the one before.
+    if (userId !== null) this.#db.prepare('DELETE FROM invites WHERE user_id = ?').run(userId)
+    this.#db.prepare('INSERT INTO invites (hash, user_id, created, expires) VALUES (?, ?, ?, ?)').run(hashToken(secret), userId, now, expires)
+    return secret
+  }
+  invites(now = Date.now()): { id: number; username: string | null; created: number; expires: number }[] {
+    this.#db.prepare('DELETE FROM invites WHERE expires <= ?').run(now)
+    return (this.#db.prepare('SELECT i.id, u.username, i.created, i.expires FROM invites i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.id').all() as { id: number; username: string | null; created: number; expires: number }[]).map(r => ({ ...r }))
+  }
+  invite(secret: string, now = Date.now()): { id: number; userId: number | null; username: string | null } | null {
+    const row = this.#db.prepare('SELECT i.id, i.user_id AS userId, u.username FROM invites i LEFT JOIN users u ON u.id = i.user_id WHERE i.hash = ? AND i.expires > ?').get(hashToken(secret), now) as { id: number; userId: number | null; username: string | null } | undefined
+    return row ?? null
+  }
+  removeInvite(id: number) { this.#db.prepare('DELETE FROM invites WHERE id = ?').run(id) }
+  /** Works once. */
+  async useInvite(secret: string, username: string, password: string): Promise<User | 'gone' | 'taken'> {
+    const hash = await hashPassword(password)
+    // From here on nothing waits, so two at the same time cannot both use it.
+    const invite = this.invite(secret)
+    if (!invite) return 'gone'
+    if (invite.userId !== null) {
+      this.#db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hash, invite.userId)
+      this.endSessions(invite.userId)
+      this.removeInvite(invite.id)
+      return this.user(invite.userId)!
+    }
+    if (this.#db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return 'taken'
+    this.removeInvite(invite.id)
+    return this.#addUser(username, hash)
+  }
+
+  // ---- Deleted files, which wait in a hidden folder of the vault (deletedFiles.ts) ----
+  keepsVersions(userId: number) { return this.#versionDays(userId) > 0 }
+  addDeletedFile(userId: number, vault: string, path: string, place: string, now = Date.now()) {
+    this.#db.prepare('INSERT INTO deleted_files (user_id, vault, path, place, at) VALUES (?, ?, ?, ?, ?)').run(userId, vault, path, place, now)
+  }
+  deletedFiles(userId: number, vault: string): { id: number; path: string; place: string; at: number }[] {
+    return this.#db.prepare('SELECT id, path, place, at FROM deleted_files WHERE user_id = ? AND vault = ? ORDER BY at DESC, id DESC').all(userId, vault) as { id: number; path: string; place: string; at: number }[]
+  }
+  forgetDeletedFile(userId: number, id: number) { this.#db.prepare('DELETE FROM deleted_files WHERE user_id = ? AND id = ?').run(userId, id) }
 
   async setPassword(userId: number, password: string) {
     this.#db.prepare('UPDATE users SET password = ? WHERE id = ?').run(await hashPassword(password), userId)
@@ -423,6 +508,33 @@ export class Store {
     if (s && count) this.#db.prepare('UPDATE shares SET opened = opened + 1, last = ? WHERE id = ?').run(now, s.id)
     return s ?? null
   }
+  // ---- Links to flashcards ----
+  /** Without an `id` it is a new one. An updated link stays the same. */
+  saveSharedDeck(userId: number, vault: string, d: { deck: string; name: string; expires: number; data: DeckData }, id?: number, now = Date.now()): { id: number; secret: string } | null {
+    const data = this.#encrypt(JSON.stringify(d.data))
+    if (id !== undefined) {
+      this.#db.prepare('UPDATE shared_decks SET name = ?, cards = ?, data_enc = ?, updated = ? WHERE user_id = ? AND vault = ? AND id = ? AND expires > ?').run(d.name, d.data.cards.length, data, now, userId, vault, id, now)
+      const s = this.sharedDecks(userId, vault, now).find(s => s.id === id)
+      return s ? { id, secret: s.secret } : null
+    }
+    const secret = randomBytes(32).toString('base64url')
+    const { lastInsertRowid } = this.#db.prepare('INSERT INTO shared_decks (hash, secret_enc, user_id, vault, deck, name, cards, data_enc, created, updated, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(hashToken(secret), this.#encrypt(secret), userId, vault, d.deck, d.name, d.data.cards.length, data, now, now, d.expires)
+    return { id: Number(lastInsertRowid), secret }
+  }
+  sharedDecks(userId: number, vault: string, now = Date.now()) {
+    this.#db.prepare('DELETE FROM shared_decks WHERE expires <= ?').run(now)
+    const rows = this.#db.prepare('SELECT id, secret_enc, deck, name, cards, created, updated, expires, opened, last FROM shared_decks WHERE user_id = ? AND vault = ? ORDER BY name, id').all(userId, vault) as
+      { id: number; secret_enc: Uint8Array; deck: string; name: string; cards: number; created: number; updated: number; expires: number; opened: number; last: number | null }[]
+    return rows.map(({ secret_enc, ...s }) => ({ ...s, secret: this.#decrypt(secret_enc) }))
+  }
+  useSharedDeck(secret: string, count: boolean, now = Date.now()): SharedDeck | null {
+    const s = this.#db.prepare('SELECT id, user_id, vault, name, expires, data_enc FROM shared_decks WHERE hash = ? AND expires > ?').get(hashToken(secret), now) as { id: number; user_id: number; vault: string; name: string; expires: number; data_enc: Uint8Array } | undefined
+    if (!s) return null
+    if (count) this.#db.prepare('UPDATE shared_decks SET opened = opened + 1, last = ? WHERE id = ?').run(now, s.id)
+    return { id: s.id, userId: s.user_id, vault: s.vault, name: s.name, expires: s.expires, data: JSON.parse(this.#decrypt(s.data_enc)) as DeckData }
+  }
+  removeSharedDeck(userId: number, id: number) { this.#db.prepare('DELETE FROM shared_decks WHERE user_id = ? AND id = ?').run(userId, id) }
   removeShare(userId: number, id: number) { this.#db.prepare('DELETE FROM shares WHERE user_id = ? AND id = ?').run(userId, id) }
 
   // ---- Access tokens. Only their hash is stored, so nobody can read them here. ----
@@ -447,7 +559,7 @@ export class Store {
   }
   removeToken(userId: number, id: number) { this.#db.prepare('DELETE FROM access_tokens WHERE user_id = ? AND id = ?').run(userId, id) }
   /** For a password that someone else may have known: they could have made passkeys, tokens and links with it. */
-  removeAllKeys(userId: number) { for (const table of ['passkeys', 'access_tokens', 'shares']) this.#db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId) }
+  removeAllKeys(userId: number) { for (const table of ['passkeys', 'access_tokens', 'shares', 'shared_decks']) this.#db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId) }
 
   // ---- Reminders ----
   /** The key pair that proves to push services that messages come from this server. */

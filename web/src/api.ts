@@ -1,5 +1,6 @@
 import type { AuthenticationResponseJSON, PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON, RegistrationResponseJSON } from '@simplewebauthn/browser'
 import { t, translateMessage } from './i18n.ts'
+import type { DeckCopy } from './share/deck.ts'
 import type { AnkiExport, AnkiNote, MediaPaths } from './cards/convert.ts'
 
 import type { Piece as GrammarPiece, Problem as GrammarProblem } from './grammar/text.ts'
@@ -23,7 +24,7 @@ export type ReadResult = { path: string } & (RemoteFile | { error: string; statu
 export interface SaveRequest { path: string; content: string; baseEtag: string | null; baseContent: string }
 export type Session = { /** Whether anyone can log in with a passkey. */ passkeys?: boolean } & (
   | { state: 'setup' | 'login' }
-  | { state: 'ready'; username: string; vaultLocked: boolean; vault: { url: string; username: string } | null })
+  | { state: 'ready'; username: string; /** Looks after the other accounts. */ manages?: boolean; vaultLocked: boolean; vault: { url: string; username: string } | null })
 
 export class ApiError extends Error {
   /** 0 means the server could not be reached. */
@@ -34,12 +35,13 @@ export class ApiError extends Error {
 let onLoggedOut = () => {}
 export const setLoggedOutHandler = (fn: () => void) => { onLoggedOut = fn }
 
-async function request(method: string, url: string, body?: object, signal?: AbortSignal): Promise<Response> {
+/** `secret` is that of a link, for someone without a login. */
+async function request(method: string, url: string, body?: object, signal?: AbortSignal, secret?: string): Promise<Response> {
   const file = body instanceof Blob
   try {
     return await fetch('/api' + url, {
       method, signal,
-      headers: body && { 'Content-Type': file ? 'application/octet-stream' : 'application/json' },
+      headers: { ...(body && { 'Content-Type': file ? 'application/octet-stream' : 'application/json' }), ...(secret && { Authorization: 'Bearer ' + secret }) },
       body: file ? body : body && JSON.stringify(body),
     })
   } catch (e) {
@@ -47,8 +49,8 @@ async function request(method: string, url: string, body?: object, signal?: Abor
     throw new ApiError(0, t`No connection to the server`)
   }
 }
-async function call<T>(method: string, url: string, body?: object, signal?: AbortSignal): Promise<T> {
-  const res = await request(method, url, body, signal)
+async function call<T>(method: string, url: string, body?: object, signal?: AbortSignal, secret?: string): Promise<T> {
+  const res = await request(method, url, body, signal, secret)
   const data = await res.json().catch(() => null)
   if (res.ok && data !== null) return data as T
   return fail(res, data)
@@ -139,6 +141,11 @@ export interface CalendarData { calendars: CalendarInfo[] | null; events: EventF
 
 export interface Passkey { id: string; name: string; host: string; created: number; used: number | null }
 export interface Share { id: number; path: string; created: number; expires: number; opened: number; last: number | null; secret: string }
+export interface DeckLink { id: number; deck: string; name: string; cards: number; created: number; updated: number; expires: number; opened: number; last: number | null; secret: string }
+/** Another account on this server. */
+export interface Person { id: number; username: string; seen: number | null; here: boolean }
+/** With a name it is for a new password of that person. */
+export interface OpenInvite { id: number; username: string | null; created: number; expires: number }
 export interface AccessToken { id: number; name: string; add: boolean; read: boolean; note: string; folder: string; created: number; expires: number | null; used: number | null; usedFrom: string | null }
 export interface NewToken { name: string; add: boolean; read: boolean; note: string; folder: string; days: number; zone: string; password: string }
 /** Must match server/src/backup.ts. */
@@ -150,6 +157,7 @@ export interface OffsiteForm { kind: 'same' | 'nextcloud' | 'webdav'; url: strin
 export interface FileText { rev: number; path: string; etag: string; size: number; at: number; pages: (string | null)[] }
 export interface Version { id: number; at: number }
 export interface DeletedNote extends Version { path: string }
+export interface DeletedFile { id: number; path: string; at: number; size: number }
 /** For each day the number of answers, and how many of them were "Again". */
 /** A device that is logged in. `created` is 0 if it is from before Topaz kept a list. */
 export interface Login { id: string; here: boolean; device: string; address: string; how: 'password' | 'passkey'; created: number; seen: number; known: boolean }
@@ -177,6 +185,13 @@ export const api = {
   knowLogin: (id: string) => call('POST', '/logins/known', { id }),
   /** `copies` is where encrypted copies of the backup go on being sent. */
   changePassword: (current: string, next: string, removeKeys: boolean) => call<{ copies: string | null }>('POST', '/password', { current, next, removeKeys }),
+  people: () => call<{ users: Person[]; invites: OpenInvite[] }>('GET', '/users'),
+  invitePerson: (password: string, user?: number) => call<{ secret: string }>('POST', '/invites', { password, user }),
+  removeInvite: (id: number) => call('DELETE', `/invites?id=${id}`),
+  /** Answers in which folder of the server the notes are now, if there are any. */
+  removePerson: (id: number, password: string) => call<{ kept: string | null }>('POST', '/users/remove', { id, password }),
+  invite: (secret: string) => call<{ username: string | null }>('GET', '/invite', undefined, undefined, secret),
+  useInvite: (secret: string, b: { username?: string; password: string }) => call('POST', '/invite', b, undefined, secret),
   passkeyLoginOptions: () => call<PublicKeyCredentialRequestOptionsJSON>('POST', '/login/passkey/options', {}),
   passkeyLogin: (response: AuthenticationResponseJSON) => call('POST', '/login/passkey', { response }),
   passkeys: () => call<Passkey[]>('GET', '/passkeys'),
@@ -274,6 +289,10 @@ export const api = {
   calendar: (from: Date, to: Date) => call<CalendarData>('GET', `/calendar?from=${from.toISOString()}&to=${to.toISOString()}`),
   shares: () => call<Share[]>('GET', '/shares'),
   addShare: (path: string, days: number) => call<{ id: number; secret: string }>('POST', '/shares', { path, days }),
+  sharedDecks: () => call<DeckLink[]>('GET', '/shared-decks'),
+  /** With an `id`, the cards behind this link are replaced. */
+  saveSharedDeck: (d: { id?: number; deck: string; name: string; days?: number } & DeckCopy) => call<{ id: number; secret: string }>('POST', '/shared-decks', d),
+  removeSharedDeck: (id: number) => call<object>('DELETE', `/shared-decks?id=${id}`),
   removeShare: (id: number) => call<object>('DELETE', `/shares?id=${id}`),
   calendarAccounts: () => call<CalendarAccount[]>('GET', '/calendar-accounts'),
   addCalendarAccount: (a: Omit<CalendarAccount, 'id'> & { password: string }) => call<{ calendars: string[] }>('POST', '/calendar-accounts', a),
@@ -295,6 +314,10 @@ export const api = {
   versions: (path: string) => call<Version[]>('GET', `/versions?path=${q(path)}`),
   version: (id: number) => call<{ content: string }>('GET', `/version?id=${id}`),
   deletedNotes: () => call<DeletedNote[]>('GET', '/deleted'),
+  deletedFiles: () => call<DeletedFile[]>('GET', '/deleted-files'),
+  restoreFile: (id: number) => call<{ path: string }>('POST', '/deleted-files/restore', { id }),
+  /** For good. */
+  clearDeletedFile: (id: number) => call('DELETE', `/deleted-files?id=${id}`),
   reminders: () => call<{ publicKey: string; devices: number; on: boolean }>('GET', '/reminders'),
   setReminders: (group: 'plan' | 'focus' | 'backup' | 'expiry' | 'events', list: Reminder[]) => call('PUT', '/reminders', { group, list }),
   addDevice: (d: { endpoint: string; p256dh: string; auth: string; language: string }) => call('PUT', '/reminders/device', d),

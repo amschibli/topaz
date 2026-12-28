@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api } from '../api.ts'
 import { questionsOf } from '../cards/deck.ts'
 import type { CardConfig } from '../cards/useCardSettings.ts'
-import { useSettings } from '../settings/store.ts'
+import { useActive } from '../settings/store.ts'
 import type { Vault } from '../vault.ts'
 import { TOO_OLD } from '../settings/backupWarning.ts'
 import { t } from '../i18n.ts'
@@ -19,7 +19,7 @@ import { afterQuiet } from './quiet.ts'
 export function ReminderSync({ vault, dbName, config, templates }: { vault: Vault; dbName: string; config: CardConfig; templates?: string }) {
   const version = useSyncExternalStore(vault.subscribe, () => `${vault.textVersion} ${vault.listVersion} ${vault.state.kind === 'syncing' && !vault.notes.size}`)
   const push = usePush()
-  const s = useSettings()
+  const s = useActive()
   const sent = useRef('')
   const [hour, setHour] = useState(0)
   useEffect(() => { void keepPush(dbName).catch(() => {}) }, [dbName])

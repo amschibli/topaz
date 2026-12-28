@@ -2,11 +2,11 @@ import { t } from './i18n.ts'
 import { Calendar, FileText, GalleryVerticalEnd, GraduationCap, House, ListTodo, Settings, Sparkles, StickyNote, Waypoints, type LucideIcon } from 'lucide-react'
 
 export type View = 'home' | 'notes' | 'calendar' | 'tasks' | 'cards' | 'learn' | 'graph'
-interface Props { view: View | null; assistant: boolean; tasks: number; cards: number; onView: (v: View) => void; onAssistant: () => void; scratch: boolean; onScratch: () => void; onSettings: () => void }
+interface Props { /** What the user has switched off. */ off: readonly string[]; view: View | null; assistant: boolean; tasks: number; cards: number; onView: (v: View) => void; onAssistant: () => void; scratch: boolean; onScratch: () => void; onSettings: () => void }
 
 /** The main navigation: at the left on a PC, at the bottom on a phone. */
 export function Rail(p: Props) {
-  const item = (view: View, name: string, Icon: LucideIcon, only = '', count = 0) => (
+  const item = (view: View, name: string, Icon: LucideIcon, only = '', count = 0) => !p.off.includes(view) && (
     <button className={only} aria-label={count ? t`${name}, ${count} due` : undefined} aria-current={p.view === view ? 'page' : undefined} onClick={() => p.onView(view)}>
       <span className="glyph"><Icon />{count > 0 && <span className="badge">{count > 99 ? '99+' : count}</span>}</span>
       <span>{name}</span>
