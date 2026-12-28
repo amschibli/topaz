@@ -11,7 +11,6 @@ import type { Planning } from './calendar/CalendarDialogs.tsx'
 import { stepsOf } from './runs/runs.ts'
 import { isOn } from './settings/areas.ts'
 import { useActive } from './settings/store.ts'
-import { AreaChoice } from './settings/AreasPart.tsx'
 import { TaskRow } from './tasks/Tasks.tsx'
 import { byPerson, namesText } from './tasks/people.ts'
 import type { Groups, Task } from './tasks/tasks.ts'
@@ -73,7 +72,6 @@ export function Home(p: Props) {
           <h1>{DAY.format(new Date())}</h1>
           <button onClick={p.onToday}><CalendarPlus />{t`Open daily note`}</button>
         </header>
-        {!prefs.areasChosen && p.vault.notes.size < 10 && <AreaChoice />}
         <QuickNote {...p.capture} />
         <div className="home-columns">
           <div>

@@ -60,6 +60,7 @@ import { RecordingBar } from './recording/RecordingBar.tsx'
 import { RunBar } from './runs/RunBar.tsx'
 import { finishRun, isRunbook, runOf, stepsOf, type Step } from './runs/runs.ts'
 import { isPhone, onPhone, type How } from './screen.ts'
+import { Welcome } from './Welcome.tsx'
 import { find as search } from './search.ts'
 import { comboOf, keyOf, type Command } from './settings/keys.ts'
 import { hasOwnColors } from './settings/schema.ts'
@@ -1209,6 +1210,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {objectives && <Objectives vault={vault} texts={texts} cards={cardSettings.problem ? null : cardSettings.settings} day={day} templates={vaultSettings?.templates.folder || 'Templates'} start={objectives}
         onPick={(title, paths, run) => setPicking({ title, paths, run })} onOpen={path => open(path)} onAiSettings={() => { setObjectives(null); setSettingsAt('ai') }} onClose={() => setObjectives(null)} />}
       {planning && <CalendarDialogs key={planning.kind} what={planning} dbName={dbName} tasks={allTasks} onChange={setPlanning} onNotice={setNotice} onClose={() => setPlanning(p => (p === planning ? null : p))} />}
+      {prefs.welcome && !clip && <Welcome onClose={() => settings.set('welcome', false)} />}
       {deciding && <OutboxDialog onClose={() => setDeciding(false)} />}
       {reviewing && vaultSettings && <WeekReview vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} expiries={expiries} today={localDay} onOpen={path => open(path)} onClose={() => setReviewing(false)} />}
       {minutes && <MinutesDialog vault={vault} path={minutes} today={localDay} silent={prefs.transcribeAi ? silentRecordings(minutes) : []} onWriteOut={files => { setMinutes(null); setWriteOut({ note: minutes, files }) }}

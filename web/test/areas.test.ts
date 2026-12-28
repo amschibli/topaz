@@ -32,7 +32,7 @@ describe('areas', () => {
     expect(withAreas({ ...S, areasOff: ['cards'], goalKind: 'cards' }).goalKind).toBe('off')
     expect(withAreas({ ...S, areasOff: ['cards'], goalKind: 'minutes' })).toMatchObject({ goalKind: 'minutes', remindCards: true })
     for (const p of PACKS) expect(p.off.every(a => ALL_AREAS.includes(a))).toBe(true)
-    expect(clean({ areasOff: ['mail', 'of a later version'], areasChosen: true })).toMatchObject({ areasOff: ['mail', 'of a later version'], areasChosen: true })
+    expect(clean({ areasOff: ['mail', 'of a later version'], welcome: true })).toMatchObject({ areasOff: ['mail', 'of a later version'], welcome: true })
     expect(() => withAreas({ ...S, areasOff: ['of a later version'] as never })).not.toThrow()
     expect(commandOn({ areasOff: ['of a later version'] as never }, 'graph')).toBe(true)
   })

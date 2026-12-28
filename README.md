@@ -180,7 +180,8 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 - **Two notes side by side** (Alt+B, or the button above a note): for example a runbook on the left and your log on the right. Drag the line
   between them. Ctrl+click on a note in the sidebar opens it in a **tab**; in the list of Ctrl+P, Ctrl+Enter does that and Alt+Enter
   opens it beside. Tabs and halves are kept per device. A phone shows one note at a time.
-- **Areas** (Settings → Areas) switch off what you do not need: flashcards, learning, graph, meetings, runbooks, checks and expiry dates, issues, mail and extensions. A new account starts without runbooks, issues and mail.
+- **Areas** (Settings → Areas) switch off what you do not need: flashcards, learning, graph, meetings, runbooks, checks and expiry dates, issues, mail and extensions. A new account starts without runbooks, issues and mail,
+  and a welcome window asks once what you need.
   They then disappear from the navigation, the menus, the commands and the settings. Nothing is deleted. Mails are not fetched and nothing is reminded of while their area is off.
 - **Settings** (Ctrl+,) covers look, editor, notes, calendar, flashcards, AI, sync, shortcuts and account. They are stored in your
   account, so all devices share them. Sizes, spacing and the start page are kept per device and marked as such. What few people change

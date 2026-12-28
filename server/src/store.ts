@@ -229,7 +229,7 @@ export class Store {
     const { id } = this.#db.prepare('SELECT 1 + max(coalesce((SELECT max(id) FROM users), 0), coalesce((SELECT id FROM last_account), 0)) AS id').get() as { id: number }
     this.#db.prepare('INSERT INTO users (id, username, password) VALUES (?, ?, ?)').run(id, username, hash)
     this.#db.prepare('INSERT OR REPLACE INTO last_account VALUES (1, ?)').run(id)
-    this.changePreferences(id, { areasOff: OFF_AT_FIRST })
+    this.changePreferences(id, { areasOff: OFF_AT_FIRST, welcome: true })
     return { id, username }
   }
   /** All accounts, and when each was last used. */

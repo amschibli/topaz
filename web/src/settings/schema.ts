@@ -150,9 +150,10 @@ export interface Settings {
   versionDays: '30' | '90' | '365' | 'off'
   /** Read by server/src/backup.ts. */
   backup: 'all' | 'notes' | 'off'
-  /** What the user does not need, see areas.ts, and whether they were asked. */
+  /** What the user does not need, see areas.ts. */
   areasOff: Area[]
-  areasChosen: boolean
+  /** Set by server/src/store.ts for a new account, until it has been greeted. */
+  welcome: boolean
   /** In the words of the user. Empty is as in the Obsidian plugin, see ownCardSettings. */
   cardTags: string; cardReviewTags: string; cardLeaveOut: string
   cardInline: string; cardInlineBoth: string; cardLines: string; cardLinesBoth: string
@@ -176,7 +177,7 @@ export interface Settings {
   keys: Record<string, string>
 }
 export const DEFAULTS: Settings = {
-  areasOff: [], areasChosen: false, cardTags: '', cardReviewTags: '', cardLeaveOut: '', cardInline: '', cardInlineBoth: '', cardLines: '', cardLinesBoth: '', cardFolders: 'auto', cardBury: 'auto',
+  areasOff: [], welcome: false, cardTags: '', cardReviewTags: '', cardLeaveOut: '', cardInline: '', cardInlineBoth: '', cardLines: '', cardLinesBoth: '', cardFolders: 'auto', cardBury: 'auto',
   language: 'auto', theme: 'system', accent: 'malachite', tinted: true, uiSize: 15, density: 'comfortable', reduceMotion: false, graphFloat: true,
   textFont: 'atkinson', textSize: 17, lineHeight: 'normal', textWidth: 'normal', markup: 'live', propertiesInText: 'compact', openReading: false,
   lineNumbers: false, activeLine: false, closeBrackets: false, spellcheck: true, warnSecrets: true, wordCount: true, linkPreviews: true, selectionBar: true,

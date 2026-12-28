@@ -1817,8 +1817,14 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .packs button { display: grid; gap: 2px; padding: 12px 14px; border-color: var(--line); background: var(--raised); text-align: left; }
 .packs button:hover { border-color: var(--edge); }
 .packs small { color: var(--muted); font-size: .867rem; line-height: 1.4; }
-.area-choice h2 { margin-top: 0; }
-.area-choice > p { margin: 4px 0; }
+.welcome h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 1.5rem; outline: 0; }
+.welcome h2 img { width: 36px; height: 36px; }
+.welcome h3 { margin: 24px 0 0; }
+.welcome p { margin: 4px 0; }
+.tips { display: grid; gap: 16px; margin: 20px 0; padding: 0; list-style: none; }
+.tips li { display: flex; gap: 14px; }
+.tips svg { flex: none; margin-top: 2px; color: var(--accent); }
+.tips p { margin: 2px 0 0; color: var(--muted); }
 .advanced { margin-top: 24px; }
 .advanced > summary { width: fit-content; padding: 6px 0; font-weight: 600; cursor: pointer; }
 .advanced > summary .muted { margin-left: 8px; font-weight: 400; }

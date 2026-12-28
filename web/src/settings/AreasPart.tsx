@@ -4,10 +4,9 @@ import { settings, useSettings } from './store.ts'
 
 function choose(off: Area[]) {
   settings.set('areasOff', off)
-  settings.set('areasChosen', true)
 }
-const Packs = () => (
-  <div className="packs">{PACKS.map(p => <button key={p.name} onClick={() => choose(p.off)}><strong>{p.name}</strong><small>{p.about}</small></button>)}</div>
+export const Packs = ({ onChosen }: { onChosen?: () => void }) => (
+  <div className="packs">{PACKS.map(p => <button key={p.name} onClick={() => { choose(p.off); onChosen?.() }}><strong>{p.name}</strong><small>{p.about}</small></button>)}</div>
 )
 
 /** The settings of the areas. */
@@ -27,12 +26,3 @@ export function AreasPart() {
     </section>
   )
 }
-
-/** Asks someone who has just started what they need. */
-export const AreaChoice = () => (
-  <section className="area-choice" aria-label={t`What do you use Topaz for?`}>
-    <h2>{t`What do you use Topaz for?`}</h2>
-    <p className="muted">{t`Topaz then shows only what you need. You can change that at any time in the settings under “Areas”.`}</p>
-    <Packs />
-  </section>
-)
