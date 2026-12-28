@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { phoneApp } from '../desktop.ts'
 import { locale, notesText, t } from '../i18n.ts'
 import { folderOf, nameOf } from '../links.ts'
 import type { Vault } from '../vault.ts'
@@ -85,12 +86,13 @@ export function BookDialog({ vault, start, tags, onDone, onClose }: { vault: Vau
             ))}
           </ol>
         )}
-        <p className="muted">{several ? t`Each note is a chapter on a new page.` + ' ' : ''}{t`For a PDF, the print window opens. Choose “Save as PDF” there.`}</p>
+        <p className="muted">{several ? t`Each note is a chapter on a new page.` + ' ' : ''}{!phoneApp && t`For a PDF, the print window opens. Choose “Save as PDF” there.`}</p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
           <button type="button" onClick={() => ref.current!.close()}>{t`Cancel`}</button>
-          <button type="button" disabled={busy || !chosen.length} onClick={() => void make('word')}>{busy ? t`One moment…` : t`Word file`}</button>
-          <button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => void make('pdf')}>{t`PDF file`}</button>
+          <button type="button" className={phoneApp ? 'primary' : ''} disabled={busy || !chosen.length} onClick={() => void make('word')}>{busy ? t`One moment…` : t`Word file`}</button>
+          {/* A page inside of an app cannot print. */}
+          {!phoneApp && <button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => void make('pdf')}>{t`PDF file`}</button>}
         </div>
       </form>
     </dialog>

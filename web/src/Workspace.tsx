@@ -965,7 +965,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'expiries', name: t`Show expiry dates`, run: () => { location.hash = '#cleanup' }, when: expiries.length > 0 },
     { id: 'checked', name: t`Mark this note as checked today`, run: () => checked(openPath!), when: !!note && !!checkOf(note, prefs, null) },
     { id: 'share', name: t`Share this note by link`, run: () => setSharing(openPath), when: onNote && !alone },
-    { id: 'print', name: t`Print or save as PDF`, run: print, when: onNote && !board },
+    { id: 'print', name: t`Print or save as PDF`, run: print, when: onNote && !board && !phoneApp },
     { id: 'word', name: t`Save this note as a Word file or PDF`, run: () => setBinding({ title: nameOf(openPath!), paths: [openPath!] }), when: onNote },
     { id: 'delete', name: t`Delete this note`, run: () => removeAll([shown!]), when: !!shown },
     { id: 'deleted', name: t`Deleted notes and files`, run: () => setDeletedOpen(true) },
@@ -1081,7 +1081,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   <button onClick={() => setVersionsOf(openPath)}><HistoryIcon />{t`Version history`}</button>
                   <button onClick={compare}><FileDiff />{t`Compare with…`}</button>
                   {!alone && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share by link`}</button>}
-                  {!board && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
+                  {!board && !phoneApp && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
                   <button className="desktop-only" onClick={() => setFocusMode(true)}><Maximize2 />{t`Focus mode`}</button>
                   <hr />
                   <button className="danger" onClick={() => removeAll([openPath])}><Trash2 />{t`Delete`}</button>
