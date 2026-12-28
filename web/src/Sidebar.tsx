@@ -15,6 +15,7 @@ import { pageOf, type FileDoc, type FileTexts } from './fileTexts.ts'
 import { useTextsVersion } from './useFileTexts.ts'
 import { pageName, type Place } from './pdf/place.ts'
 import type { SavedSearch } from './queries.ts'
+import { useSettings } from './settings/store.ts'
 import { Marked } from './Marked.tsx'
 import { howOf, isPhone, type How } from './screen.ts'
 
@@ -45,6 +46,8 @@ interface Props {
   onScratch: () => void
   onSettings: () => void
   onSync: () => void
+  /** Shows what was deleted, to bring it back. */
+  onDeleted: () => void
   pins: string[]
   searches: SavedSearch[]
   onSaveSearch: (query: string) => void
@@ -57,7 +60,9 @@ interface Props {
 
 export function Sidebar(p: Props) {
   const { query, onQuery: setQuery } = p
-  const [tags, setTags] = useState(false)
+  const { simple } = useSettings()
+  const [byTags, setTags] = useState(false)
+  const tags = byTags && !simple
   const [selected, setSelected] = useState(0)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(WIDTH)) || 280)
   const deferred = useDeferredValue(query)
@@ -149,14 +154,16 @@ export function Sidebar(p: Props) {
           <Search />
           <input ref={p.searchBox} type="search" value={query} placeholder={t`Search notes`} aria-label={t`Search notes`}
             enterKeyHint="search" onChange={e => { setQuery(e.target.value); setSelected(0) }} onKeyDown={onKey} />
-          <button className="icon" aria-label={t`Filter the search`} title={t`Filter the search`} aria-expanded={filters} onClick={() => setFilters(!filters)}><SlidersHorizontal /></button>
+          {!simple && <button className="icon" aria-label={t`Filter the search`} title={t`Filter the search`} aria-expanded={filters} onClick={() => setFilters(!filters)}><SlidersHorizontal /></button>}
         </div>
-        {filters && <Filters vault={p.vault} query={query} onQuery={q => { setQuery(q); setSelected(0) }} />}
+        {filters && !simple && <Filters vault={p.vault} query={query} onQuery={q => { setQuery(q); setSelected(0) }} />}
         <div className={`new ${searching && !marked ? 'desktop-only' : ''}`}>
           <button className="icon" onClick={p.onNewNote} aria-label={t`New note`} title={t`New note`}><FilePlus2 /><span>{t`New note`}</span></button>
           <button className="icon" onClick={p.onToday} aria-label={t`Today's note`} title={t`Today's note`}><CalendarPlus /><span>{t`Today's note`}</span></button>
           {/* A row of pictures says little, so the rest is here with words. */}
-          <button className="icon" aria-label={t`More`} title={t`More`} onClick={e => setMenu(menuAt(e, t`More`, [
+          <button className="icon" aria-label={t`More`} title={t`More`} onClick={e => setMenu(menuAt(e, t`More`, simple ? [
+            { name: t`New folder`, run: p.onNewFolder }, ...uploadMenu(p.files, ''), { name: t`Deleted notes`, run: p.onDeleted },
+          ] : [
             { name: t`New folder`, run: p.onNewFolder }, ...uploadMenu(p.files, ''), { name: t`Select several`, run: () => marks.onStart() },
             { name: t`Find and replace…`, run: () => p.onReplace(plain) },
             // On a PC these are at the left.
@@ -164,7 +171,7 @@ export function Sidebar(p: Props) {
           ]))}><Ellipsis /></button>
           <button className="icon phone-only" onClick={p.onSettings} aria-label={t`Settings`}><Settings /></button>
         </div>
-        {!searching && (
+        {!searching && !simple && (
           <div className="tabs" role="group" aria-label={t`Browse by`}>
             <button aria-pressed={!tags} onClick={() => setTags(false)}>{t`Folders`}</button>
             <button aria-pressed={tags} onClick={() => setTags(true)}>{t`Tags`}</button>

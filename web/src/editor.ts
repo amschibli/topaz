@@ -19,6 +19,7 @@ import { livePreview, untouched } from './livePreview.ts'
 import { tableTools } from './tableEdit.ts'
 import { grammar } from './grammar/underline.ts'
 import { DEFAULTS, type Settings } from './settings/schema.ts'
+import { schedules } from './simple/schedules.ts'
 import { completeSlash } from './slash.ts'
 import { completeLink, linkHost, linkLook, linkTools, type LinkHost } from './wikilinks.ts'
 
@@ -38,6 +39,7 @@ const optionsFor = (s: Settings) => [
   checksGrammar(s) ? grammar : [],
   s.markup === 'live' ? [livePreview, richBlocks, linkLook, inkOnPage, compactProperties.of(s.propertiesInText === 'compact')] : [],
   s.lineNumbers ? lineNumbers() : [],
+  s.simple ? schedules : [],
   s.selectionBar ? selectionBar : [],
 ]
 export const applyOptions = (view: EditorView, s: Settings) => view.dispatch({ effects: options.reconfigure(optionsFor(s)) })

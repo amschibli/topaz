@@ -16,7 +16,8 @@ export const AREAS: Record<Area, [name: string, about: string]> = {
 }
 export const ALL_AREAS = Object.keys(AREAS) as Area[]
 /** Ready-made choices, with what they switch off. */
-export const PACKS: { name: string; about: string; off: Area[] }[] = [
+export const PACKS: { name: string; about: string; off: Area[]; simple?: true }[] = [
+  { name: t`Simple`, about: t`Only notes, flashcards and your calendar, with few buttons`, off: ['issues', 'mail', 'runbooks'], simple: true },
   { name: t`School and studies`, about: t`Flashcards, exams and notes for lessons`, off: ['meetings', 'runbooks', 'upkeep', 'issues', 'mail', 'tools'] },
   { name: t`IT and work`, about: t`Runbooks, expiry dates, meetings and issues`, off: ['cards', 'learn'] },
   { name: t`Everything`, about: t`All of it, to look around`, off: [] },
@@ -29,6 +30,7 @@ export const anyOn = (s: Off, area?: Area | Area[]) => !area || [area].flat().so
 
 /** The settings as they work with the areas that are on: what belongs to another one is off as well. */
 export function withAreas(s: Settings): Settings {
+  if (s.simple) s = { ...s, areasOff: ALL_AREAS.filter(a => a !== 'cards'), calendarTasks: false, reviewDay: 'off' }
   if (!s.areasOff.length) return s
   const [cards, learn, upkeep] = [isOn(s, 'cards'), isOn(s, 'learn'), isOn(s, 'upkeep')]
   return {

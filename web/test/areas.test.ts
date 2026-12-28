@@ -3,7 +3,7 @@ import { parseNote } from '../src/cards/parse.ts'
 import { DEFAULTS as CARDS, ownCardSettings } from '../src/cards/settings.ts'
 import { ALL_AREAS, commandOn, PACKS, withAreas } from '../src/settings/areas.ts'
 import { findSettings } from '../src/settings/find.ts'
-import { clean, DEFAULTS, ITEMS, sectionsFor, type Settings } from '../src/settings/schema.ts'
+import { clean, DEFAULTS, fewSections, ITEMS, sectionsFor, type Settings } from '../src/settings/schema.ts'
 
 const S: Settings = { ...DEFAULTS, grammarUrl: 'http://example.com', ownFolders: true }
 
@@ -53,5 +53,22 @@ describe('own way to write cards', () => {
     expect(s).toMatchObject({ convertFoldersToDecks: true, burySiblingCards: true, tagsToReview: ['#again'] })
     expect(parseNote('Archive/2024/A.md', 'a::b', s)).toEqual([])
     expect(parseNote('School/A.md', 'a::b', s)).toHaveLength(1)
+  })
+})
+
+describe('the simple mode', () => {
+  it('hides more without changing what is set', () => {
+    const s = { ...S, simple: true, areasOff: ['mail' as const] }
+    expect(withAreas(s).areasOff).not.toContain('cards')
+    expect(withAreas(s).areasOff).toEqual(ALL_AREAS.filter(a => a !== 'cards'))
+    expect(s.areasOff).toEqual(['mail'])
+    expect(withAreas(S).simple).toBe(false)
+  })
+  it('has few settings, but always the one that switches it off', () => {
+    const all = sectionsFor({ ...S, simple: true })
+    const few = fewSections(all)
+    expect(few.map(x => x.id)).toEqual(['appearance', 'areas', 'editor', 'calendar', 'cards', 'reminders', 'account'])
+    expect(few.flatMap(x => x.groups.flatMap(g => g.items)).length).toBeLessThan(17)
+    expect(few.every(x => !x.more.length)).toBe(true)
   })
 })

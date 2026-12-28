@@ -64,6 +64,7 @@ import { RunBar } from './runs/RunBar.tsx'
 import { finishRun, isRunbook, runOf, stepsOf, type Step } from './runs/runs.ts'
 import { isPhone, onPhone, type How } from './screen.ts'
 import { Welcome } from './Welcome.tsx'
+import { SimpleBar } from './simple/SimpleBar.tsx'
 import { find as search } from './search.ts'
 import { comboOf, keyOf, type Command } from './settings/keys.ts'
 import { hasOwnColors } from './settings/schema.ts'
@@ -147,6 +148,7 @@ const BookDialog = later(async () => (await import('./book/BookDialog.tsx')).Boo
 const MergeDialog = later(async () => (await import('./Reshape.tsx')).MergeDialog)
 const Compare = later(async () => (await import('./Compare.tsx')).Compare)
 const ReplaceAll = later(async () => (await import('./ReplaceAll.tsx')).ReplaceAll)
+const NewCardDialog = later(async () => (await import('./simple/NewCardDialog.tsx')).NewCardDialog)
 const DrawingDialog = later(async () => (await import('./drawing/DrawingDialog.tsx')).DrawingDialog)
 const TableDialog = later(async () => (await import('./bases/TableDialog.tsx')).TableDialog)
 const ShareDialog = later(async () => (await import('./share/ShareDialog.tsx')).ShareDialog)
@@ -199,6 +201,9 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { settings: obsidianSettings, error: settingsError } = useStoredSettings('topaz-vault:', dbName, api.vaultSettings, readVaultSettings)
   const prefs = useActive()
   const on = (area: Area) => isOn(prefs, area)
+  const { simple } = prefs
+  /** The question of a flashcard that is being written, or null. */
+  const [newCard, setNewCard] = useState<{ path: string; front: string } | null>(null)
   const vaultSettings = useMemo(() => effectiveSettings(obsidianSettings, prefs), [obsidianSettings, prefs])
   /** The notes whose view was switched by hand, and to what. */
   const [viewModes, setViewModes] = useState<ReadonlyMap<string, boolean>>(new Map())
@@ -427,6 +432,16 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     api.backup().then(b => { const text = backupWarning(b); if (text) setNotice({ text, action: { label: t`Settings`, run: () => setSettingsAt('sync') } }) }, () => { /* offline */ })
   }, [])
   const settingsMissing = () => setNotice({ text: settingsError ? t`The settings of your vault could not be loaded: ${settingsError}` : t`The settings of your vault are still loading. Try again in a moment.` })
+
+  /** The buttons of the simple mode. */
+  const simpleRun = (what: 'bold' | 'heading' | 'list' | 'picture' | 'card' | 'undo') => {
+    const v = view.current
+    if (!v || !openPath) return
+    if (what === 'picture') return filePicker.current!.click()
+    if (what === 'card') { const { from, to } = v.state.selection.main; return setNewCard({ path: openPath, front: v.state.sliceDoc(from, to).trim() }) }
+    editing()!.simple[what](v)
+    v.focus()
+  }
 
   // ---- Writing on the page ----
   const [ink] = useState(() => new InkStore(vault, dbName))
@@ -1050,14 +1065,14 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const home = page === 'home' || (!hashPath && !cards && !graph && !page)
 
   return (
-    <div className={`workspace ${shown || cards || graph || page ? 'has-note' : ''} ${inNote ? 'in-note' : ''} ${graph ? 'graph-page' : ''} ${details && openPath ? 'has-details' : ''} ${sidebarShown ? '' : 'no-sidebar'} ${assistant ? 'has-assistant' : ''} ${focusMode ? 'focus-mode' : ''}`}>
-      <Rail off={prefs.areasOff} view={current} assistant={assistant} tasks={tasks.overdue.length + tasks.today.length} cards={due}
+    <div className={`workspace ${simple ? 'simple' : ''} ${shown || cards || graph || page ? 'has-note' : ''} ${inNote ? 'in-note' : ''} ${graph ? 'graph-page' : ''} ${details && openPath ? 'has-details' : ''} ${sidebarShown ? '' : 'no-sidebar'} ${assistant ? 'has-assistant' : ''} ${focusMode ? 'focus-mode' : ''}`}>
+      <Rail off={simple ? [...prefs.areasOff, 'tasks'] : prefs.areasOff} view={current} assistant={assistant} tasks={tasks.overdue.length + tasks.today.length} cards={due}
         onView={v => { location.hash = v === 'notes' ? '' : '#' + v }} onAssistant={() => setAssistant(a => !a)} scratch={scratchOpen} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} />
       <Sidebar vault={vault} meaning={meaning} texts={texts} onPicture={path => setShowText({ path })} openPath={shown} reveal={reveal} searchBox={searchBox} status={status} failed={s.kind === 'error'}
         onOpen={open} onCreate={askNew} onNewNote={newNote} onNewFolder={() => newFolder()} onReplace={setReplacing} files={fileActions} pins={pins} searches={prefs.searches}
         onSaveSearch={saveSearch} onForgetSearch={query => settings.set('searches', prefs.searches.filter(x => x.query !== query))}
         query={query} onQuery={setQuery} onRenameTag={askRenameTag} onToday={() => void openToday()}
-        onGraph={on('graph') ? go('#graph') : null} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} onSync={() => void vault.sync()} />
+        onGraph={on('graph') ? go('#graph') : null} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} onSync={() => void vault.sync()} onDeleted={() => setDeletedOpen(true)} />
       <main>
         {(tabs.current.tabs.length > 1 || halves.length > 1) && !phone && <TabBar open={tabs.current} shown={shown} onOpen={open} onClose={closeTab} onMove={(path, to) => setTabs(o => moved(o, path, to))} onNew={() => setPalette('tab')} />}
         <header className="note-bar">
@@ -1073,7 +1088,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               <div className="note-title">
                 {folderOf(openPath) && <span className="muted">{folderOf(openPath).replaceAll('/', ' / ')}<span className="desktop-only"> / </span></span>}<span>{nameOf(openPath)}</span>
               </div>
-              {word > 0 && <span className="desktop-only muted words">{word === 1 ? t`1 word` : t`${word} words`}</span>}
+              {word > 0 && !simple && <span className="desktop-only muted words">{word === 1 ? t`1 word` : t`${word} words`}</span>}
               <span className={`save ${s.kind === 'error' ? 'error' : ''}`} role="status" data-synced={!isWaiting(note)}>
                 {/* A phone shows a dot or a cloud, so that the name has room. The words stay for screen readers. */}
                 {isWaiting(note) && (s.kind === 'offline' || s.kind === 'error') && <CloudOff className="phone-only" />}
@@ -1081,16 +1096,22 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               </span>
               {canBoard && <button className="details-toggle board-toggle" onClick={() => showBoard(openPath, !board)}>{board ? t`Text` : t`Board`}</button>}
               {!board && <button className="icon" aria-label={reading ? t`Edit` : t`Reading view`} title={hint('reading', reading ? t`Edit` : t`Reading view`)} onClick={toggleReading}>{reading ? <PenLine /> : <BookOpen />}</button>}
-              {!board && <button className="icon" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
-              {!board && <button className="icon desktop-only" aria-label={t`Write on the page`} title={t`Write on the page, over and between the text`} aria-pressed={inkOn} onPointerDown={e => e.preventDefault()} onClick={toggleInk}><NotebookPen /></button>}
-              {!board && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
+              {!board && !simple && <button className="icon" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
+              {!board && !simple && <button className="icon desktop-only" aria-label={t`Write on the page`} title={t`Write on the page, over and between the text`} aria-pressed={inkOn} onPointerDown={e => e.preventDefault()} onClick={toggleInk}><NotebookPen /></button>}
+              {!board && !simple && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
               <button className="icon desktop-only beside-toggle" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
               <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>
               <button className="icon details-toggle" aria-label={t`Details`} title={hint('details', t`Outline, properties and links`)} aria-expanded={details} onClick={() => showDetails(!details)}>{phone ? <X /> : <PanelRight />}</button>
               <details className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.menu-items')) e.currentTarget.open = false }}
                 onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false }}>
                 <summary aria-label={t`Note menu`}><Ellipsis /></summary>
-                <div className="menu-items">
+                {simple ? <div className="menu-items">
+                  <button onClick={() => askRename(openPath)}><FolderInput />{t`Rename or move`}</button>
+                  {!desktop && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share`}</button>}
+                  {!board && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
+                  <hr />
+                  <button className="danger" onClick={() => removeAll([openPath])}><Trash2 />{t`Delete`}</button>
+                </div> : <div className="menu-items">
                   <button className="phone-only" onClick={() => showDetails(!details)}><PanelRight />{t`Details`}</button>
                   {!board && <button className="phone-only" onClick={toggleInk}><NotebookPen />{t`Write on the page`}</button>}
                   <button onClick={() => togglePin(openPath)}>{prefs.pins.includes(openPath) ? <><PinOff />{t`Unpin`}</> : <><Pin />{t`Pin`}</>}</button>
@@ -1119,7 +1140,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   <button className="desktop-only" onClick={() => setFocusMode(true)}><Maximize2 />{t`Focus mode`}</button>
                   <hr />
                   <button className="danger" onClick={() => removeAll([openPath])}><Trash2 />{t`Delete`}</button>
-                </div>
+                </div>}
               </details>
             </>
           )}
@@ -1134,6 +1155,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           {focusMode && <button className="icon desktop-only" aria-label={t`Leave focus mode`} title={hint('focus', t`Leave focus mode`)} onClick={() => setFocusMode(false)}><Minimize2 /></button>}
         </header>
         {inkOn && writing && <InkBar store={ink} onDone={stopInk} />}
+        {simple && writing && !inkOn && !phone && <SimpleBar run={simpleRun} cards={!!cardSettings.settings} />}
         {updateReady && (
           <div className="notice" role="status"><span>{t`A new version of Topaz is ready.`}</span><button onClick={updateReady}>{t`Reload`}</button></div>
         )}
@@ -1220,7 +1242,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
             }} onSplit={canBoard ? null : () => askSplit(openPath)} />}
           </Crash>
         </div>
-        {openPath && !board && !reading && (
+        {simple && writing && phone && <SimpleBar phone run={simpleRun} cards={!!cardSettings.settings} />}
+        {openPath && !board && !reading && !simple && (
           <div className="toolbar" role="toolbar" aria-label={t`Formatting`} onPointerDown={e => e.preventDefault()}>
             {editing()?.toolbar.map(t => (
               <button key={t.title} aria-label={t.title} onClick={() => { const v = view.current; if (!v) return; if (t.look) return highlight(); t.run(v); v.focus() }}>{t.look ? <span className={t.look}>{t.label}</span> : t.label}</button>
@@ -1273,6 +1296,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {objectives && <Objectives vault={vault} texts={texts} cards={cardSettings.problem ? null : cardSettings.settings} day={day} templates={vaultSettings?.templates.folder || 'Templates'} start={objectives}
         onPick={(title, paths, run) => setPicking({ title, paths, run })} onOpen={path => open(path)} onAiSettings={() => { setObjectives(null); setSettingsAt('ai') }} onClose={() => setObjectives(null)} />}
       {planning && <CalendarDialogs key={planning.kind} what={planning} dbName={dbName} tasks={allTasks} onChange={setPlanning} onNotice={setNotice} onClose={() => setPlanning(p => (p === planning ? null : p))} />}
+      {newCard && cardSettings.settings && <NewCardDialog path={newCard.path} front={newCard.front} settings={cardSettings.settings} onClose={() => setNewCard(null)} text={() => vault.notes.get(newCard.path)?.text ?? ''} onChange={text => changeNote(newCard.path, () => text)} />}
       {prefs.welcome && !clip && <Welcome onClose={() => settings.set('welcome', false)} />}
       {deciding && <OutboxDialog onClose={() => setDeciding(false)} />}
       {reviewing && vaultSettings && <WeekReview vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} expiries={expiries} today={localDay} onOpen={path => open(path)} onClose={() => setReviewing(false)} />}

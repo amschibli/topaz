@@ -37,7 +37,7 @@ import type { Meaning } from '../meaning.ts'
 import { findSettings } from './find.ts'
 import { isOn } from './areas.ts'
 import { AreasPart } from './AreasPart.tsx'
-import { ACCENTS, DEFAULTS, sectionsFor, type Group, type Item, type Settings, type SectionId } from './schema.ts'
+import { ACCENTS, DEFAULTS, fewSections, sectionsFor, type Group, type Item, type Settings, type SectionId } from './schema.ts'
 import { settings, useSettings } from './store.ts'
 
 const ICONS: Record<SectionId, LucideIcon> = { areas: LayoutGrid, reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, connect: Plug, plugins: Puzzle, sync: RefreshCw, keys: Keyboard, account: CircleUser }
@@ -72,13 +72,18 @@ export function SettingsWindow(p: Props) {
   // On a wide window there is always a section open. A phone starts with the list.
   const wide = matchMedia('(min-width: 721px)').matches
   const hasPlugins = usePlugins().installed.length > 0
-  const sections = useMemo(() => sectionsFor(s, hasPlugins), [s, hasPlugins])
+  const [everything, setEverything] = useState(false)
+  const all = useMemo(() => sectionsFor(s, hasPlugins), [s, hasPlugins])
+  const fewer = useMemo(() => fewSections(all), [all])
+  // Something else in Topaz can lead to a section that the simple mode does not show.
+  const few = s.simple && !everything && (!p.section || fewer.some(x => x.id === p.section))
+  const sections = few ? fewer : all
   const current = sections.find(x => x.id === (p.section ?? (wide ? 'appearance' : '')))
   const found = useMemo(() => (q ? findSettings(q, s, hasPlugins) : []), [q, s, hasPlugins])
   const go = (id: string | null) => { setQuery(''); p.onSection(id) }
 
   return (
-    <dialog ref={ref} className={`settings ${current || q ? 'in-section' : ''}`} aria-label={t`Settings`} onClose={p.onClose} onCancel={e => { if (document.querySelector('[data-capturing]')) e.preventDefault() }}>
+    <dialog ref={ref} className={`settings ${few && !q ? 'few' : ''} ${current || q ? 'in-section' : ''}`} aria-label={t`Settings`} onClose={p.onClose} onCancel={e => { if (document.querySelector('[data-capturing]')) e.preventDefault() }}>
       <div className="settings-list">
         <header><h2>{t`Settings`}</h2><button className="icon phone-only" aria-label={t`Close settings`} onClick={p.onClose}><X /></button></header>
         <input type="search" value={query} aria-label={t`Search settings`} placeholder={t`Search settings`} onChange={e => setQuery(e.target.value)} />
@@ -88,6 +93,7 @@ export function SettingsWindow(p: Props) {
             return <li key={x.id}><button aria-current={!q && current?.id === x.id ? 'true' : undefined} onClick={() => go(x.id)}><Icon /><span>{x.title}</span><ChevronRight className="phone-only" /></button></li>
           })}
         </ul>
+        {s.simple && <button className="link more-settings" onClick={() => { if (!few) go(wide ? 'appearance' : null); setEverything(few) }}>{few ? t`Show more settings` : t`Show fewer settings`}</button>}
       </div>
       <div className="settings-body">
         <header>

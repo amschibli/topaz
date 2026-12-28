@@ -54,7 +54,8 @@ const steps = {
     await until('The folder', () => existsSync(notes))
     await page.locator('.sidebar, aside, nav').first().waitFor()
     // Somebody new is greeted, but only once.
-    await page.locator('.welcome').getByRole('button', { name: 'Skip' }).click()
+    await page.locator('.welcome').getByRole('button', { name: /^Everything/ }).click()
+    await page.locator('.welcome').getByRole('button', { name: 'Let’s go' }).click()
     await until('The end of the greeting', async () => (await call('GET', '/api/preferences')).body.welcome === false)
   },
   async 'a note written in the window is a file in the folder'() {
