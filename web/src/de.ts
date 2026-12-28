@@ -2020,7 +2020,7 @@ export const de: Record<string, string> = {
   'Your password is changed. All other devices are logged out.': 'Dein Passwort ist geändert. Alle anderen Geräte sind abgemeldet.',
   'Current password': 'Jetziges Passwort',
   'New password': 'Neues Passwort',
-  'Set everything in this window back to the way it was at the start? Your notes, pinned notes and exams stay.': 'Alles in diesem Fenster auf den Anfangszustand zurücksetzen? Deine Notizen, angeheftete Notizen und Prüfungen bleiben.',
+  'Set everything in this window back to the way it was at the start? Your notes, pinned notes, exams and areas stay.': 'Alles in diesem Fenster auf den Anfangszustand zurücksetzen? Deine Notizen, angehefteten Notizen, Prüfungen und Bereiche bleiben.',
   'All settings are back to their defaults.': 'Alle Einstellungen sind zurückgesetzt.',
   'Reset all settings': 'Alle Einstellungen zurücksetzen',
   'Use Ctrl or Alt together with another key': 'Verwende Ctrl oder Alt zusammen mit einer anderen Taste',

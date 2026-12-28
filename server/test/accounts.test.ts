@@ -36,6 +36,18 @@ beforeEach(async () => {
   await sam.call('POST', '/api/setup', { code: ctx.setupCode, username: 'sam', password: PASSWORD })
   await sam.call('PUT', '/api/vault', { kind: 'local' })
 })
+it('starts a new account without the areas that few people need, and leaves the others alone', async () => {
+  const areas = async (b: Browser) => (await b.call('GET', '/api/preferences')).body.areasOff
+  ctx.store.changePreferences(1, { areasOff: null })
+  const kim = await join_('kim')
+  expect(await areas(kim)).toEqual(['issues', 'mail', 'runbooks'])
+  expect(await areas(sam)).toBeUndefined()
+  // A new password for an account that is there changes nothing.
+  ctx.store.changePreferences(2, { areasOff: [] })
+  expect((await new Browser().call('POST', '/api/invite', { username: 'kim', password: 'another password' }, await invite(2))).status).toBe(200)
+  expect(ctx.store.getPreferences(2).areasOff).toEqual([])
+})
+
 afterEach(async () => { vi.useRealTimers(); await ctx.app.close(); rmSync(dataDir, { recursive: true }) })
 
 describe('several accounts', () => {

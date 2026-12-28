@@ -315,7 +315,7 @@ function Account({ username, onLogout }: Props) {
       </section>
       <section>
         <h3>{t`Settings`}</h3>
-        <div className="setting-actions"><button className="danger" onClick={() => { if (confirm(t`Set everything in this window back to the way it was at the start? Your notes, pinned notes and exams stay.`)) { settings.reset(); void settings.applyLanguage(); setMessage({ text: t`All settings are back to their defaults.` }) } }}>{t`Reset all settings`}</button></div>
+        <div className="setting-actions"><button className="danger" onClick={() => { if (confirm(t`Set everything in this window back to the way it was at the start? Your notes, pinned notes, exams and areas stay.`)) { settings.reset(); void settings.applyLanguage(); setMessage({ text: t`All settings are back to their defaults.` }) } }}>{t`Reset all settings`}</button></div>
       </section>
       {message && <p role="status" className={message.error ? 'error' : ''}>{message.text}</p>}
     </>

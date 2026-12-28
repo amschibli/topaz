@@ -84,6 +84,9 @@ export interface DeckData { cards: { front: string; back: string; cloze: boolean
 export interface SharedDeck { id: number; userId: number; vault: string; name: string; expires: number; data: DeckData }
 
 /** Everything is keyed by user. */
+/** The areas of the app that few people need. Only new accounts start without them, so nobody loses what they use. */
+const OFF_AT_FIRST = ['issues', 'mail', 'runbooks']
+
 export class Store {
   #db: DatabaseSync
   #key: Buffer
@@ -226,6 +229,7 @@ export class Store {
     const { id } = this.#db.prepare('SELECT 1 + max(coalesce((SELECT max(id) FROM users), 0), coalesce((SELECT id FROM last_account), 0)) AS id').get() as { id: number }
     this.#db.prepare('INSERT INTO users (id, username, password) VALUES (?, ?, ?)').run(id, username, hash)
     this.#db.prepare('INSERT OR REPLACE INTO last_account VALUES (1, ?)').run(id)
+    this.changePreferences(id, { areasOff: OFF_AT_FIRST })
     return { id, username }
   }
   /** All accounts, and when each was last used. */

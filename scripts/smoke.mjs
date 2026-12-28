@@ -126,6 +126,12 @@ try {
     await title('Photosynthesis')
     await page.goBack()
     await title('Welcome')
+    // A new account starts without some areas that are tested below.
+    await rail('Settings').click()
+    await page.locator('.settings-list').getByRole('button', { name: 'Areas' }).click()
+    await page.locator('.settings .packs button', { hasText: 'Everything' }).click()
+    assert(await page.getByRole('switch', { name: 'Runbooks and commands' }).isChecked())
+    await page.keyboard.press('Escape')
   })
   await step('PC: keyboard only: new note, link completion, search', async () => {
     await page.keyboard.press('Alt+n')

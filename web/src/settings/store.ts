@@ -38,10 +38,10 @@ class SettingsStore {
     clearTimeout(this.#timer)
     this.#timer = setTimeout(() => void this.sync(), 600)
   }
-  /** Back to the defaults. Pinned notes, saved searches, holidays and exams stay, because they are content rather than settings. */
+  /** Back to the defaults. Pinned notes, saved searches, holidays and exams stay, because they are content rather than settings. So do the areas, or mails would come in again. */
   reset() {
-    const { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords } = this.#current
-    const kept = { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords }
+    const { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords, areasOff, areasChosen } = this.#current
+    const kept = { pins, searches, plans, holidays, examStart, cardsStillRight, grammarWords, areasOff, areasChosen }
     this.#update({ values: kept, pending: Object.keys(DEFAULTS).filter(k => !DEVICE_KEYS.has(k) && !(k in kept)) })
     void this.sync()
   }
