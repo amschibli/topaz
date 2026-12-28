@@ -1,7 +1,7 @@
 /** Documentation gets old without anyone noticing. This finds the notes that nobody has looked at for long. */
 import { tagMatches } from './cards/parse.ts'
 import { metaOf } from './meta.ts'
-import { readProperties, setProperty } from './properties.ts'
+import { readProperties, setProperty, splitFrontmatter } from './properties.ts'
 import { runOf } from './runs/runs.ts'
 import type { Settings } from './settings/schema.ts'
 
@@ -31,7 +31,7 @@ function later(day: string, by: { days: number } | { months: number }): string {
 /** When this note is to be checked, or null if that does not concern it. `changed` is when it was last changed. */
 export function checkOf(note: NoteText, s: Wanted, changed: number | null): Check | null {
   const tags = tagList(s.checkTags.toLowerCase())
-  const own = /^(?:checked|check-every):/m.test(note.text)
+  const own = /^(?:checked|check-every):/m.test(splitFrontmatter(note.text).head)
   if (!own && (s.checkMonths === '0' || !metaOf(note as never).tags.some(x => tagMatches(tags, '#' + x.toLowerCase())))) return null
   // The run of a runbook is a record of what was done.
   if (runOf(note as never)) return null

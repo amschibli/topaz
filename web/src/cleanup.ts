@@ -21,7 +21,7 @@ export interface Findings {
 }
 
 const under = (path: string, folder: string) => folder !== '' && path.toLowerCase().startsWith(folder.toLowerCase() + '/')
-export function inspect(vault: Pick<Vault, 'notes' | 'files' | 'links' | 'connections' | 'findFile'>, templates = 'Templates', daily = ''): Findings {
+export function inspect(vault: Pick<Vault, 'notes' | 'files' | 'links' | 'connections' | 'findFile'>, templates = 'Templates', daily = '', scratch = ''): Findings {
   const { out, back } = vault.connections
   const index = vault.links
   const broken = new Map<string, Findings['broken'][number]>()
@@ -42,8 +42,8 @@ export function inspect(vault: Pick<Vault, 'notes' | 'files' | 'links' | 'connec
     if (/ \(conflict \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d(?: \d+)?\)\.md$/.test(path)) conflicts.push(path)
     const found = secretsOf(n)
     if (found.length) secrets.push({ path, ...found[0]!, count: found.length })
-    // Templates are full of placeholders.
-    if (under(path, templates)) continue
+    // Templates are full of placeholders. The scratchpad is meant to be empty again and again.
+    if (under(path, templates) || path.toLowerCase() === scratch.toLowerCase()) continue
     for (const l of metaOf(n).links) if (l.target && !index.resolve(l.target, path)) add(l.target, false, { path, from: l.from, to: l.to })
     for (const l of findWikilinks(text)) if (isAttachment(l.target) && !vault.findFile(l.target, path)) add(l.target, true, { path, from: l.from, to: l.to })
     if (!splitFrontmatter(text).body.trim()) empty.push(path)

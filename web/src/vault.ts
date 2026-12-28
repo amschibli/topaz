@@ -71,6 +71,10 @@ export type VaultNotice = { path: string } & (
 /** An ETag no server ever hands out, so the next save is checked against the current version. */
 const STALE = '"topaz-stale"'
 const READ_BATCH = 40
+/** So many notes that vanish at once, and with them most of the vault, look like a problem of the server. */
+const MANY_GONE = 10
+/** Longest break between two tries to reach the server. */
+const LONGEST = 60_000
 /** Without connection or login nothing else would work either. */
 const hopeless = (e: unknown): boolean => !(e instanceof ApiError) || e.status === 0 || e.status === 401
 const isNote = (path: string) => /\.md$/i.test(path)
@@ -107,6 +111,10 @@ export class Vault {
   /** Goes up with every change of a text. Listeners hear of it with a short delay. */
   textVersion = 0
   onNotice: (n: VaultNotice) => void = () => {}
+  /** Notes that the server suddenly no longer has. They stay here until the user has decided. */
+  missing: string[] = []
+  #letGo = false
+  #failures = 0
 
   #name: string
   #remote: Remote
@@ -489,13 +497,15 @@ export class Vault {
         try { await this.#pull() } catch (e) { this.#pullWanted = true; throw e }
       }
       if (failure) throw failure
+      this.#failures = 0
       this.#setState({ kind: 'synced' })
       if (this.waiting) this.#schedule(this.#delay)
       return true
     } catch (e) {
       const offline = e instanceof ApiError && e.status === 0
       this.#setState(offline ? { kind: 'offline' } : { kind: 'error', message: e instanceof Error ? e.message : t`Sync failed` })
-      this.#schedule(this.#delay * 5)
+      // The longer it fails, the longer the breaks, or a phone on the road would only empty its battery.
+      this.#schedule(Math.min(this.#delay * 5 * 2 ** this.#failures++, Math.max(LONGEST, this.#delay * 5)))
       return false
     }
   }
@@ -698,8 +708,13 @@ export class Vault {
     if (files.size !== this.files.size || [...files].some(([p, etag]) => this.files.get(p) !== etag)) listChanged = true
     this.files = files
 
-    for (const [path, n] of before) {
-      if (remote.has(path) || isWaiting(n) || this.notes.get(path) !== n) continue
+    const gone = [...before].filter(([path, n]) => !remote.has(path) && !isWaiting(n) && this.notes.get(path) === n).map(([path]) => path)
+    // An empty folder on the server, for example after a wrong restore or a disk that is not there, must not empty the devices, too.
+    // Renaming a large folder elsewhere is no such case, because the server then has as many notes as before.
+    const suspicious = !this.#letGo && gone.length >= MANY_GONE && remote.size < before.size / 2
+    this.#letGo = false
+    this.missing = suspicious ? gone : []
+    if (!suspicious) for (const path of gone) {
       this.#delete(path)
       listChanged = true
       this.onNotice({ kind: 'deleted', path })
@@ -737,6 +752,25 @@ export class Vault {
     }
     if (moved) this.#touch(null)
     if (unreadable) this.onNotice({ kind: 'unreadable', path: '', count: unreadable })
+  }
+
+  /** The notes in `missing` were deleted on purpose, so they go here as well. */
+  dropMissing(): Promise<boolean> {
+    this.missing = []
+    this.#letGo = true
+    this.#changed()
+    return this.sync()
+  }
+  /** The server gets the notes in `missing` again. */
+  sendMissing(): Promise<boolean> {
+    for (const path of this.missing) {
+      const n = this.notes.get(path)
+      if (n && !isWaiting(n)) this.#set({ ...n, base: null })
+    }
+    this.missing = []
+    this.#listChanged()
+    this.#storeNow()
+    return this.sync()
   }
 
   // ---- Storage on this device ----
