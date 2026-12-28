@@ -1,9 +1,10 @@
 /** Runs before the page of Topaz. What the page asks "/api" goes to the server in this app, and nowhere else. */
-import { deviceDisk, native, toText } from './files.ts'
+import { copies } from './copies.ts'
+import { deviceDisk, native, pour } from './files.ts'
 import type { ToPage, ToServer } from './messages.ts'
-import { PIECE, type Disk } from './node/disk.ts'
+import type { Disk } from './node/disk.ts'
 
-(globalThis as { topazPhone?: boolean }).topazPhone = true
+Object.assign(globalThis, { topazPhone: true, topazCopies: copies })
 
 const german = navigator.language.startsWith('de')
 const say = (en: string, de: string) => (german ? de : en)
@@ -92,23 +93,14 @@ globalThis.fetch = async (input, init) => {
 const fileAt = (href: string) => { const u = new URL(href, location.href); return u.origin === location.origin && u.pathname === '/api/attachment' ? u.searchParams.get('path') : null }
 
 async function save(href: string, name: string) {
-  let id: number | null = null
   try {
     const r = await fetch(href)
     if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? String(r.status))
     const given = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(r.headers.get('content-disposition') ?? '')?.[1]
-    id = (await native.saveAs({ name: name || (given ? decodeURIComponent(given) : 'topaz'), type: (r.headers.get('content-type') ?? '').split(';')[0] || 'application/octet-stream' })).id ?? null
-    if (id === null) return void await r.body?.cancel()
-    const reader = r.body!.getReader()
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      for (let at = 0; at < value.length; at += PIECE) await native.saveMore({ id, data: toText(value.subarray(at, at + PIECE)) })
-    }
-    await native.saveEnd({ id, ok: true })
+    const { id } = await native.saveAs({ name: name || (given ? decodeURIComponent(given) : 'topaz'), type: (r.headers.get('content-type') ?? '').split(';')[0] || 'application/octet-stream' })
+    if (id === undefined) return void await r.body?.cancel()
+    await pour(r.body!, id)
   } catch (e) {
-    // Half a file must not look like a whole one.
-    if (id !== null) await native.saveEnd({ id, ok: false }).catch(() => {})
     alert(say('The file could not be saved: ', 'Die Datei konnte nicht gespeichert werden: ') + (e instanceof Error ? e.message : String(e)))
   }
 }

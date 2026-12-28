@@ -23,7 +23,7 @@ const TIPS: { icon: typeof Search; name: string; about: () => string; area?: Are
 const HERE = TIPS.filter(x => !phoneApp || x.icon !== CalendarDays)
 
 /** Greets someone with a new account: first asks what they need, then says how to begin. */
-export function Welcome({ onClose }: { onClose: () => void }) {
+export function Welcome({ onClose, onRestore }: { onClose: () => void; /** For the app on a phone, whose notes are gone if it was deleted. */ onRestore: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const s = useSettings()
@@ -40,7 +40,7 @@ export function Welcome({ onClose }: { onClose: () => void }) {
           <h3>{t`What do you use Topaz for?`}</h3>
           <p className="muted">{t`Topaz then shows only what you need. You can change that at any time.`}</p>
           <Packs onChosen={() => setChosen(true)} />
-          <div className="actions"><button onClick={() => ref.current!.close()}>{t`Skip`}</button></div>
+          <div className="actions">{phoneApp && <button onClick={() => { onRestore(); ref.current!.close() }}>{t`Bring back from ZIP…`}</button>}<button onClick={() => ref.current!.close()}>{t`Skip`}</button></div>
         </>
       ) : s.simple ? <SimpleTips heading={heading} onBack={() => setChosen(false)} onDone={() => ref.current!.close()} /> : (
         <>

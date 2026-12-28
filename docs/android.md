@@ -3,10 +3,9 @@
 **This is a first test version.** The whole of Topaz runs on your phone or tablet: no server, no account and no internet. Notes, folders, pictures, drawings with
 the pen, tasks and flashcards work.
 
-**Use it only for notes that you can lose.** They are only in this app, and nothing copies them anywhere yet. Whoever deletes the app also deletes the notes.
-In the settings, under **Sync**, **Download as ZIP** saves all of them where you want.
+**The notes are only in this app.** Whoever deletes the app also deletes the notes, so let it make copies.
 
-Not there yet: syncing with other devices, a folder of your own, reminders, the AI, mail, other calendars and plugins. If you have a server with Topaz, open it in the
+Not there yet: syncing with other devices, reminders, the AI, mail, other calendars and plugins. If you have a server with Topaz, open it in the
 browser as before ([Topaz on your phone](phone.md)). The app knows nothing about it.
 
 ## Install it
@@ -16,11 +15,23 @@ browser as before ([Topaz on your phone](phone.md)). The app knows nothing about
 3. Android asks whether this app (the browser or the file manager) may install others. Allow it once, and take the permission back afterwards if you like. Play Protect
    may also warn, because it does not know the app.
 
-**Update:** install the new version over the old one. The notes stay. Save them as a ZIP before anyway.
+**Update:** install the new version over the old one. The notes stay. Make a copy before anyway.
 
 Between two versions, **Actions** > **Android** on GitHub has a test build of each change, at the bottom of a run with a green tick. You have to be logged in for that.
 
 It needs Android 8 or newer, and an up-to-date **Android System WebView** or **Chrome** (version 120).
+
+## Copies of your notes
+
+In the settings, under **Sync** > **Daily copy**, choose a folder. Topaz then writes a ZIP file with all notes, pictures and drawings into it: once a day while the app is open, and only if
+something has changed. It keeps the last 5 and never touches other files. Without a folder, it reminds you once a week.
+
+- Android does not allow "Downloads" itself or the whole storage. Create a folder, for example in "Documents".
+- A folder on the device stays when the app is deleted, but it gets lost with the device. An SD card is safer, or a folder that another app takes to your computer or cloud.
+- The settings of Topaz are not in the copy.
+
+**Bring back from ZIP…**, in the same place and in the window that greets you after a new installation, reads such a file. What is there already stays as it is. This also works with
+**Download as ZIP** from Topaz on a server or a computer.
 
 ## The key
 

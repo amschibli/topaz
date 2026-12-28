@@ -3,6 +3,9 @@ package app.topaz_notes;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.UriPermission;
+import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.Base64;
@@ -203,6 +206,133 @@ public class FilesPlugin extends Plugin {
                 // Half a file must not look like a whole one.
                 if (!ok) DocumentsContract.deleteDocument(getContext().getContentResolver(), s.place);
             }
+            return null;
+        });
+    }
+
+    // ---- Copies of the notes in a folder outside of the app ----
+
+    private static final int BOTH = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+
+    private SharedPreferences kept() {
+        return getContext().getSharedPreferences("copies", android.content.Context.MODE_PRIVATE);
+    }
+
+    /** The chosen folder, or null. */
+    private Uri copyFolder() {
+        String s = kept().getString("folder", null);
+        return s == null ? null : Uri.parse(s);
+    }
+
+    private static Uri inside(Uri tree) {
+        return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+    }
+
+    /** One thing that Android knows about a file or folder there, or null if it is gone. */
+    private String about(Uri document, String column) {
+        try (Cursor c = getContext().getContentResolver().query(document, new String[] { column }, null, null, null)) {
+            return c != null && c.moveToFirst() ? c.getString(0) : null;
+        } catch (RuntimeException e) {
+            // Deleted, on a card that was taken out, or no longer allowed.
+            return null;
+        }
+    }
+
+    private JSObject folderInfo() {
+        Uri tree = copyFolder();
+        if (tree == null) return new JSObject();
+        boolean allowed = false;
+        for (UriPermission p : getContext().getContentResolver().getPersistedUriPermissions()) allowed |= p.getUri().equals(tree) && p.isWritePermission();
+        String name = allowed ? about(inside(tree), DocumentsContract.Document.COLUMN_DISPLAY_NAME) : null;
+        if (name != null) kept().edit().putString("name", name).apply();
+        return new JSObject().put("name", name != null ? name : kept().getString("name", "?")).put("ok", name != null);
+    }
+
+    private void release(Uri tree) {
+        if (tree == null) return;
+        try {
+            getContext().getContentResolver().releasePersistableUriPermission(tree, BOTH);
+        } catch (SecurityException e) {
+            // Android has taken it back already.
+        }
+    }
+
+    @PluginMethod
+    public void folder(PluginCall call) {
+        answer(call, this::folderInfo);
+    }
+
+    @PluginMethod
+    public void chooseFolder(PluginCall call) {
+        try {
+            startActivityForResult(call, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(BOTH | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), "folderChosen");
+        } catch (ActivityNotFoundException e) {
+            call.reject("This device cannot choose folders");
+        }
+    }
+
+    @ActivityCallback
+    private void folderChosen(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri tree = result.getData() == null ? null : result.getData().getData();
+        // Without a name, the user changed their mind.
+        if (result.getResultCode() != Activity.RESULT_OK || tree == null) {
+            call.resolve();
+            return;
+        }
+        answer(call, () -> {
+            Uri before = copyFolder();
+            getContext().getContentResolver().takePersistableUriPermission(tree, BOTH);
+            kept().edit().putString("folder", tree.toString()).remove("name").apply();
+            if (!tree.equals(before)) release(before);
+            return folderInfo();
+        });
+    }
+
+    @PluginMethod
+    public void forgetFolder(PluginCall call) {
+        answer(call, () -> {
+            release(copyFolder());
+            kept().edit().clear().apply();
+            return null;
+        });
+    }
+
+    @PluginMethod
+    public void copyNew(PluginCall call) {
+        answer(call, () -> {
+            Uri tree = copyFolder();
+            if (tree == null) throw new java.io.IOException("There is no folder for copies");
+            Uri file = DocumentsContract.createDocument(getContext().getContentResolver(), inside(tree), "application/zip", call.getString("name", "Topaz.zip"));
+            OutputStream out = file == null ? null : getContext().getContentResolver().openOutputStream(file, "w");
+            if (out == null) throw new java.io.IOException("The file could not be opened");
+            synchronized (saving) {
+                saving.put(++count, new Saving(file, out));
+                return new JSObject().put("id", count).put("place", file.toString());
+            }
+        });
+    }
+
+    /** A file in the chosen folder. The page can ask for nothing else. */
+    private Uri copyAt(PluginCall call) throws java.io.IOException {
+        Uri file = Uri.parse(call.getString("place", ""));
+        Uri tree = copyFolder();
+        if (tree == null || !file.toString().startsWith(tree + "/document/")) throw new java.io.IOException("This file is not in the folder for copies");
+        return file;
+    }
+
+    @PluginMethod
+    public void copySize(PluginCall call) {
+        answer(call, () -> {
+            String size = about(copyAt(call), DocumentsContract.Document.COLUMN_SIZE);
+            return new JSObject().put("size", size == null ? -1 : Long.parseLong(size));
+        });
+    }
+
+    @PluginMethod
+    public void copyDelete(PluginCall call) {
+        answer(call, () -> {
+            DocumentsContract.deleteDocument(getContext().getContentResolver(), copyAt(call));
             return null;
         });
     }

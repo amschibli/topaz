@@ -31,6 +31,7 @@ const disk = java.disk
 const saved = []
 const opened = []
 let slow = null
+let folder = null
 const at = path => join(notes, path)
 const calls = {
   stat: o => disk.stat(o.path),
@@ -44,6 +45,10 @@ const calls = {
   saveMore: o => { saved[o.id].data.push(Buffer.from(o.data, 'base64')) },
   saveEnd: o => { saved[o.id].ok = o.ok },
   open: o => { opened.push(o.path) },
+  folder: () => folder ?? {}, chooseFolder: () => (folder = { name: 'Copies', ok: true }), forgetFolder: () => { folder = null },
+  copyNew: o => { saved.push({ ...o, copy: true, data: [], ok: null }); return { id: saved.length - 1, place: String(saved.length - 1) } },
+  copySize: o => ({ size: Buffer.concat(saved[o.place].data).length }),
+  copyDelete: o => { saved[o.place].copy = false },
 }
 async function onNative(message) {
   const { callbackId, pluginId, methodName, options } = JSON.parse(message)
@@ -201,6 +206,7 @@ try {
     await page.getByRole('button', { name: 'Settings' }).first().click()
     await page.getByRole('button', { name: 'Sync', exact: true }).click()
     await page.getByText('The notes are only in this app.').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Copy now' }).count(), 0)
     await picture(page, '5-sync')
     await page.getByRole('button', { name: 'AI', exact: true }).click()
     await page.getByText('This is a first test version').waitFor()
@@ -214,6 +220,45 @@ try {
     const zip = Buffer.concat(saved.at(-1).data)
     assert.equal(zip.subarray(0, 2).toString(), 'PK')
     assert.ok(zip.includes('From outside.md'))
+  })
+  await step('puts a copy into a folder of the user, and brings notes back from it', async () => {
+    const copies = () => saved.filter(s => s.copy && s.ok)
+    const settings = async () => {
+      await page.goto(address + '/#home')
+      await page.getByRole('button', { name: 'Settings' }).first().click()
+      await page.getByRole('button', { name: 'Sync', exact: true }).click()
+    }
+    await settings()
+    await page.getByRole('button', { name: 'Choose a folder…' }).click()
+    await page.getByText('The copy is written.').waitFor()
+    assert.equal(copies().length, 1)
+    assert.match(copies()[0].name, /^Topaz \d{4}-\d\d-\d\d \d\d\.\d\d\.zip$/)
+    await picture(page, '5-copies')
+    const zip = Buffer.concat(copies()[0].data)
+    const before = textOf('From outside.md')
+    // A day later it does so by itself, if something has changed.
+    await page.keyboard.press('Escape')
+    rmSync(at('From outside.md'))
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('topaz-copies')); s.copies[0].at -= 86_400_000; localStorage.setItem('topaz-copies', JSON.stringify(s)) })
+    await page.reload()
+    await until('the next copy', () => copies().length === 2, 20_000)
+    assert.ok(!Buffer.concat(copies()[1].data).includes('From outside.md'))
+    // What was lost comes back, and what is there stays as it is.
+    const others = files().filter(f => f !== 'From outside.md').map(f => [f, readFileSync(at(f)).toString('base64')])
+    await settings()
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Bring back from ZIP…' }).click()
+    await (await chooser).setFiles({ name: 'copy.zip', mimeType: 'application/zip', buffer: zip })
+    await until('the note is back', () => textOf('From outside.md') === before && before !== '')
+    for (const [f, data] of others) assert.equal(readFileSync(at(f)).toString('base64'), data, f)
+    // The folder is gone, for example with its card.
+    folder = { name: 'Copies', ok: false }
+    await settings()
+    await page.getByText('Topaz can no longer write into the folder “Copies”. Choose it again.').waitFor()
+    await page.getByRole('button', { name: 'No more copies' }).click()
+    await page.getByText('The notes are only in this app.').waitFor()
+    assert.equal(folder, null)
+    await page.keyboard.press('Escape')
   })
   await step('saves a folder as a Word file, and offers no PDF, which an app cannot print', async () => {
     await page.locator('aside button.folder', { hasText: 'School' }).click({ button: 'right' })

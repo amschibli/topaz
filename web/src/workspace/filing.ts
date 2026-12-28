@@ -15,7 +15,7 @@ import { scratchPath } from '../scratch.ts'
 import { isPhone } from '../screen.ts'
 import { settings } from '../settings/store.ts'
 import { close, existing } from '../tabs.ts'
-import { cleanPath, isHidden, noteText, pick, type Upload } from '../upload.ts'
+import { cleanPath, isHidden, noteText, pick, pickZip, type Upload } from '../upload.ts'
 import { pathFromHash } from './address.ts'
 import { errorText, MAX_FILE, type Desk } from './desk.ts'
 
@@ -162,11 +162,11 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     })
   }
   /** Files and folders from this device. What is there already stays as it is. */
-  const addFiles = async ({ files, folders }: Upload, folder: string) => {
+  const addFiles = async ({ files, folders, exact }: Upload, folder: string) => {
     if (!files.length && !folders.length) return
     const stamp = formatDate(new Date(), 'YYYYMMDDHHmmss')
-    const place = (path: string) => [folder, cleanPath(path, stamp)].filter(Boolean).join('/')
-    const whole = folders.length > 0 || files.some(f => f.path.includes('/'))
+    const place = (path: string) => [folder, exact ? path : cleanPath(path, stamp)].filter(Boolean).join('/')
+    const whole = exact || folders.length > 0 || files.some(f => f.path.includes('/'))
     const wanted = files.filter(f => !whole || !isHidden(f.path))
     let [added, there, hidden] = [0, 0, files.length - wanted.length]
     const problems: string[] = []
@@ -196,7 +196,7 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
       if (texts.length >= 200) flush()
     }
     flush()
-    if (whole && added) setReveal(place((folders[0] ?? files.find(f => f.path.includes('/'))!.path).split('/')[0]!))
+    if (whole && added && !exact) setReveal(place((folders[0] ?? files.find(f => f.path.includes('/'))!.path).split('/')[0]!))
     const single = files.length === 1 && !whole
     setNotice({ text: [
       single && problems.length ? '' : added === 1 && single ? t`Added “${files[0]!.file.name}” to “${shownFolder(folder)}”.` : t`Added ${added} files to “${shownFolder(folder)}”.`,
@@ -206,6 +206,13 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
       problems[0],
     ].filter(Boolean).join(' ') })
   }
+  /** Brings back what is in a ZIP file with notes. What is there already stays as it is. */
+  const restoreZip = () => void pickZip().then(async file => {
+    if (!file) return
+    setNotice({ text: t`Reading the ZIP file…` })
+    const { readZip } = await import('../restore.ts')
+    await addFiles(await readZip(file), '')
+  }).catch(e => setNotice({ text: errorText(e) }))
   const otherFolders = (without?: string) => allFolders(vault).filter(f => without === undefined || (f !== without && !isInside(f, without))).sort((a, b) => a.localeCompare(b))
   const fileActions: FileActions = {
     inNextcloud: inNextcloud ? path => window.open(nextcloudLink(path), '_blank', 'noopener') : null,
@@ -266,5 +273,5 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     setNotice({ text: t`Linked in “${nameOf(m.path)}”.`, action: { label: t`Undo`, run: () => vault.update(m.path, t => (t === now ? before : t)) } })
   }
 
-  return { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink }
+  return { restoreZip, follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink }
 }

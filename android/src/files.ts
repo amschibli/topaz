@@ -1,6 +1,6 @@
 import { registerPlugin } from '@capacitor/core'
 import { NOTES } from './messages.ts'
-import { DiskError, type Disk, type Stat } from './node/disk.ts'
+import { DiskError, PIECE, type Disk, type Stat } from './node/disk.ts'
 
 /** The part of the program that is written for Android (FilesPlugin.java). Paths begin in the folder of the notes. */
 interface Files {
@@ -19,6 +19,15 @@ interface Files {
   saveEnd(o: { id: number; ok: boolean }): Promise<void>
   /** Shows a file of the notes in another app. */
   open(o: { path: string }): Promise<void>
+  /** The folder for copies. Without a name if there is none, or if the user changed their mind. */
+  folder(): Promise<{ name?: string; ok?: boolean }>
+  chooseFolder(): Promise<{ name?: string; ok?: boolean }>
+  forgetFolder(): Promise<void>
+  /** A new file in that folder, to be filled with saveMore and saveEnd. */
+  copyNew(o: { name: string }): Promise<{ id: number; place: string }>
+  /** -1 if nobody knows. */
+  copySize(o: { place: string }): Promise<{ size: number }>
+  copyDelete(o: { place: string }): Promise<void>
 }
 export const native = registerPlugin<Files>('Files')
 
@@ -44,4 +53,20 @@ export const deviceDisk: Disk = {
   unlink: path => native.unlink({ path: below(path) }),
   mkdir: path => native.mkdir({ path: below(path) }),
   rmdir: path => native.rmdir({ path: below(path) }),
+}
+
+/** Writes everything into an open file and closes it. Half a file goes away again, because it must not look like a whole one. Answers with its size. */
+export async function pour(from: ReadableStream<Uint8Array>, id: number): Promise<number> {
+  let bytes = 0
+  try {
+    const reader = from.getReader()
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      for (let at = 0; at < value.length; at += PIECE) await native.saveMore({ id, data: toText(value.subarray(at, at + PIECE)) })
+      bytes += value.length
+    }
+  } catch (e) { await native.saveEnd({ id, ok: false }).catch(() => {}); throw e }
+  await native.saveEnd({ id, ok: true })
+  return bytes
 }

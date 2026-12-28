@@ -1,5 +1,6 @@
 import { t } from './i18n.ts'
 import { alone, beforeClosing, desktop, phoneApp } from './desktop.ts'
+import { useCopies } from './phone/useCopies.ts'
 import type { EditorView } from '@codemirror/view'
 import { ArrowLeft, BookOpen, CloudOff, Columns2, Combine, Copy, Download, Ellipsis, EyeOff, FileDiff, FoldHorizontal, FolderInput, GalleryVerticalEnd, History as HistoryIcon, ImagePlus, LayoutTemplate, ListCollapse, Maximize2, Mic, Minimize2, NotebookPen, PanelLeft, PanelRight, PenLine, Pin, PinOff, Play, Printer, Scissors, Search, Share2, Signature, Sparkles, SquarePen, StickyNote, Trash2, UnfoldHorizontal, Waypoints, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -432,6 +433,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   useEffect(() => {
     api.backup().then(b => { const text = backupWarning(b); if (text) setNotice({ text, action: { label: t`Settings`, run: () => setSettingsAt('sync') } }) }, () => { /* offline */ })
   }, [])
+  useCopies(vault, !prefs.welcome, text => setNotice({ text, action: { label: t`Set up`, run: () => setSettingsAt('sync') } }))
   const settingsMissing = () => setNotice({ text: settingsError ? t`The settings of your vault could not be loaded: ${settingsError}` : t`The settings of your vault are still loading. Try again in a moment.` })
 
   /** The buttons of the simple mode. */
@@ -579,7 +581,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
   const { duplicate, askSplit, split, askMerge, merge } = reshaping(desk, { setSplitting, setMerging })
-  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, askBook: folder => setBinding({ title: nameOf(folder), paths: notesIn(vault.notes.keys(), folder) }), offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
+  const { restoreZip, follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, askBook: folder => setBinding({ title: nameOf(folder), paths: notesIn(vault.notes.keys(), folder) }), offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
   const followNow = useRef(follow)
   followNow.current = follow
   const cardsIn = (path: string, text: string) => (cardSettings.settings && !cardSettings.problem ? parseNote(path, text, cardSettings.settings) : [])
@@ -1022,6 +1024,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'deleted', name: t`Deleted notes and files`, run: () => setDeletedOpen(true) },
     { id: 'cleanup', name: t`Clean up: broken links, unused files and more`, run: go('#cleanup') },
     { id: 'export', name: t`Download all notes as ZIP`, run: () => void exportZip() },
+    { id: 'restore-zip', name: t`Bring back notes from a ZIP file…`, run: restoreZip },
     { id: 'random', name: t`Open a random note`, run: () => { const all = [...vault.notes.keys()]; if (all.length) open(all[Math.floor(Math.random() * all.length)]!) } },
     { id: 'new-folder', name: t`New folder`, run: () => newFolder() },
     { id: 'new-board', name: t`New Kanban board`, run: newBoard },
@@ -1293,7 +1296,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         onOpen={path => { if (isPicture(path)) return setShowText({ path }); if (isPhone()) setAssistant(false); open(path) }} />}</Crash>
       {settingsAt !== null && <SettingsWindow vault={vault} meaning={meaning} texts={texts} offline={offlineFiles} dbName={dbName} section={settingsAt || null} onSection={id => setSettingsAt(id ?? '')} commands={commands} username={username}
         sync={{ status, failed: s.kind === 'error', address, notes: vault.notes.size, files: vault.files.size }}
-        onSyncNow={() => void vault.sync(true, true)} onDownloadAgain={() => { setSettingsAt(null); void downloadAgain() }} onDeleted={() => { setSettingsAt(null); setDeletedOpen(true) }} onExport={() => { setSettingsAt(null); void exportZip() }} onCleanup={() => { setSettingsAt(null); location.hash = '#cleanup' }} onChangeVault={onChangeVault}
+        onSyncNow={() => void vault.sync(true, true)} onDownloadAgain={() => { setSettingsAt(null); void downloadAgain() }} onDeleted={() => { setSettingsAt(null); setDeletedOpen(true) }} onExport={() => { setSettingsAt(null); void exportZip() }} onRestore={() => { setSettingsAt(null); restoreZip() }} onCleanup={() => { setSettingsAt(null); location.hash = '#cleanup' }} onChangeVault={onChangeVault}
         onLogout={() => { setSettingsAt(null); void logout() }} onClose={() => setSettingsAt(null)} />}
       {sharing && <ShareDialog vault={vault} path={sharing} onClose={() => setSharing(null)} />}
       {versionsOf && <History vault={vault} path={versionsOf} onRestore={text => restoreVersion(versionsOf, text)} onClose={() => setVersionsOf(null)} />}
@@ -1303,7 +1306,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         onPick={(title, paths, run) => setPicking({ title, paths, run })} onOpen={path => open(path)} onAiSettings={() => { setObjectives(null); setSettingsAt('ai') }} onClose={() => setObjectives(null)} />}
       {planning && <CalendarDialogs key={planning.kind} what={planning} dbName={dbName} tasks={allTasks} onChange={setPlanning} onNotice={setNotice} onClose={() => setPlanning(p => (p === planning ? null : p))} />}
       {newCard && cardSettings.settings && <NewCardDialog path={newCard.path} front={newCard.front} settings={cardSettings.settings} onClose={() => setNewCard(null)} text={() => vault.notes.get(newCard.path)?.text ?? ''} onChange={text => changeNote(newCard.path, () => text)} />}
-      {prefs.welcome && !clip && <Welcome onClose={() => settings.set('welcome', false)} />}
+      {prefs.welcome && !clip && <Welcome onRestore={restoreZip} onClose={() => settings.set('welcome', false)} />}
       {deciding && <OutboxDialog onClose={() => setDeciding(false)} />}
       {reviewing && vaultSettings && <WeekReview vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} expiries={expiries} today={localDay} onOpen={path => open(path)} onClose={() => setReviewing(false)} />}
       {minutes && <MinutesDialog vault={vault} path={minutes} today={localDay} silent={prefs.transcribeAi ? silentRecordings(minutes) : []} onWriteOut={files => { setMinutes(null); setWriteOut({ note: minutes, files }) }}

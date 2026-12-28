@@ -40,6 +40,8 @@ import { AreasPart } from './AreasPart.tsx'
 import { ACCENTS, DEFAULTS, fewSections, sectionsFor, type Group, type Item, type Settings, type SectionId } from './schema.ts'
 import { settings, useSettings } from './store.ts'
 import { problemOf } from '../problem.ts'
+import { Copies } from '../phone/Copies.tsx'
+import { copyPlace } from '../phone/copies.ts'
 
 const ICONS: Record<SectionId, LucideIcon> = { areas: LayoutGrid, reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, connect: Plug, plugins: Puzzle, sync: RefreshCw, keys: Keyboard, account: CircleUser }
 export interface SyncInfo { status: string; failed: boolean; address: string; notes: number; files: number }
@@ -58,6 +60,7 @@ interface Props {
   onDownloadAgain: () => void
   onDeleted: () => void
   onExport: () => void
+  onRestore: () => void
   onCleanup: () => void
   onChangeVault?: () => void
   onLogout: () => void
@@ -120,6 +123,7 @@ export function SettingsWindow(p: Props) {
             <>
               {current.id === 'ai' && <section><h3>{t`Provider`}</h3><AiProvider /></section>}
               {current.id === 'reminders' && <ReminderDevice dbName={p.dbName} />}
+              {current.id === 'sync' && copyPlace() && <Copies vault={p.vault} />}
               {current.id === 'sync' && <SyncPart {...p} />}
               {current.id === 'sync' && !phoneApp && <OfflinePart vault={p.vault} files={p.offline} />}
               {current.groups.map(g => (
@@ -203,7 +207,7 @@ function Text({ id, value, placeholder, long, onSet, about }: { id: string; valu
     : <input key={value} type="text" autoCapitalize="none" {...props} onBlur={e => save(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
 }
 
-function SyncPart({ sync, onSyncNow, onDownloadAgain, onDeleted, onExport, onCleanup, onChangeVault }: Props) {
+function SyncPart({ sync, onSyncNow, onDownloadAgain, onDeleted, onExport, onRestore, onCleanup, onChangeVault }: Props) {
   const [folder, setFolder] = useState('')
   useEffect(() => { void desktop?.folder().then(setFolder) }, [])
   return (
@@ -219,11 +223,11 @@ function SyncPart({ sync, onSyncNow, onDownloadAgain, onDeleted, onExport, onCle
         {desktop && isLocal(sync.address) && <button onClick={() => void desktop!.openFolder()}>{t`Open the folder`}</button>}
         <button onClick={onDownloadAgain}>{t`Download everything again`}</button>
         <button onClick={onExport}>{t`Download as ZIP`}</button>
+        <button onClick={onRestore}>{t`Bring back from ZIP…`}</button>
         <button onClick={onDeleted}>{t`Deleted notes and files`}</button>
         <button onClick={onCleanup}>{t`Clean up`}</button>
         {onChangeVault && !phoneApp && <button onClick={onChangeVault}>{t`Connect another vault`}</button>}
       </div>
-      {phoneApp && <p className="notice-text"><b>{t`The notes are only in this app.`}</b> {t`Whoever deletes the app also deletes the notes. Download them as ZIP from time to time, and keep the file somewhere else.`}</p>}
     </section>
   )
 }

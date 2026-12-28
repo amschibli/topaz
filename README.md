@@ -87,7 +87,7 @@ set up an [encrypted copy in another place](#encrypted-copy-in-another-place). C
 
 **For your phone,** follow [docs/phone.md](docs/phone.md), also without a domain of your own.
 
-**An app for Android** that needs no server is there as a test version, only for notes that you can lose: [docs/android.md](docs/android.md).
+**An app for Android** that needs no server is there as a test version. It keeps the notes on the device and can copy them into a folder every day: [docs/android.md](docs/android.md).
 
 For other devices, Topaz needs a name with HTTPS. **[docs/install.md](docs/install.md)** has examples for nginx, Caddy, Traefik and Nginx Proxy Manager, and other
 ways to install it: on a server over SSH, without Docker, or only the image. It also describes updates and all settings of the server.
@@ -182,6 +182,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   they are not in the backup or the ZIP. If you keep no old versions of notes, Topaz keeps no deleted files either.
 - **Download as ZIP** (Settings → Sync) saves all notes and files as they are in the vault, up to 4 GB. Hidden folders
   are left out.
+  **Bring back from ZIP…** adds what is missing from such a file. What is there already stays as it is.
 - **Two notes side by side** (Alt+B, or the button above a note): for example a runbook on the left and your log on the right. Drag the line
   between them. Ctrl+click on a note in the sidebar opens it in a **tab**; in the list of Ctrl+P, Ctrl+Enter does that and Alt+Enter
   opens it beside. Tabs and halves are kept per device. A phone shows one note at a time.

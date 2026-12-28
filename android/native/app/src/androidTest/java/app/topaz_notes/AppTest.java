@@ -70,6 +70,10 @@ public class AppTest {
             Files.write(new File(notes, "p.svg").toPath(), "<svg xmlns='http://www.w3.org/2000/svg' width='7' height='5'/>".getBytes(StandardCharsets.UTF_8));
             assertEquals("7", later(app, "const i = new Image(); i.src = '/api/attachment?path=p.svg'; await i.decode(); return i.naturalWidth"));
             assertEquals("404", later(app, "return (await fetch('/api/attachment?path=none.png')).status"));
+            // No folder for copies was chosen yet, and nothing is written without one.
+            assertEquals("null", later(app, "return await window.topazCopies.folder()"));
+            assertTrue(later(app, "return await window.topazCopies.write('a.zip', () => {})").contains("There is no folder for copies"));
+            assertTrue(later(app, "return await window.topazCopies.remove('content://other/document/1')").contains("not in the folder"));
             // Nothing outside can be reached.
             assertTrue(later(app, "return (await fetch('https://example.org/')).status").startsWith("failed"));
         }

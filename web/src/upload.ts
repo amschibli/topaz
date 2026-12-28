@@ -3,7 +3,7 @@ import { fileName } from './capture.ts'
 
 /** `path` starts with the folder that was chosen, if there was one. */
 export interface Incoming { path: string; file: File }
-export interface Upload { files: Incoming[]; /** Also the empty ones. */ folders: string[] }
+export interface Upload { files: Incoming[]; /** Also the empty ones. */ folders: string[]; /** From a copy of a vault: the names stay as they are. */ exact?: boolean }
 
 /** Phones and older browsers may only offer single files. */
 export const canPickFolders = () => 'webkitdirectory' in HTMLInputElement.prototype
@@ -21,6 +21,21 @@ export function pick(what: 'files' | 'folder'): Promise<Upload> {
   if (what === 'folder') input.webkitdirectory = true
   return new Promise(resolve => {
     const done = () => { const files = uploadOf(input.files ?? []); input.remove(); resolve(files) }
+    input.addEventListener('change', done, { once: true })
+    input.addEventListener('cancel', done, { once: true })
+    input.click()
+  })
+}
+
+/** One ZIP file. Has to be called by a click. */
+export function pickZip(): Promise<File | null> {
+  picker?.remove()
+  const input = picker = document.body.appendChild(document.createElement('input'))
+  input.type = 'file'
+  input.accept = '.zip,application/zip'
+  input.hidden = true
+  return new Promise(resolve => {
+    const done = () => { const file = input.files?.[0] ?? null; input.remove(); resolve(file) }
     input.addEventListener('change', done, { once: true })
     input.addEventListener('cancel', done, { once: true })
     input.click()

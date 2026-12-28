@@ -3,6 +3,7 @@ import { isExamStart, isPlan, type ExamStart, type Plan } from '../learn/plans.t
 import { anyOn, type Area, type Part } from './areas.ts'
 import type { NoteKind } from '../calendar/lessons.ts'
 import { COLORINGS, type Coloring } from '../graphColors.ts'
+import { phoneApp } from '../desktop.ts'
 import { t } from '../i18n.ts'
 import { isHoliday, type Holiday } from '../reminders/quiet.ts'
 import { isSavedSearch, type SavedSearch } from '../queries.ts'
@@ -447,7 +448,7 @@ export function sectionsFor(s: Settings, hasPlugins = false): (Section & { more:
 }
 /** What the simple mode shows. The rest is behind “Show more settings”. */
 const FEW = new Set<Key>(['language', 'theme', 'accent', 'uiSize', 'textSize', 'spellcheck', 'weekStart', 'newCards', 'cardSize', 'goalKind', 'goalCards', 'goalMinutes', 'remindTime', 'remindCards', 'remindEvents'])
-const ALONE: SectionId[] = ['areas', 'calendar', 'account']
+const ALONE: SectionId[] = ['areas', 'calendar', 'account', ...(phoneApp ? ['sync' as const] : [])]
 export const fewSections = (all: ReturnType<typeof sectionsFor>) => all.map(x => ({ ...x, more: [], groups: x.groups.map(g => ({ ...g, items: g.items.filter(i => FEW.has(i.key)) })).filter(g => g.items.length) })).filter(x => x.groups.length || ALONE.includes(x.id))
 export const ITEMS = SECTIONS.flatMap(s => s.groups.flatMap(g => g.items))
 export const DEVICE_KEYS = new Set<string>(ITEMS.filter(i => i.device).map(i => i.key))
