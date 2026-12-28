@@ -726,7 +726,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     window.addEventListener('online', poll)
     window.addEventListener('hashchange', onHash)
     window.addEventListener('beforeunload', unload)
-    if (desktop) beforeClosing(async () => { await vault.persist(); await vault.sync(false); await syncReviews(dbName) })
+    // The last time is for what the sync has changed. Otherwise the program would say that something is not saved.
+    if (desktop) beforeClosing(async () => { await vault.persist(); await vault.sync(false); await syncReviews(dbName); await vault.persist() })
     document.addEventListener('visibilitychange', visibility)
     onUpdateReady(apply => setUpdateReady(() => apply))
     return () => {
