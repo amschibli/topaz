@@ -1538,7 +1538,7 @@ export const de: Record<string, string> = {
   'Tools': 'Werkzeuge',
   'Own tools': 'Eigene Werkzeuge',
   'Tool: {0}': 'Werkzeug: {0}',
-  'script webhook service n8n command mcp server tools for the ai': 'skript webhook dienst n8n befehl mcp server werkzeuge für die ki',
+  'plugin own tools script webhook service n8n command mcp server tools for the ai': 'plugin eigene werkzeuge skript webhook dienst n8n befehl mcp server werkzeuge für die ki',
   'Ask me first': 'Zuerst fragen',
   'Always allow': 'Immer erlauben',
   'Off': 'Aus',
@@ -2381,8 +2381,6 @@ export const de: Record<string, string> = {
   "Reminds you of notes that get old, and of certificates, domains and contracts that run out.": "Erinnert dich an Notizen, die veralten, und an Zertifikate, Domains und Verträge, die ablaufen.",
   "Those from GitHub, GitLab and Forgejo, beside your tasks.": "Die von GitHub, GitLab und Forgejo, neben deinen Aufgaben.",
   "Mails become notes or tasks. As long as this is off, Topaz fetches none.": "Aus Mails werden Notizen oder Aufgaben. Solange das aus ist, holt Topaz keine ab.",
-  "Own tools and plugins": "Eigene Werkzeuge und Plugins",
-  "Extensions and scripts for people who write programs.": "Erweiterungen und Skripte für alle, die programmieren.",
   "School and studies": "Schule und Studium",
   "Flashcards, exams and notes for lessons": "Karteikarten, Prüfungen und Notizen für Lektionen",
   "IT and work": "IT und Arbeit",
@@ -2415,6 +2413,9 @@ export const de: Record<string, string> = {
   "Review {0}": "{0} wiederholen",
   "Import and export": "Import und Export",
   "Import and export…": "Import und Export…",
+  "Extensions": "Erweiterungen",
+  "Plugins, scripts of your own, and tools for the AI.": "Plugins, eigene Skripte und Werkzeuge für die KI.",
+  "There are three ways to make Topaz do more: plugins that others have written, scripts of your own, and tools that the AI may use.": "Topaz lässt sich auf drei Arten erweitern: mit Plugins von anderen, mit eigenen Skripten und mit Werkzeugen, die die KI benutzen darf.",
 }
 
 /** Messages of the server, which only knows English. */

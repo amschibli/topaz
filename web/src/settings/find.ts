@@ -9,7 +9,7 @@ const EXTRA: Record<string, string> = {
   calendar: t`calendar account school work CalDAV link ICS Outlook reminder before events minutes`,
   notes: t`web page clipper bookmark button save article`, reminders: t`quiet night weekend holidays notifications push`,
   connect: t`languagetool grammar spelling style dictionary nextcloud onlyoffice office issues github gitlab forgejo gitea mail imap tasks caldav`,
-  tools: t`script webhook service n8n command mcp server tools for the ai`,
+  plugins: t`plugin own tools script webhook service n8n command mcp server tools for the ai`,
   ai: t`provider model api key claude openai ollama search by meaning embeddings`, sync: t`offline files images folders vault address nextcloud download again status zip export backup encrypted copy passphrase deleted notes trash restore`,
   keys: t`keyboard shortcuts keys`, account: t`password log out devices username reset passkey fingerprint access token script server shared link`,
 }

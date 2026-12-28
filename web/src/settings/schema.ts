@@ -209,7 +209,7 @@ export type Item = {
   | { type: 'toggle' | 'accent' }
   | { type: 'text' | 'long'; placeholder?: string }
 )
-export type SectionId = 'appearance' | 'areas' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'connect' | 'tools' | 'plugins' | 'sync' | 'keys' | 'account'
+export type SectionId = 'appearance' | 'areas' | 'editor' | 'notes' | 'calendar' | 'cards' | 'reminders' | 'ai' | 'connect' | 'plugins' | 'sync' | 'keys' | 'account'
 export interface Group { title: string; note?: string; items: Item[]; /** Shown if one of these is on. */ area?: Area | Area[] }
 export interface Section { id: SectionId; title: string; groups: Group[]; area?: Area }
 
@@ -424,8 +424,7 @@ export const SECTIONS: Section[] = [
       { key: 'mailFolder', label: t`Folder for mails`, hint: t`Notes made from mails go here. You connect a mailbox further below.`, type: 'text', placeholder: 'Mail' },
     ] },
   ] },
-  { id: 'tools', title: t`Own tools`, area: 'tools', groups: [] },
-  { id: 'plugins', title: t`Plugins`, area: 'tools', groups: [] },
+  { id: 'plugins', title: t`Extensions`, area: 'tools', groups: [] },
   { id: 'sync', title: t`Sync`, groups: [
     { title: t`Updates`, items: [
       { key: 'pollSeconds', advanced: true, label: t`Look for changes`, type: 'select', options: [['15', t`Every 15 seconds`], ['30', t`Every 30 seconds`], ['60', t`Every minute`], ['300', t`Every 5 minutes`]], device: true },

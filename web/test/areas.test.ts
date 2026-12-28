@@ -10,7 +10,7 @@ const S: Settings = { ...DEFAULTS, grammarUrl: 'http://example.com', ownFolders:
 describe('areas', () => {
   it('changes nothing for those who never chose', () => {
     expect(withAreas(S)).toBe(S)
-    expect(sectionsFor(S).map(x => x.id)).toContain('tools')
+    expect(sectionsFor(S).map(x => x.id)).toContain('plugins')
     // Each setting is there once, whether simple or advanced.
     const all = { ...S, newNotePlace: 'folder', goalKind: 'cards' } as Settings
     const shown = (s: Settings) => sectionsFor(s).flatMap(x => [...x.groups, ...x.more]).flatMap(g => g.items.map(i => i.key))
@@ -21,7 +21,7 @@ describe('areas', () => {
   it('hides what is off, and reminds of nothing from it', () => {
     const off = { ...S, areasOff: [...ALL_AREAS] }
     const ids = sectionsFor(off).map(x => x.id)
-    for (const id of ['cards', 'tools', 'plugins']) expect(ids).not.toContain(id)
+    for (const id of ['cards', 'plugins']) expect(ids).not.toContain(id)
     expect(sectionsFor(off, true).map(x => x.id)).toContain('plugins')
     expect(withAreas(off)).toMatchObject({ remindCards: false, remindExams: false, remindLessons: false, remindExpiry: false, checkMonths: '0', goalKind: 'off' })
     for (const id of ['review', 'learn', 'graph', 'runbook', 'own-tool-x']) expect(commandOn(off, id)).toBe(false)

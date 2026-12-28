@@ -1,6 +1,6 @@
 # Your own tools
 
-There are two ways to connect something that you have written. Both are in **Settings → Own tools**.
+There are two ways to connect something that you have written. Both are in **Settings → Extensions**.
 
 | | A script or service | A tool for the AI |
 | --- | --- | --- |

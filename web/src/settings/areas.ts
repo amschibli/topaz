@@ -12,7 +12,7 @@ export const AREAS: Record<Area, [name: string, about: string]> = {
   upkeep: [t`Checks and expiry dates`, t`Reminds you of notes that get old, and of certificates, domains and contracts that run out.`],
   issues: [t`Issues`, t`Those from GitHub, GitLab and Forgejo, beside your tasks.`],
   mail: [t`Mail`, t`Mails become notes or tasks. As long as this is off, Topaz fetches none.`],
-  tools: [t`Own tools and plugins`, t`Extensions and scripts for people who write programs.`],
+  tools: [t`Extensions`, t`Plugins, scripts of your own, and tools for the AI.`],
 }
 export const ALL_AREAS = Object.keys(AREAS) as Area[]
 /** Ready-made choices, with what they switch off. */

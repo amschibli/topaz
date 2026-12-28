@@ -1213,7 +1213,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {reviewing && vaultSettings && <WeekReview vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} expiries={expiries} today={localDay} onOpen={path => open(path)} onClose={() => setReviewing(false)} />}
       {minutes && <MinutesDialog vault={vault} path={minutes} today={localDay} silent={prefs.transcribeAi ? silentRecordings(minutes) : []} onWriteOut={files => { setMinutes(null); setWriteOut({ note: minutes, files }) }}
         onInsert={m => { changeNote(minutes, text => withMinutes(text, m, prefs.myNames)); if (openPath !== minutes) open(minutes) }} onAiSettings={() => { setMinutes(null); setSettingsAt('ai') }} onClose={() => setMinutes(null)} />}
-      {tooling && <RunTool tools={ownTools} start={tooling.tool} source={tooling.source} onSettings={() => { setTooling(null); setSettingsAt('tools') }} onClose={() => setTooling(null)}
+      {tooling && <RunTool tools={ownTools} start={tooling.tool} source={tooling.source} onSettings={() => { setTooling(null); setSettingsAt('plugins') }} onClose={() => setTooling(null)}
         onPlace={(how, text) => {
           const { path, spot } = tooling.source
           const v = path && views.current.get(path)

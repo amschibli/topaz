@@ -1482,8 +1482,8 @@ The disk is small.
     const open = async () => { await rail('Settings').click(); await page.locator('.settings-list').getByRole('button', { name: 'Areas' }).click() }
     await open()
     await area('Graph').uncheck()
-    await area('Own tools and plugins').uncheck()
-    assert.equal(await page.locator('.settings-list').getByRole('button', { name: 'Own tools' }).count(), 0)
+    await area('Extensions').uncheck()
+    assert.equal(await page.locator('.settings-list').getByRole('button', { name: 'Extensions' }).count(), 0)
     await shot('pc-areas')
     await page.keyboard.press('Escape')
     assert.equal(await rail('Graph').count(), 0)
@@ -2503,7 +2503,7 @@ The disk is small.
   })
   const ownTools = async () => {
     await rail('Settings').click()
-    await page.locator('.settings-list').getByRole('button', { name: 'Own tools' }).click()
+    await page.locator('.settings-list').getByRole('button', { name: 'Extensions' }).click()
   }
   const removeOwn = async name => {
     page.once('dialog', d => d.accept())
@@ -2690,7 +2690,7 @@ The disk is small.
   await step('PC: plugins, and what a bad one cannot do', async () => {
     const panel = page.locator('.plugin-panel')
     const head = (name, more = {}) => `/* topaz-plugin\n${JSON.stringify({ id: name, name, version: '1', ...more })}\n*/\n`
-    const plugins = async () => { await rail('Settings').click(); await page.locator('.settings-list').getByRole('button', { name: 'Plugins' }).click() }
+    const plugins = async () => { await rail('Settings').click(); await page.locator('.settings-list').getByRole('button', { name: 'Extensions' }).click() }
     const install = async code => {
       await page.getByLabel('File of the plugin').setInputFiles({ name: 'plugin.js', mimeType: 'text/javascript', buffer: Buffer.from(code) })
       await page.getByRole('button', { name: 'Allow and install' }).click()

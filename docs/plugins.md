@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin adds commands, a panel or themes to Topaz. It is one JavaScript file. Install it in **Settings → Plugins → Install from a file**. It is then on all devices that use
+A plugin adds commands, a panel or themes to Topaz. It is one JavaScript file. Install it in **Settings → Extensions → Install from a file**. It is then on all devices that use
 the same Topaz, and you can switch it off there. Three examples are in [`examples/plugins`](../examples/plugins).
 
 Plugins for Obsidian do not work in Topaz. To connect a script that runs on a server, see [Your own tools](own-tools.md).
@@ -123,4 +123,4 @@ topaz.panel.show([
 ])
 ```
 
-Mistakes in a plugin are shown under its name in **Settings → Plugins**. The plugin is loaded from the server when Topaz starts, so without a connection at the start there are none.
+Mistakes in a plugin are shown under its name in **Settings → Extensions**. The plugin is loaded from the server when Topaz starts, so without a connection at the start there are none.

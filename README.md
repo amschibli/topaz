@@ -180,7 +180,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 - **Two notes side by side** (Alt+B, or the button above a note): for example a runbook on the left and your log on the right. Drag the line
   between them. Ctrl+click on a note in the sidebar opens it in a **tab**; in the list of Ctrl+P, Ctrl+Enter does that and Alt+Enter
   opens it beside. Tabs and halves are kept per device. A phone shows one note at a time.
-- **Areas** (Settings → Areas) switch off what you do not need: flashcards, learning, graph, meetings, runbooks, checks and expiry dates, issues, mail, own tools and plugins.
+- **Areas** (Settings → Areas) switch off what you do not need: flashcards, learning, graph, meetings, runbooks, checks and expiry dates, issues, mail and extensions.
   They then disappear from the navigation, the menus, the commands and the settings. Nothing is deleted. Mails are not fetched and nothing is reminded of while their area is off.
 - **Settings** (Ctrl+,) covers look, editor, notes, calendar, flashcards, AI, sync, shortcuts and account. They are stored in your
   account, so all devices share them. Sizes, spacing and the start page are kept per device and marked as such. What few people change
@@ -486,7 +486,7 @@ Mails in one folder of your mailbox become notes, with their attachments. Make a
 
 ## Your own tools
 
-Settings → **Own tools** connects what you have written yourself. [docs/own-tools.md](docs/own-tools.md) explains both ways, with an example.
+Settings → **Extensions** connects what you have written yourself. [docs/own-tools.md](docs/own-tools.md) explains both ways, with an example.
 
 - **Scripts and services** behind a web address (Python, Node, n8n, Node-RED…) become commands: Alt+X, Ctrl+P, **Tools** above selected text, or a key you choose. Topaz sends what you allow for each one:
   nothing, the selected text or the open note, and what you fill in. It shows the answer, and you put it into the note, make a task of it or close it.

@@ -2,7 +2,7 @@ import { ClipButton } from '../clip/ClipButton.tsx'
 import { desktop } from '../desktop.ts'
 import { TranscribePart } from '../recording/TranscribeDialog.tsx'
 import { t } from '../i18n.ts'
-import { Bell, Bot, Calendar, ChevronLeft, ChevronRight, CircleUser, FileText, GalleryVerticalEnd, Keyboard, LayoutGrid, Palette, PenLine, Plug, Puzzle, RefreshCw, Wrench, X, type LucideIcon } from 'lucide-react'
+import { Bell, Bot, Calendar, ChevronLeft, ChevronRight, CircleUser, FileText, GalleryVerticalEnd, Keyboard, LayoutGrid, Palette, PenLine, Plug, Puzzle, RefreshCw, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { api } from '../api.ts'
 import type { OfflineFiles } from '../offlineFiles.ts'
@@ -27,10 +27,8 @@ import { Passkeys } from './Passkeys.tsx'
 import { GrammarPart } from './GrammarPart.tsx'
 import { IssueAccounts } from './IssueAccounts.tsx'
 import { MailAccounts } from './MailAccounts.tsx'
-import { McpServers } from './McpServers.tsx'
 import { NextcloudTasks } from './NextcloudTasks.tsx'
 import { themesOf, usePlugins } from '../plugins/plugins.ts'
-import { OwnTools } from './OwnTools.tsx'
 import { PluginsPart } from './PluginsPart.tsx'
 import { MeaningPart } from './MeaningPart.tsx'
 import { ReadingPart } from './ReadingPart.tsx'
@@ -42,7 +40,7 @@ import { AreasPart } from './AreasPart.tsx'
 import { ACCENTS, DEFAULTS, sectionsFor, type Group, type Item, type Settings, type SectionId } from './schema.ts'
 import { settings, useSettings } from './store.ts'
 
-const ICONS: Record<SectionId, LucideIcon> = { areas: LayoutGrid, reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, connect: Plug, tools: Wrench, plugins: Puzzle, sync: RefreshCw, keys: Keyboard, account: CircleUser }
+const ICONS: Record<SectionId, LucideIcon> = { areas: LayoutGrid, reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, connect: Plug, plugins: Puzzle, sync: RefreshCw, keys: Keyboard, account: CircleUser }
 export interface SyncInfo { status: string; failed: boolean; address: string; notes: number; files: number }
 interface Props {
   vault: Vault
@@ -128,7 +126,6 @@ export function SettingsWindow(p: Props) {
               {current.id === 'ai' && <ReadingPart texts={p.texts} />}
               {current.id === 'ai' && <TranscribePart />}
               {current.id === 'connect' && <><GrammarPart s={s} /><NextcloudTasks />{isOn(s, 'issues') && <IssueAccounts />}{isOn(s, 'mail') && <MailAccounts />}</>}
-              {current.id === 'tools' && <><OwnTools /><McpServers /></>}
               {current.id === 'plugins' && <PluginsPart />}
               {current.id === 'notes' && !desktop && <ClipButton />}
               {current.id === 'calendar' && <><CalendarChoices /><CalendarAccounts /><CalendarLinks /></>}
