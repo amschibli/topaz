@@ -9,6 +9,7 @@ const WITH_NODE = [
   'removes everything when turned off, and stores texts encrypted', 'lists what is assigned in all accounts', 'keeps the secret to itself and to its server',
   'understands the part of Topaz that uses other servers',
   'is part of the backup, and still there after another choice and a restart',
+  'puts the notes of a removed account aside', 'gives a new password on the server',
 ]
 /** The tests of the server, with the replacements under it, and the app's own ones. */
 export default defineConfig({

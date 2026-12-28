@@ -1,5 +1,6 @@
 import { CalendarDays, GalleryVerticalEnd, GraduationCap, ListChecks, PenLine, Search, Settings, TerminalSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { phoneApp } from './desktop.ts'
 import { t } from './i18n.ts'
 import { isPhone } from './screen.ts'
 import { isOn, type Area } from './settings/areas.ts'
@@ -16,6 +17,9 @@ const TIPS: { icon: typeof Search; name: string; about: () => string; area?: Are
   { icon: Search, name: t`Find`, about: () => (isPhone() ? t`The search above your notes looks through all of them, also through PDF files.` : t`Ctrl+K searches all notes. Ctrl+P finds every function of Topaz by its name.`) },
   { icon: Settings, name: t`Adjust`, about: () => t`In the settings under “Areas” you switch parts of Topaz on or off at any time.` },
 ]
+
+/** The app has no calendar yet. */
+const HERE = TIPS.filter(x => !phoneApp || x.icon !== CalendarDays)
 
 /** Greets someone with a new account: first asks what they need, then says how to begin. */
 export function Welcome({ onClose }: { onClose: () => void }) {
@@ -41,7 +45,7 @@ export function Welcome({ onClose }: { onClose: () => void }) {
         <>
           <h2 id="welcome-title" ref={heading} tabIndex={-1}>{t`This is how you begin`}</h2>
           <ul className="tips">
-            {TIPS.filter(x => !x.area || isOn(s, x.area)).map(({ icon: Icon, name, about }) => <li key={name}><Icon /><div><strong>{name}</strong><p>{about()}</p></div></li>)}
+            {HERE.filter(x => !x.area || isOn(s, x.area)).map(({ icon: Icon, name, about }) => <li key={name}><Icon /><div><strong>{name}</strong><p>{about()}</p></div></li>)}
           </ul>
           <div className="actions">
             <button onClick={() => setChosen(false)}>{t`Back`}</button>
