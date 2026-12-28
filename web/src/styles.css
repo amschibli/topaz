@@ -198,6 +198,10 @@ mark { background: light-dark(#ffe9a3, #5d4c12); color: inherit; border-radius: 
 .menu summary:hover, .menu[open] summary { background: var(--hover); }
 .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; display: grid; min-width: 180px; padding: 4px; background: var(--raised); border-radius: 12px; box-shadow: var(--shadow); white-space: nowrap; }
 .menu-items button { text-align: left; padding: 8px 10px; }
+.menu-items button > .lucide { margin: 0 10px 0 0; vertical-align: -3px; color: var(--muted); }
+.menu-items .danger > .lucide { color: inherit; }
+.menu-items hr { width: calc(100% - 16px); margin: 4px 8px; border: 0; border-top: 1px solid var(--line); }
+.note-bar .menu-items { max-height: calc(100dvh - 70px); overflow-y: auto; overscroll-behavior: contain; }
 .notice { display: flex; align-items: center; gap: 8px; margin: 0 10px 8px; padding: 6px 8px 6px 14px; border-radius: 10px; background: var(--tint); }
 .notice span { margin-right: auto; }
 .empty { margin: auto; padding: 16px; }
@@ -282,6 +286,7 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; backgr
 .decks td button { font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 .deck-name { display: flex; align-items: center; }
 .no-subdecks { flex: none; width: 34px; }
+@media (pointer: coarse) { .no-subdecks { width: 44px; } }
 .deck-name .icon { flex: none; text-align: center; }
 .deck-name .icon[aria-expanded=true] > .lucide { rotate: 90deg; }
 .decks td button:disabled { font-weight: 400; opacity: 1; }
@@ -365,6 +370,7 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; backgr
 
 .run-tool form { gap: 14px; }
 .run-tool p { margin: 0; overflow-wrap: anywhere; }
+.run-tool p + .actions { margin-top: 16px; }
 .tool-list { display: grid; gap: 2px; margin: 14px 0; padding: 0; list-style: none; }
 .tool-list button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
 .tool-list .lucide { flex: none; width: 18px; height: 18px; color: var(--accent); }
@@ -455,6 +461,8 @@ label.check input { width: 18px; height: 18px; margin: 0; flex: none; }
 .ask-ai .md :is(code, pre) { background: var(--bg); }
 .md pre code { padding: 0; }
 .md table { border-collapse: collapse; display: block; overflow: auto; }
+/* A table scrolls sideways, so its words stay whole. */
+.md :is(td, th) { overflow-wrap: normal; word-break: normal; }
 .md :is(td, th) { border: 1px solid var(--line); padding: 4px 8px; }
 .md blockquote { margin-inline: 0; padding-left: 14px; border-left: 3px solid var(--accent); }
 .cloze { color: var(--muted); }
@@ -576,6 +584,12 @@ nav .tag { display: flex; justify-content: space-between; gap: 8px; }
   .md-task { width: 20px; height: 20px; }
   .note-body:has(.editor:focus-within) + .toolbar { display: flex; overflow-x: auto; border-top: 1px solid var(--line); background: var(--side); }
   .toolbar button { flex: 1 0 44px; white-space: nowrap; }
+  /* Small links in a line: the finger may miss them a little. */
+  button.link { position: relative; }
+  button.link::after { content: ''; position: absolute; inset: -9px -6px; }
+  .chip button { min-width: 38px; min-height: 36px; }
+  .chips input:not([type=radio], [type=checkbox]) { min-width: 130px; min-height: 36px; }
+  .run-bar .next-step { min-height: 40px; }
 }
 
 /* A tablet held upright: the title and the menu need the room more. Both buttons are in the list of commands, too. */
@@ -625,13 +639,21 @@ nav .tag { display: flex; justify-content: space-between; gap: 8px; }
   .workspace:not(.in-note) .note-title { padding-left: 10px; font-size: 1.2rem; }
   .phone-only { display: grid; place-items: center; }
   .menu-items .phone-only { display: block; }
-  /* The name of the note needs the room. */
-  .note-bar:has(.board-toggle) .save[data-synced=true] { display: none; }
+  /* The name of the note needs the room: the folder is above it, and the state is a dot or a cloud. */
+  .in-note .note-title { display: grid; line-height: 1.25; }
+  .note-title > span { overflow: hidden; text-overflow: ellipsis; }
+  .note-title > .muted { font-size: 0.8rem; }
+  .note-bar .save { position: relative; flex: none; margin: 0 2px; }
+  .note-bar .save > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .note-bar .save[data-synced=false]:not(:has(svg))::before { content: ''; display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .note-bar .icon.details-toggle[aria-expanded=false] { display: none; }
+  .menu-items button { min-height: 42px; }
   .desktop-only { display: none !important; }
   aside, .no-sidebar aside { display: flex; flex: 1; width: auto; max-width: none; background: var(--bg); }
   aside header { padding: 10px 12px 6px; }
   .search input[type=search] { background: var(--side); }
-  aside .new { justify-content: space-between; }
+  aside .new { gap: 6px; margin-top: 6px; }
+  aside .new button:has(span) { flex: 1 1 auto; display: flex; justify-content: center; gap: 8px; border-color: var(--line); color: var(--text); white-space: nowrap; }
   aside footer { padding-block: 0; }
   .workspace:not(.has-note) > main { position: fixed; inset: auto 0 118px; z-index: 2; background: none; }
   .workspace:not(.has-note) > main > :not(.notice) { display: none; }
@@ -757,7 +779,7 @@ summary.callout-title { cursor: pointer; }
 
 /* Tables and search in the editor */
 .cm-line.md-table { font-family: var(--mono); font-size: .88em; }
-.table-block { padding: 4px 0; white-space: normal; cursor: text; }
+.table-block { contain: inline-size; padding: 4px 0; white-space: normal; cursor: text; }
 .cm-editor .cm-panels { background: var(--side); color: var(--text); font-family: var(--ui-font); border-color: var(--line); z-index: 3; }
 .table-bar { display: flex; gap: 4px; padding: 6px 12px; overflow-x: auto; }
 .table-bar button { flex: none; padding: 5px 10px; font-size: .933rem; }
@@ -846,7 +868,7 @@ summary.callout-title { cursor: pointer; }
 .history .change { margin: 0; padding: 0; border: 0; background: none; }
 .deleted-notes { max-width: 560px; }
 .deleted-notes li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.deleted-notes li button { border-color: var(--line); }
+.deleted-notes li button { flex: none; border-color: var(--line); }
 .deleted-notes small { display: block; }
 
 /* Statistics: one series each, so the accent is enough. */
@@ -973,7 +995,12 @@ dialog form.password, dialog form.ai-provider { max-width: 420px; gap: 14px; jus
   .copy-code { opacity: 0; }
   :is(.code-box, .md-fence, .cm-content):hover .copy-code, .copy-code:focus-visible { opacity: 1; }
 }
-@media (pointer: coarse) { .copy-code { padding: 5px 12px; } }
+/* Without a mouse the button is always there, so it must not lie on the code. */
+@media (pointer: coarse) {
+  .copy-code { min-height: 28px; padding: 2px 10px; }
+  .copy-code::after { content: ''; position: absolute; inset: -8px; }
+  .code-box pre { padding-top: 40px; }
+}
 @media print { .copy-code { display: none; } }
 .cm-line.md-codeblock span { font-size: inherit; }
 :is(.md-codeblock, .md pre) {
@@ -1281,7 +1308,7 @@ aside nav .keep-search { color: var(--accent); }
 .pdf-cards form .primary { width: auto; text-align: center; }
 .pdf-cards p { margin: 6px 0 0; font-size: .867rem; }
 .pdf-cards > button { margin-top: 8px; }
-.pdf-page-field { display: flex; align-items: center; gap: 6px; }
+.pdf-page-field { white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .pdf-page-field input { padding: 3px 6px; text-align: center; box-sizing: content-box; }
 .pdf-find input { flex: 1; min-width: 0; }
 .pdf-find span { white-space: nowrap; font-size: .867rem; }
@@ -1738,4 +1765,29 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
   & .table-preview { max-height: 220px; overflow: auto; margin-top: 12px; }
   & table { width: 100%; border-collapse: collapse; }
   & :is(th, td) { width: 50%; padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
+/* ---- Phone: what has to come after the rules above ---- */
+@media (max-width: 720px) {
+  /* Where the note goes has a line of its own. */
+  .capture > div { flex-wrap: wrap; }
+  .capture > div > span { flex: 1 0 100%; }
+  .capture > div > .primary { margin-left: auto; }
+  .deck-head p { flex: 1 0 100%; }
+  .deck-head .primary { flex: 1; }
+  .decks > .deck-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .statistics dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; }
+  /* The title bar says it already. */
+  .learn header:has(> h1:only-child) { display: none; }
+  .palette kbd { display: none; }
+  .scratchpad footer { flex-wrap: nowrap; }
+  .scratchpad footer button { flex: 1 1 0; display: grid; justify-items: center; gap: 2px; padding: 6px 2px; font-size: 0.867rem; }
+  .scratchpad footer .lucide { margin: 0; }
+  .snippet-search { flex-direction: column; }
+  .snippet-search input { flex: none; width: 100%; }
+  .snippet-search select { width: 100%; max-width: none; }
+  .snippets li > div:last-child { flex-wrap: wrap; justify-content: flex-end; }
+  .snippets .source { flex: 1 0 150px; }
+  /* Two fingers do this, and the paper needs the room. */
+  .drawing-zoom { display: none; }
 }

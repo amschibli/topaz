@@ -1,7 +1,7 @@
 import { t } from './i18n.ts'
 import { beforeClosing, desktop } from './desktop.ts'
 import type { EditorView } from '@codemirror/view'
-import { ArrowLeft, BookOpen, Columns2, Download, Ellipsis, FoldHorizontal, Minimize2, PanelLeft, PanelRight, PenLine, Signature, Sparkles, SquarePen, StickyNote, UnfoldHorizontal } from 'lucide-react'
+import { ArrowLeft, BookOpen, CloudOff, Columns2, Download, Ellipsis, EyeOff, FileDiff, FoldHorizontal, FolderInput, GalleryVerticalEnd, History as HistoryIcon, ImagePlus, LayoutTemplate, ListCollapse, Maximize2, Mic, Minimize2, PanelLeft, PanelRight, PenLine, Pin, PinOff, Play, Printer, Search, Share2, Signature, Sparkles, SquarePen, StickyNote, Trash2, UnfoldHorizontal, Waypoints, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { forgetChats } from './ai/chats.ts'
@@ -1009,50 +1009,56 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           {openPath && note && (
             <>
               <div className="note-title">
-                {folderOf(openPath) && <span className="muted">{folderOf(openPath).replaceAll('/', ' / ')} / </span>}{nameOf(openPath)}
+                {folderOf(openPath) && <span className="muted">{folderOf(openPath).replaceAll('/', ' / ')}<span className="desktop-only"> / </span></span>}<span>{nameOf(openPath)}</span>
               </div>
               {word > 0 && <span className="desktop-only muted words">{word === 1 ? t`1 word` : t`${word} words`}</span>}
               <span className={`save ${s.kind === 'error' ? 'error' : ''}`} role="status" data-synced={!isWaiting(note)}>
-                {isWaiting(note) ? (s.kind === 'offline' || s.kind === 'error' ? t`On this device` : t`Syncing…`) : t`Synced`}
+                {/* A phone shows a dot or a cloud, so that the name has room. The words stay for screen readers. */}
+                {isWaiting(note) && (s.kind === 'offline' || s.kind === 'error') && <CloudOff className="phone-only" />}
+                <span>{isWaiting(note) ? (s.kind === 'offline' || s.kind === 'error' ? t`On this device` : t`Syncing…`) : t`Synced`}</span>
               </span>
               {canBoard && <button className="details-toggle board-toggle" onClick={() => showBoard(openPath, !board)}>{board ? t`Text` : t`Board`}</button>}
               {!board && <button className="icon" aria-label={reading ? t`Edit` : t`Reading view`} title={hint('reading', reading ? t`Edit` : t`Reading view`)} onClick={toggleReading}>{reading ? <PenLine /> : <BookOpen />}</button>}
-              {!board && <button className="icon desktop-only" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
+              {!board && <button className="icon" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}
               {!board && <button className="icon desktop-only wide-toggle" aria-label={wide ? t`Width of a page` : t`Full width`} title={hint('width', wide ? t`Width of a page` : t`Full width`)} onClick={toggleWidth}>{wide ? <FoldHorizontal /> : <UnfoldHorizontal />}</button>}
               <button className="icon desktop-only beside-toggle" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>
               <button className="phone-only icon" aria-label={t`Ask AI`} onClick={() => setAssistant(true)}><Sparkles /></button>
-              <button className="icon details-toggle" aria-label={t`Details`} title={hint('details', t`Outline, properties and links`)} aria-expanded={details} onClick={() => showDetails(!details)}><PanelRight /></button>
+              <button className="icon details-toggle" aria-label={t`Details`} title={hint('details', t`Outline, properties and links`)} aria-expanded={details} onClick={() => showDetails(!details)}>{phone ? <X /> : <PanelRight />}</button>
               <details className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.menu-items')) e.currentTarget.open = false }}
                 onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false }}>
                 <summary aria-label={t`Note menu`}><Ellipsis /></summary>
                 <div className="menu-items">
-                  <button onClick={() => togglePin(openPath)}>{prefs.pins.includes(openPath) ? t`Unpin` : t`Pin`}</button>
-                  <button onClick={() => askRename(openPath)}>{t`Rename or move`}</button>
-                  {!board && <button className="phone-only" onClick={() => draw()}>{t`Write by hand`}</button>}
-                  <button onClick={() => filePicker.current!.click()}>{t`Insert image or file`}</button>
-                  {writing && <button onClick={find}>{t`Find and replace`}</button>}
-                  {writing && <button onClick={inEditor('toggleAllFolds')}>{t`Collapse or open all parts`}</button>}
-                  <button onClick={chooseTemplate}>{t`Insert template`}</button>
-                  <button className="phone-only" onClick={() => void toggleScratch()}>{t`Scratchpad`}</button>
-                  {ownTools.length > 0 && <button onClick={() => startTool(null)}>{t`Own tools`}</button>}
-                  {isRunbook(note) && <button onClick={() => beginRun(openPath)}>{t`Start a run of this note`}</button>}
-                  <button onClick={showGraph}>{t`Show in graph`}</button>
-                  <button onClick={() => setDrafting({ path: openPath })}>{t`Create flashcards with AI`}</button>
-                  <button onClick={() => setHiding(openPath)}>{t`Hide parts of a picture as flashcards`}</button>
-                  {(isMeeting(note.text) || recordingsIn(openPath).length > 0) && <button onClick={() => setMinutes(openPath)}>{t`Minutes with the AI`}</button>}
-                  <button onClick={() => setVersionsOf(openPath)}>{t`Version history`}</button>
-                  <button onClick={compare}>{t`Compare with…`}</button>
-                  {!desktop && <button onClick={() => setSharing(openPath)}>{t`Share by link`}</button>}
-                  {!board && <button onClick={print}>{t`Print or save as PDF`}</button>}
-                  <button className="desktop-only" onClick={() => setFocusMode(true)}>{t`Focus mode`}</button>
-                  <button className="danger" onClick={() => removeAll([openPath])}>{t`Delete`}</button>
+                  <button className="phone-only" onClick={() => showDetails(!details)}><PanelRight />{t`Details`}</button>
+                  <button onClick={() => togglePin(openPath)}>{prefs.pins.includes(openPath) ? <><PinOff />{t`Unpin`}</> : <><Pin />{t`Pin`}</>}</button>
+                  <button onClick={() => askRename(openPath)}><FolderInput />{t`Rename or move`}</button>
+                  {writing && <button onClick={find}><Search />{t`Find and replace`}</button>}
+                  {writing && <button onClick={inEditor('toggleAllFolds')}><ListCollapse />{t`Collapse or open all parts`}</button>}
+                  <button onClick={showGraph}><Waypoints />{t`Show in graph`}</button>
+                  <hr />
+                  <button onClick={() => filePicker.current!.click()}><ImagePlus />{t`Insert image or file`}</button>
+                  <button onClick={chooseTemplate}><LayoutTemplate />{t`Insert template`}</button>
+                  <button className="phone-only" onClick={() => void toggleScratch()}><StickyNote />{t`Scratchpad`}</button>
+                  {ownTools.length > 0 && <button onClick={() => startTool(null)}><Wrench />{t`Own tools`}</button>}
+                  {isRunbook(note) && <button onClick={() => beginRun(openPath)}><Play />{t`Start a run of this note`}</button>}
+                  <hr />
+                  <button onClick={() => setDrafting({ path: openPath })}><GalleryVerticalEnd />{t`Create flashcards with AI`}</button>
+                  <button onClick={() => setHiding(openPath)}><EyeOff />{t`Hide parts of a picture as flashcards`}</button>
+                  {(isMeeting(note.text) || recordingsIn(openPath).length > 0) && <button onClick={() => setMinutes(openPath)}><Mic />{t`Minutes with the AI`}</button>}
+                  <hr />
+                  <button onClick={() => setVersionsOf(openPath)}><HistoryIcon />{t`Version history`}</button>
+                  <button onClick={compare}><FileDiff />{t`Compare with…`}</button>
+                  {!desktop && <button onClick={() => setSharing(openPath)}><Share2 />{t`Share by link`}</button>}
+                  {!board && <button onClick={print}><Printer />{t`Print or save as PDF`}</button>}
+                  <button className="desktop-only" onClick={() => setFocusMode(true)}><Maximize2 />{t`Focus mode`}</button>
+                  <hr />
+                  <button className="danger" onClick={() => removeAll([openPath])}><Trash2 />{t`Delete`}</button>
                 </div>
               </details>
             </>
           )}
           {shown && !openPath && (
             <>
-              <div className="note-title">{folderOf(shown) && <span className="muted">{folderOf(shown).replaceAll('/', ' / ')} / </span>}{nameOf(shown)}</div>
+              <div className="note-title">{folderOf(shown) && <span className="muted">{folderOf(shown).replaceAll('/', ' / ')}<span className="desktop-only"> / </span></span>}<span>{nameOf(shown)}</span></div>
               {inNextcloud && isEditable(shown) && <a className="icon button" href={nextcloudLink(shown)} target="_blank" rel="noopener" aria-label={t`Edit in Nextcloud`} title={t`Edit in Nextcloud`}><SquarePen /></a>}
               <a className="icon button" href={vault.fileUrl(shown)} download={nameOf(shown)} aria-label={t`Save this file on the device`} title={t`Save this file on the device`}><Download /></a>
               <button className="icon desktop-only" aria-label={t`Open another note beside this one`} title={hint('beside', t`Open another note beside this one`)} onClick={() => setPalette('beside')}><Columns2 /></button>

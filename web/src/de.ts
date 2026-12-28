@@ -621,6 +621,7 @@ export const de: Record<string, string> = {
   'New folder “{0}”': 'Neuer Ordner «{0}»',
   'Find or create a folder': 'Ordner suchen oder anlegen',
   'Select several': 'Mehrere auswählen',
+  More: 'Mehr',
   'Select several, to move, tag or delete them': 'Mehrere auswählen, um sie zu verschieben, zu taggen oder zu löschen',
   'What to do with the selected ones': 'Was mit den ausgewählten geschehen soll',
   '{0} selected': '{0} ausgewählt',

@@ -286,8 +286,8 @@ the page is, is in Settings → Appearance.
 
 ### Handwriting and drawings
 
-The button **Write by hand** above a note opens a sheet of paper that fills the screen: blank, with lines or with squares. You don't have to type anything first. On a phone it is in the
-note menu (⋯) and above the keyboard. In reading view, the drawing goes to the end of the note. The same button on the start page needs no open note: the page goes into today's note, or where your quick notes go.
+The button **Write by hand** above a note opens a sheet of paper that fills the screen: blank, with lines or with squares. You don't have to type anything first. On a phone it is also
+above the keyboard. In reading view, the drawing goes to the end of the note. The same button on the start page needs no open note: the page goes into today's note, or where your quick notes go.
 With a keyboard, type `/drawing` or press Alt+Shift+D.
 
 Write with a pen, a finger or the mouse. There are a

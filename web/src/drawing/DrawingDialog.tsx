@@ -366,7 +366,7 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onTex
         {pen && tools.tool === 'pen' && <button type="button" className="icon" aria-label={t`Pressure`} title={t`Press harder to draw wider`} aria-pressed={tools.press} onClick={() => change({ press: !tools.press })}><Spline /></button>}
         {tools.tool !== 'select' && <select aria-label={t`Paper`} title={t`Paper`} value={drawing.paper} onChange={e => { const paper = e.target.value as Paper; change({ paper }); step({ ...newest.current, paper }) }}>{PAPERS.map(p => <option key={p} value={p}>{paperNames[p]}</option>)}</select>}
         {touch && <button type="button" className="icon" aria-label={t`Draw with the finger`} title={tools.finger ? t`One finger draws, two fingers scroll and zoom` : t`Fingers scroll, only the pen draws`} aria-pressed={tools.finger} onClick={() => change({ finger: !tools.finger })}><Hand /></button>}
-        <span className="pdf-widths">
+        <span className="pdf-widths drawing-zoom">
           <button type="button" className="icon" aria-label={t`Smaller`} title={t`Smaller`} disabled={!near(-1)} onClick={() => zoomBy(near(-1)!)}><ZoomOut /></button>
           <button type="button" className="icon" aria-label={t`Larger`} title={t`Larger`} disabled={!near(1)} onClick={() => zoomBy(near(1)!)}><ZoomIn /></button>
         </span>
@@ -379,7 +379,7 @@ export function DrawingDialog({ start, existing, unsaved, onDraft, onSave, onTex
           {existing && onText && !area && <button type="button" className="icon" aria-label={t`Handwriting as text`} title={t`Handwriting as text`} disabled={busy} onClick={() => void save().then(ok => { if (ok) onText() })}><ScanText /></button>}
           {existing && !area && <button type="button" className="icon danger" aria-label={t`Delete drawing`} title={t`Delete drawing`} disabled={busy} onClick={remove}><Trash2 /></button>}
           <button type="button" className="icon" aria-label={t`Close without saving`} title={t`Close without saving`} disabled={busy} onClick={discard}><X /></button>
-          <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{busy ? t`Saving…` : t`Save and close`}</button>
+          <button type="button" className="primary" aria-label={busy ? undefined : t`Save and close`} disabled={busy} onClick={() => void save()}>{busy ? t`Saving…` : <><span className="phone-only">{t`Save`}</span><span className="desktop-only">{t`Save and close`}</span></>}</button>
         </span>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
