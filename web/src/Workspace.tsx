@@ -175,7 +175,7 @@ export function Workspace(p: Props) {
 }
 
 function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Props & { vault: Vault }) {
-  useSyncExternalStore(vault.subscribe, () => `${vault.listVersion} ${JSON.stringify(vault.state)} ${vault.waiting}`)
+  useSyncExternalStore(vault.subscribe, () => `${vault.listVersion} ${JSON.stringify(vault.state)} ${vault.waiting} ${vault.missing.length}`)
   const [hashPath, setHashPath] = useState(pathFromHash)
   const [pdfPlace, setPdfPlace] = useState(placeFromHash)
   const [cards, setCards] = useState(cardsFromHash)
@@ -1070,6 +1070,13 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           <div className="notice" role="status"><span>{t`A new version of Topaz is ready.`}</span><button onClick={updateReady}>{t`Reload`}</button></div>
         )}
         <OutboxNotice onShow={() => setDeciding(true)} />
+        {vault.missing.length > 0 && (
+          <div className="notice" role="alert">
+            <span>{t`The server no longer has ${vault.missing.length} of your notes. They are still on this device. If you did not delete them, look at the server first.`}</span>
+            <button onClick={() => void vault.sendMissing()}>{t`Send them again`}</button>
+            <button onClick={() => { if (confirm(t`Delete ${vault.missing.length} notes on this device, too?`)) void vault.dropMissing() }}>{t`Delete here, too`}</button>
+          </div>
+        )}
         <LoginNotice onSettings={() => setSettingsAt('account')} />
         {Recorder.possible() && <RecordingBar vault={dbName} isMeeting={path => isMeeting(vault.notes.get(path)?.text ?? '')} onSave={keepRecording} onDiscard={run => { if (confirm(t`Discard the recording?` + ' ' + t`It cannot be brought back.`)) run() }} />}
         {notice && (
@@ -1160,7 +1167,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           : <Review key={cards.deck} vault={vault} dbName={dbName} config={cardSettings} deck={cards.deck} day={day} onOpen={(path, at) => open(path, { at })} onAiSettings={() => setSettingsAt('ai')} onAsking={askingCard} />
         )}
         {graph && <Graph vault={vault} around={graph.around} onOpen={path => open(path)} />}
-        {page === 'cleanup' && <Cleanup expiries={expiries} today={localDay} checks={checks} onChecked={checked} vault={vault} templates={vaultSettings?.templates.folder} daily={vaultSettings?.daily.folder} onOpen={(path, at) => open(path, { at })}
+        {page === 'cleanup' && <Cleanup scratch={scratchNote} expiries={expiries} today={localDay} checks={checks} onChecked={checked} vault={vault} templates={vaultSettings?.templates.folder} daily={vaultSettings?.daily.folder} onOpen={(path, at) => open(path, { at })}
           onCreate={askNew} onDeleteNote={path => removeAll([path])} onDeleteFile={path => removeAll([path])} />}
         {page === 'learn' && <Learn vault={vault} dbName={dbName} config={cardSettings} settings={vaultSettings} day={day} onOpen={path => open(path)} onNote={line => noteDown(line)} onLookBack={paths => askAi(lookBack(paths))} onSummary={(topic, deck) => setSummary({ topic, ...(deck !== null && { choice: { kind: 'deck', name: deck } }) })} onGoal={() => setSettingsAt('cards')}
           lessons={{ notes: lessonsToday, onAsk: paths => askAi(repeatLessons(paths)), onCards: path => setDrafting({ path }), onOpen: path => open(path) }} onReview={() => setReviewing(true)} onLesson={o => void openLesson(o)} onNotice={setNotice}

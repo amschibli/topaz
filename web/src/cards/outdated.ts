@@ -46,6 +46,8 @@ const essence = (l: string) => fold(l.replace(/\[\[(?:[^\]|]*\|)?([^\]|]*)\]\]/g
 export interface Compared { hunks: (Change & { oldWords: Set<string>; lost: Set<string>; not: boolean })[] }
 /** What a note said before and says now, piece by piece. New text alone makes no card wrong. */
 export function compareNote(path: string, before: string, now: string, s: CardSettings): Compared {
+  // Most notes, and splitting them all into sentences takes a while.
+  if (before === now) return { hunks: [] }
   const [a, b] = [sentences(path, before, s), sentences(path, now, s)]
   const [there, was] = [new Set(b.map(essence)), new Set(a.map(essence))]
   const hunks: Compared['hunks'] = []

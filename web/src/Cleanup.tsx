@@ -19,14 +19,16 @@ interface Props {
   daily?: string
   onOpen: (path: string, at?: { from: number; to: number }) => void
   onCreate: (name: string) => void
+  /** The note of the scratchpad. */
+  scratch: string
   onDeleteNote: (path: string) => void
   onDeleteFile: (path: string) => void
 }
 
 /** Things in the vault that may need a look. Nothing here changes by itself. */
-export function Cleanup({ expiries, today, checks, onChecked, vault, templates, daily, onOpen, onCreate, onDeleteNote, onDeleteFile }: Props) {
+export function Cleanup({ scratch, expiries, today, checks, onChecked, vault, templates, daily, onOpen, onCreate, onDeleteNote, onDeleteFile }: Props) {
   const version = useSyncExternalStore(vault.subscribe, () => `${vault.textVersion} ${vault.listVersion}`)
-  const f = useMemo(() => inspect(vault, templates, daily), [vault, version, templates, daily])
+  const f = useMemo(() => inspect(vault, templates, daily, scratch), [vault, version, templates, daily, scratch])
   const note = (path: string, end?: ReactNode) => (
     <li key={path}><button className="source" onClick={() => onOpen(path)}>{nameOf(path)} <small>{folderOf(path)}</small></button>{end}</li>
   )

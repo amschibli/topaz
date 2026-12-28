@@ -189,6 +189,10 @@ mark { background: light-dark(#ffe9a3, #5d4c12); color: inherit; border-radius: 
 .icon:hover, .menu summary:hover { color: var(--text); }
 .note-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .note-title .muted { font-weight: 400; }
+/* In a narrow window the folder gives way first, and the name of the note stays. */
+.note-title:has(> .muted) { display: flex; }
+.note-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.note-title > .muted { flex: 0 1000 auto; margin-right: .3em; }
 .save { color: var(--muted); white-space: nowrap; }
 .save.error { color: var(--danger); }
 .menu { position: relative; }
@@ -226,7 +230,7 @@ kbd { font: inherit; font-size: 0.833rem; color: var(--muted); border: 1px solid
 .cm-editor .cm-activeLine { background: var(--hover); }
 .cm-editor .cm-activeLineGutter { background: none; color: var(--text); }
 .property-line { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 4px 2px 10px; color: var(--muted); font-family: var(--ui-font); font-size: 0.933rem; line-height: 1.5; cursor: pointer; }
-.property-line span span { margin-right: 6px; opacity: .8; }
+.property-line span span { margin-right: 6px; }
 .property-line > span { color: var(--text); }
 .property-line span span { color: var(--muted); }
 .cm-line.md-quote { border-left: 3px solid var(--accent); padding-left: 14px; }
@@ -329,7 +333,8 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; backgr
 .ideas button:not(.primary) { border-color: var(--line); background: var(--raised); text-align: left; }
 .ask-ai form { display: flex; align-items: end; gap: 8px; }
 
-.assistant header h2 { margin-right: auto; }
+.assistant header h2 { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant header select { flex: 0 1 auto; min-width: 84px; }
 .chat-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .chat-tabs > span { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; }
 .chat-tabs > .current { border-color: var(--accent); background: var(--raised); }
@@ -428,6 +433,8 @@ label.check input { width: 18px; height: 18px; margin: 0; flex: none; }
 .event-dialog :is(input:not([type=checkbox], [type=radio]), select, textarea) { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 6px; background: var(--bg); font: inherit; color: inherit; }
 .event-dialog .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .event-dialog .pair:has([type=datetime-local]) { grid-template-columns: minmax(0, 1fr); }
+/* The form is longer than some screens, and nobody should have to look for the button. */
+.event-dialog .actions { position: sticky; bottom: -24px; margin-bottom: -24px; padding: 12px 0 24px; background: var(--raised); }
 .event-dialog .delete { margin-right: auto; color: var(--danger); }
 .task { display: flex; align-items: flex-start; gap: 6px; }
 .task input { width: 18px; height: 18px; margin: 8px 0 0; flex: none; accent-color: var(--accent); }
@@ -1260,22 +1267,22 @@ aside nav .keep-search { color: var(--accent); }
 .pins .file { overflow-wrap: anywhere; }
 
 /* ---- Runbooks ---- */
-.run-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; margin: 0 10px 8px; padding: 10px 12px 10px 14px; border-radius: 12px; background: var(--tint); container-type: inline-size; }
-.run-progress { grid-column: 1 / -1; display: flex; gap: 2px; height: 7px; border-radius: 4px; overflow: hidden; }
+.run-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin: 0 10px 8px; padding: 10px 12px 10px 14px; border-radius: 12px; background: var(--tint); container-type: inline-size; }
+.run-progress { flex: 1 0 100%; display: flex; gap: 2px; height: 7px; border-radius: 4px; overflow: hidden; }
 .run-progress i { flex: 1; background: color-mix(in oklab, var(--text) 14%, transparent); }
 .run-progress i.done { background: var(--accent); }
 .run-progress i.skipped { background: var(--edge); }
 .run-progress i.failed { background: var(--danger); }
-.run-bar p { grid-column: 1 / -1; margin: 0; font-size: .867rem; }
+.run-bar p { flex: 1 0 100%; margin: 0; font-size: .867rem; }
 .run-bar p .lucide { width: 15px; height: 15px; margin-right: 6px; vertical-align: -3px; }
-.run-bar .next-step { text-align: left; font-weight: 600; overflow-wrap: anywhere; color: var(--text); }
+.run-bar .next-step { flex: 1 1 240px; min-width: 0; text-align: left; font-weight: 600; overflow-wrap: anywhere; color: var(--text); }
 .run-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .run-actions button:not(.primary) { border-color: var(--line); background: var(--raised); }
 .run-actions .primary { padding-block: 4px; }
 .step-mark { display: inline-grid; place-items: center; width: 16px; height: 16px; margin: 0 4px 0 0; border: 1px solid var(--edge); border-radius: 4px; color: var(--muted); font: 700 12px/1 var(--ui-font); vertical-align: 1px; }
 .step-mark.failed { border-color: var(--danger); background: var(--danger); color: var(--bg); }
 .task-item > .step-mark, .task-item > p > .step-mark { margin: 0 6px 0 -22px; }
-@media (max-width: 720px) { .run-bar { grid-template-columns: minmax(0, 1fr); margin-inline: 8px; } }
+@media (max-width: 720px) { .run-bar { margin-inline: 8px; } }
 @media print { .run-bar { display: none; } }
 
 /* ---- Daily goal and holidays ---- */
@@ -1791,3 +1798,5 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
   /* Two fingers do this, and the paper needs the room. */
   .drawing-zoom { display: none; }
 }
+/* A small window on the PC: the name of the note is worth more than its number of words. */
+@media (max-width: 1100px) { .note-bar .words { display: none; } }

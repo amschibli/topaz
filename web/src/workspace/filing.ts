@@ -92,8 +92,9 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     const notes = paths.filter(p => vault.notes.has(p))
     const others = paths.length - notes.length
     const name = nameOf(paths[0]!)
-    if (others === 1 && !notes.length) { if (!confirm(t`Delete the file “${name}”? Topaz cannot bring it back. Nextcloud may still have it in its deleted files.`)) return }
-    else if (others) { if (!confirm(t`Delete ${paths.length}, of which ${others} are files? Topaz can only bring back notes. Nextcloud may still have the files in its deleted files.`)) return }
+    const cloud = inNextcloud ? ' ' + t`Nextcloud may still have it in its deleted files.` : ''
+    if (others === 1 && !notes.length) { if (!confirm(t`Delete the file “${name}”? Topaz cannot bring it back.` + cloud)) return }
+    else if (others) { if (!confirm(t`Delete ${paths.length}, of which ${others} are files? Topaz can only bring back notes.` + cloud)) return }
     else if (prefs.confirmDelete && !confirm(notes.length === 1 ? t`Delete “${name}”?` : t`Delete ${notesText(notes.length)}?`)) return
     attempt(() => {
       const texts = notes.map(p => [p, vault.notes.get(p)!.text] as const)

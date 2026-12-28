@@ -2,7 +2,7 @@
 import { readTime } from './checks.ts'
 import { hashOf, nameOf } from './links.ts'
 import { t } from './i18n.ts'
-import { readProperties, setProperty } from './properties.ts'
+import { readProperties, setProperty, splitFrontmatter } from './properties.ts'
 import { afterQuiet, type Quiet } from './reminders/quiet.ts'
 import type { Reminder } from './reminders/plan.ts'
 import { runOf } from './runs/runs.ts'
@@ -42,7 +42,7 @@ function before(day: string, by: { days: number } | { months: number }): string 
 
 /** The dates in one note. `lead` is how many days before the warning comes, if the note does not say it with "notice". */
 export function expiriesOf(note: NoteText, lead: number): Expiry[] {
-  if (!/^["']?(expires|expiry|valid-until|gültig-bis|läuft-ab)["']?[ \t]*:/im.test(note.text) || runOf(note as never)) return []
+  if (!/^["']?(expires|expiry|valid-until|gültig-bis|läuft-ab)["']?[ \t]*:/im.test(splitFrontmatter(note.text).head) || runOf(note as never)) return []
   const props = readProperties(note.text) ?? []
   const p = props.find(x => KEYS.test(x.key))
   const list = (Array.isArray(p?.value) ? p.value : [p?.value]).flatMap(v => (typeof v === 'string' ? readDay(v) ?? [] : []))

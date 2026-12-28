@@ -859,6 +859,8 @@ is still listed:
 
 If the hourly look finds a change that its ETag did not show, Topaz lists every folder for one day and writes a warning to its log.
 A list that fails or is incomplete is never used, so notes cannot look deleted because of it.
+If the server suddenly has less than half of the notes, for example because its disk was not there or an old backup was restored, the devices keep
+theirs and ask: send them again, or delete them here, too.
 
 Notes on this server follow the same rules without WebDAV (`server/src/localVault.ts`): each is written to a new file first and then put in the place of the old one.
 
