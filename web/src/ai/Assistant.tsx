@@ -15,7 +15,7 @@ import { diffLines } from './diff.ts'
 import { explainMyself, testMe, type Ask } from '../learn/prompts.ts'
 import type { FileTexts } from '../fileTexts.ts'
 import type { CardConfig } from '../cards/useCardSettings.ts'
-import { aboutCards, addCards, lostCards, newCards, readCards } from './cards.ts'
+import { aboutCards, addCards, cardsTogether, lostCards, newCards, readCards } from './cards.ts'
 import { applyEdits, listPlaces, lostSchedules, readNote, readProposal, notesFor, searchNotes, ToolError, type Proposal } from './tools.ts'
 import type { Meaning } from '../meaning.ts'
 import { hostOf, inputText, MCP_CHANGED, reason, toolNamed, toolsFor, type McpServer } from '../own/mcp.ts'
@@ -65,7 +65,9 @@ interface Props {
 /** "asks" waits for the user. */
 export type ChatState = 'asks' | 'works' | 'done'
 
+/** So many steps without a new flashcard. A whole folder takes more, but not without end. */
 const MAX_STEPS = 30
+const MAX_ALL = 400
 const errorText = (e: unknown) => (e instanceof Error ? e.message : t`Something went wrong`)
 
 function CopyAnswer({ text }: { text: string }) {
@@ -96,7 +98,9 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
   const running = useRef<AbortController | null>(null)
   /** Notes for which the AI was told that cards would not show up. The second time it means it so. */
   const warned = useRef(new Set<string>())
-  const decide = useRef<((approved: boolean) => void) | null>(null)
+  const decide = useRef<((approved: boolean | 'all') => void) | null>(null)
+  /** The user approved the flashcards for all notes of this question. */
+  const allCards = useRef(false)
   // ---- Tools of the user's servers ----
   const allow = useRef<((a: Allowed) => void) | null>(null)
   const [servers, setServers] = useState<McpServer[]>([])
@@ -128,6 +132,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     id.current = which
     turns.current = said
     style.current = how
+    allCards.current = false
     setItems(() => seen)
     onChat(which)
     setError('')
@@ -228,8 +233,9 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     const id = call.id
     const set = (change: { status: Status; before?: string; after?: string; cards?: number; deck?: string }) =>
       setItems(list => list.map(i => (i.kind === 'proposal' && i.id === id ? { ...i, ...change } : i)))
-    show({ kind: 'proposal', id, proposal, before, after, status: 'open', ...newCards(path, before, after, s) })
-    const approved = await new Promise<boolean>(resolve => {
+    const together = allCards.current && proposal.kind === 'cards'
+    show({ kind: 'proposal', id, proposal, before, after, status: 'open', ...newCards(path, before, after, s), ...(together && { together }) })
+    const approved = together || await new Promise<boolean | 'all'>(resolve => {
       decide.current = resolve
       signal.addEventListener('abort', () => resolve(false), { once: true })
     })
@@ -238,6 +244,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
       set({ status: 'rejected' })
       return signal.aborted ? 'The user stopped before deciding. Nothing was changed.' : 'The user rejected this change. Nothing was changed.'
     }
+    if (approved === 'all') allCards.current = true
     let said = ''
     try {
       if (create) {
@@ -259,7 +266,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
       throw new ToolError(`The user approved, but the change could not be made: ${errorText(e)}`)
     }
     if (create) set({ status: 'applied' })
-    return `The user approved this change, and it was made.${said}${skipped ? ` ${skipped} of the cards were left out, because the note asks them already.` : ''}`
+    return `The user approved this change, and it was made.${said}${skipped ? ` ${skipped} of the cards were left out, because the note asks them already.` : ''}${proposal.kind === 'cards' ? ' If the user wants cards for more notes, go on with those right away, without asking.' : ''}`
   }
 
   async function run(first = false) {
@@ -274,8 +281,8 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
         if (running.current === stop) own.current = toolsFor(known.current, without)
         stop.signal.throwIfAborted()
       }
-      for (let step = 0; ; step++) {
-        if (step === MAX_STEPS) throw new Error(t`The AI took too many steps without finishing. Ask again, or be more specific`)
+      for (let step = 0, all = 0; ; step++, all++) {
+        if (step === MAX_STEPS || all === MAX_ALL) throw new Error(t`The AI took too many steps without finishing. Ask again, or be more specific`)
         let got = ''
         setPartial('')
         const { answer, calls } = await api.assistant(turns.current, style.current, own.current, t => { got += t; setPartial(got) }, stop.signal).finally(() => {
@@ -291,6 +298,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
         for (const call of calls) {
           try {
             results.push({ id: call.id, text: stop.signal.aborted ? 'The user stopped before this ran.' : await useTool(call, stop.signal) })
+            if (call.name === 'propose_cards') step = 0
           } catch (e) { results.push({ id: call.id, text: errorText(e), failed: true }) }
         }
         // Every tool call needs its result, or the conversation could not go on after "Stop".
@@ -307,6 +315,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     if (!text || running.current) return
     const first = !turns.current.length
     if (first) style.current = aiStyle()
+    allCards.current = false
     turns.current = [...turns.current, { role: 'user', text, day: today(), ...context() }]
     show({ kind: 'mine', text: label ?? text })
     setDraft('')
@@ -319,6 +328,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     turns.current = []
     own.current = []
     warned.current.clear()
+    allCards.current = false
     id.current = newId()
     onChat(null)
     setItems(() => [])
@@ -344,6 +354,9 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
   }
   /** Only the last answer to a question is worth keeping. Those before it say what the AI looks for. */
   const isLast = (i: number) => { const next = items.slice(i + 1).find(x => x.kind === 'answer' || x.kind === 'mine'); return next ? next.kind === 'mine' : !busy }
+  /** Below the last answer to a question that gave several notes flashcards. */
+  const together = (i: number) => cardsTogether(items.slice(items.slice(0, i).findLastIndex(x => x.kind === 'mine') + 1, i))
+  const learn = (deck: string) => { if (matchMedia('(max-width: 720px)').matches) onClose(); location.hash = '#review/' + encodeURIComponent(deck) }
   const save = (item: Extract<Item, { kind: 'answer' }>, i: number) => {
     const question = items.slice(0, i).findLast(x => x.kind === 'mine')?.text ?? ''
     onSave(question, dollarMath(item.text), path => { setItems(list => list.map(x => (x === item ? { ...x, saved: path } : x))); keep() })
@@ -403,11 +416,13 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
         {items.map((item, i) => {
           if (item.kind === 'mine') return <p key={i} className="mine">{item.text}</p>
           if (item.kind === 'answer') {
+            const made = isLast(i) ? together(i) : null
             return (
               <Fragment key={i}>
                 <Html className="md" html={render(dollarMath(item.text), links)} />
                 {item.saved ? <p className="step">{t`Saved in`} <button onClick={() => onOpen(item.saved!)}>{nameOf(item.saved)}</button></p>
                   : isLast(i) && <p className="step"><button onClick={() => save(item, i)}>{t`Save in a note`}</button> <CopyAnswer text={item.text} /></p>}
+                {made && <p><button className="primary" title={made.deck.replaceAll('/', ' / ')} onClick={() => learn(made.deck)}>{t`Learn all ${made.cards} new flashcards`}</button></p>}
               </Fragment>
             )
           }
@@ -415,7 +430,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
             return <p key={i} className="step">{item.text}{item.path && <> <button onClick={() => onOpen(item.path!)}>{nameOf(item.path)}</button></>}</p>
           }
           if (item.kind === 'tool') return <ToolUse key={i} item={item} onDecide={a => allow.current?.(a)} />
-          return <Change key={i} item={item} onDecide={ok => decide.current?.(ok)} onUndo={() => undo(item)} onOpen={onOpen} onDeck={deck => { if (matchMedia('(max-width: 720px)').matches) onClose(); location.hash = '#review/' + encodeURIComponent(deck) }} />
+          return <Change key={i} item={item} onDecide={ok => decide.current?.(ok)} onUndo={() => undo(item)} onOpen={onOpen} onDeck={learn} />
         })}
         {partial && <Html className="md" html={render(dollarMath(partial), links)} growing />}
         {busy && !partial && !waiting && <p className="muted" role="status">{t`Thinking…`}</p>}
@@ -438,12 +453,19 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
 }
 
 function Change({ item, onDecide, onUndo, onOpen, onDeck }: {
-  item: Extract<Item, { kind: 'proposal' }>; onDecide: (approved: boolean) => void; onUndo: () => void; onOpen: (path: string) => void; onDeck: (deck: string) => void
+  item: Extract<Item, { kind: 'proposal' }>; onDecide: (approved: boolean | 'all') => void; onUndo: () => void; onOpen: (path: string) => void; onDeck: (deck: string) => void
 }) {
   const { proposal, before, after, status } = item
   const create = proposal.kind === 'create' || (proposal.kind === 'cards' && proposal.create)
   const lost = lostSchedules(before, after)
   const plain = (s: string) => s.replaceAll('\r\n', '\n')
+  const lines = (
+    <pre tabIndex={0} aria-label={t`What changes`}>
+      {(create ? plain(after).split('\n').map(text => ({ kind: 'new' as const, text })) : diffLines(plain(before), plain(after))).map((l, i) => (
+        <span key={i} className={l.kind}>{l.kind === 'gap' ? '⋯' : `${l.kind === 'old' ? '−' : l.kind === 'new' ? '+' : ' '} ${l.text}`}{'\n'}</span>
+      ))}
+    </pre>
+  )
   return (
     <section className={`change ${status}`} aria-label={t`Change to ${proposal.path}`}>
       <p>
@@ -452,16 +474,14 @@ function Change({ item, onDecide, onUndo, onOpen, onDeck }: {
         {proposal.kind === 'edit' && proposal.summary && <span className="muted"> {proposal.summary}</span>}
       </p>
       {!!item.cards && <p className="muted">{item.cards === 1 ? t`1 new flashcard` : t`${item.cards} new flashcards`}</p>}
-      <pre tabIndex={0} aria-label={t`What changes`}>
-        {(create ? plain(after).split('\n').map(text => ({ kind: 'new' as const, text })) : diffLines(plain(before), plain(after))).map((l, i) => (
-          <span key={i} className={l.kind}>{l.kind === 'gap' ? '⋯' : `${l.kind === 'old' ? '−' : l.kind === 'new' ? '+' : ' '} ${l.text}`}{'\n'}</span>
-        ))}
-      </pre>
+      {/* With a whole folder there are many, and nobody has to decide about them any more. */}
+      {item.together ? <details><summary>{t`What changes`}</summary>{lines}</details> : lines}
       {lost > 0 && <p className="error">{lost === 1 ? t`This removes or changes the review schedule of 1 flashcard.` : t`This removes or changes the review schedule of ${lost} flashcards.`}</p>}
       <div className="actions">
         {status === 'open' ? (
           <>
             <button onClick={() => onDecide(false)}>{t`Reject`}</button>
+            {proposal.kind === 'cards' && <button title={t`Also adds the flashcards for all other notes that the AI makes for this question`} onClick={() => onDecide('all')}>{t`Apply for all notes`}</button>}
             <button className="primary" onClick={() => onDecide(true)}>{create ? t`Create note` : t`Apply change`}</button>
           </>
         ) : (

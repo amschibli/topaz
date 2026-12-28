@@ -32,9 +32,10 @@ function mergeLines(mine: string[], base: string[], theirs: string[]): string[] 
 /**
  * Both sides added items to a list at the same place, such as quick notes in the daily note. Both are kept.
  * If an item is the beginning of another, it may be the same one, half typed: that is left to the user.
+ * Empty lines that were there before do not matter, such as those at the end of a note.
  */
 function mergeAdded(mine: string[], base: string[], theirs: string[]): string[] | null {
-  if (base.length) return null
+  if (base.some(l => l.trim())) return null
   let start = 0
   while (start < mine.length && start < theirs.length && mine[start] === theirs[start]) start++
   let end = 0

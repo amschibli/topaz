@@ -1,14 +1,17 @@
 import { t } from '../i18n.ts'
 import { Mic, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { aiStyle, useAiReady } from '../ai/useAi.ts'
 import { AiChoice } from '../ai/AiChoice.tsx'
 import { api, type ChatMessage } from '../api.ts'
 import { Html } from '../Html.tsx'
 import { nameOf } from '../links.ts'
 import { forAi } from '../ai/hide.ts'
+import { isPhone } from '../screen.ts'
 import { settings } from '../settings/store.ts'
 import { allowSpeaking, canListen, listen, Speaker, voiceLanguage } from '../voice.ts'
+import { BESIDE, CLOSE } from './beside.ts'
 import { dollarMath, render } from './markdown.ts'
 import { CLOZE, type Card, type Question } from './parse.ts'
 
@@ -35,10 +38,21 @@ interface Props {
   /** Begins a spoken conversation at once. */
   talkNow?: boolean
   onClose: () => void; onAiSettings: () => void
+  onShown: (on: boolean) => void
 }
 type Voice = 'listening' | 'thinking' | 'speaking'
 
-export function AskAi({ q, card, text, first, talkNow, onClose, onAiSettings }: Props) {
+export function AskAi({ q, card, text, first, talkNow, onClose, onAiSettings, onShown }: Props) {
+  // On a phone the card stays visible above it. It does not move later, because that would end the conversation.
+  const [beside] = useState(() => (isPhone() ? null : document.getElementById(BESIDE)))
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const end = () => close.current()
+    window.addEventListener(CLOSE, end)
+    onShown(true)
+    return () => { window.removeEventListener(CLOSE, end); onShown(false) }
+  }, [])
   const { ready, problem, status, use } = useAiReady()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   // A spoken conversation runs on while this component renders again, so it reads from here.
@@ -135,7 +149,7 @@ export function AskAi({ q, card, text, first, talkNow, onClose, onAiSettings }: 
     if (talk.current === me) endTalk()
   }
 
-  return (
+  const panel = (
     <section className="ask-ai" aria-label={t`Ask AI`}>
       <header>
         <h2>{t`Ask AI`}</h2>
@@ -180,4 +194,5 @@ export function AskAi({ q, card, text, first, talkNow, onClose, onAiSettings }: 
       <small className="muted">{context.excerpt ? t`Sends the card and the part of the note around it.` : t`Sends the card and its note.`} {t`AI can be wrong.`}</small>
     </section>
   )
+  return beside ? createPortal(panel, beside) : panel
 }

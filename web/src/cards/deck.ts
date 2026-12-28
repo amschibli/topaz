@@ -78,7 +78,8 @@ export function reviewQueue(questions: Question[], deck: string, day: string, s:
   if (o.oldestFirst) due.sort((a, b) => dueDay(a).localeCompare(dueDay(b)))
   if (o.shuffleNew) shuffle(fresh)
   let queue = [...due, ...fresh]
-  if (s.burySiblingCards) queue = queue.filter((x, i) => queue.findIndex(y => y.q === x.q) === i)
+  const seen = new Set<Question>()
+  if (s.burySiblingCards) queue = queue.filter(x => !seen.has(x.q) && seen.add(x.q))
   const first = new Set(due)
   let left = o.newLimit ?? Infinity
   return queue.filter(x => first.has(x) || left-- > 0)

@@ -9,7 +9,7 @@ export type Item =
   | { kind: 'answer'; text: string; /** The note it was saved in. */ saved?: string }
   | { kind: 'step'; text: string; path?: string }
   | { kind: 'tool'; id: string; title: string; server: string; host: string; input: string; status: 'open' | 'running' | 'done' | 'failed' | 'rejected'; result?: string }
-  | { kind: 'proposal'; id: string; proposal: Proposal; before: string; after: string; status: Status; /** How many flashcards it adds, and to which deck. */ cards?: number; deck?: string }
+  | { kind: 'proposal'; id: string; proposal: Proposal; before: string; after: string; status: Status; /** How many flashcards it adds, and to which deck. */ cards?: number; deck?: string; /** The user had approved it together with those before it. */ together?: boolean }
 export interface Chat { id: string; /** When something was last said. */ at: number; items: Item[]; turns: Turn[]; style: AiStyle; /** The tools of the user that it began with. Older chats have none. */ own?: AiTool[] }
 
 /** So many are kept. They hold text of notes, so they stay on this device and go when the user logs out. */

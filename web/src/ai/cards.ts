@@ -6,6 +6,7 @@ import { pathProblem } from '../links.ts'
 import { fold } from '../search.ts'
 import { HIDDEN } from '../secrets.ts'
 import type { Vault } from '../vault.ts'
+import type { Item } from './chats.ts'
 import { ToolError } from './tools.ts'
 
 /** Cards as they are written into the note. `tag` is for a note that has none for flashcards yet. */
@@ -68,10 +69,22 @@ export function newCards(path: string, before: string, after: string, s: CardSet
   const cards = Math.max(0, list.length - old.length)
   if (!cards) return { cards }
   const had = new Set(old.map(id))
-  const decks = list.filter(q => !had.has(id(q))).map(q => q.decks[0]!.split('/'))
   // Below different headings they are in different subdecks. Then it is the one above.
-  const shared = decks[0]!.filter((_, i, first) => decks.every(d => first.slice(0, i + 1).every((part, k) => part === d[k])))
-  return { cards, deck: shared.join('/') }
+  return { cards, deck: sharedDeck(list.filter(q => !had.has(id(q))).map(q => q.decks[0]!)) }
+}
+
+/** The deck that all of these are in, or empty. */
+export function sharedDeck(decks: string[]): string {
+  const [first, ...rest] = decks.map(d => d.split('/'))
+  return (first ?? []).filter((_, i) => rest.every(d => first!.slice(0, i + 1).every((part, k) => part === d[k]))).join('/')
+}
+
+/** What the answer to one question added to several notes: how many cards, and the deck with all of them. Null if there is no such deck. */
+export function cardsTogether(items: Item[]): { cards: number; deck: string } | null {
+  const made = items.flatMap(i => (i.kind === 'proposal' && i.status === 'applied' && i.cards && i.deck ? [{ path: i.proposal.path, cards: i.cards, deck: i.deck }] : []))
+  if (new Set(made.map(m => m.path)).size < 2) return null
+  const deck = sharedDeck(made.map(m => m.deck))
+  return deck ? { cards: made.reduce((sum, m) => sum + m.cards, 0), deck } : null
 }
 
 /** What the AI is told after a change, so that it neither guesses nor claims more. */

@@ -47,9 +47,11 @@ interface Props {
   day: string
   onOpen: (path: string, at: { from: number; to: number }) => void
   onAiSettings: () => void
+  /** The chat about a card was opened or closed. */
+  onAsking: (on: boolean) => void
 }
 
-export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings }: Props) {
+export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings, onAsking }: Props) {
   const { settings: s, problem } = config
   const [queue, setQueue] = useState<Item[] | null>(null)
   const [shown, setShown] = useState(false)
@@ -156,7 +158,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
   const cloze = q.type === 'cloze'
   const old = shown ? outdated.find(o => o.q.path === q.path && o.q.key === q.key && o.q.nth === q.nth) : undefined
   return (
-    <div className={`cards review ${asking ? 'asking' : ''}`}>
+    <div className="cards review">
       <div className="study">
         <div className="study-bar muted">
           <button onClick={() => onOpen(q.path, { from: q.from, to: q.to })} title={t`Open the note at this card`}>
@@ -217,7 +219,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings 
         setQueue(list => list && withEdited(list, editing, now, was))
         setHistory(list => list.map(h => ({ ...h, queue: withEdited(h.queue, editing, now, was) })))
       }} />}
-      {asking && <AskAi key={idOf(item) + (asking.first ?? '') + (asking.talk ?? '')} first={asking.first} talkNow={asking.talk} q={q} card={card} text={vault.notes.get(q.path)!.text} onClose={() => setAsking(null)} onAiSettings={onAiSettings} />}
+      {asking && <AskAi key={idOf(item) + (asking.first ?? '') + (asking.talk ?? '')} first={asking.first} talkNow={asking.talk} q={q} card={card} text={vault.notes.get(q.path)!.text} onClose={() => setAsking(null)} onAiSettings={onAiSettings} onShown={onAsking} />}
     </div>
   )
 }

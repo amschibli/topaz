@@ -171,6 +171,10 @@ describe('content stays exact', () => {
   it('knows its own text again after the answer got lost and somebody else has added something', () => {
     expect(merge('# Day\n', '# Day\n- mine\n', '# Day\n- mine\n- theirs\n')).toBe('# Day\n- mine\n- theirs\n')
     expect(merge('# Day\n', '# Day\nsome text\n- more\n', '# Day\nsome text\n')).toBe('# Day\nsome text\n- more\n')
+    // The note ended with empty lines, which both have filled.
+    expect(merge('a\n\n', 'a\n\npicture\nlast words', 'a\n\npicture')).toBe('a\n\npicture\nlast words')
+    expect(merge('a\n\n', 'a\n\npicture', 'a\n\npicture\nlast words')).toBe('a\n\npicture\nlast words')
+    expect(merge('a\n\n', 'a\n\nmine', 'a\n\ntheirs')).toBeNull()
   })
   it('leaves everything else at the same place to the user', () => {
     expect(merge('# Day\n', '# Day\n- half ty\n', '# Day\n- half typed\n')).toBeNull()
