@@ -168,6 +168,9 @@ Delete `topaz.tar` afterwards: it is not encrypted.
 - **Scratchpad** (Alt+Q) is one page for what has no place yet. It opens above everything else, on the phone too, and you just write. What you select there, or
   the block with the cursor, becomes a task, a note of its own or a part of another note with one click. It is an ordinary note, `Scratchpad.md`; Settings → Notes sets another one.
 - **Reading view** (Ctrl+E) shows the finished note. **Print or save as PDF** uses it, too.
+- **Export a folder as one document:** right-click a folder (or hold it on a phone) → **Export as one document…**. Choose the notes and their order; each becomes a chapter,
+  after a title page and a table of contents. Links between the notes lead to the chapters. You get a PDF from the print window of your browser, or a Word file with pictures, tables,
+  formulas and footnotes that you can go on editing. One note alone: the command **Save this note as a Word file or PDF**.
 - **Version history** (menu of a note) shows what a note said before it was changed, compared with now, and restores it. Topaz
   keeps the old text before a change, at most every ten minutes per note (always if much text goes away), up to 50 versions for 90 days.
   The time can be changed or the history turned off in Settings → Sync. The versions are encrypted in `topaz.db`. Changes made in

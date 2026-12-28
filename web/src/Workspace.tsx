@@ -108,6 +108,7 @@ import { AskDialog } from './workspace/AskDialog.tsx'
 import { errorText, type Ask, type Desk, type Notice, type Picking, type Target } from './workspace/desk.ts'
 import { Divider } from './workspace/Divider.tsx'
 import { SPLIT_START } from './reshape.ts'
+import { notesIn } from './book/order.ts'
 import { filing } from './workspace/filing.ts'
 import { reshaping, type Splitting } from './workspace/reshaping.ts'
 import { quoting } from './workspace/quoting.ts'
@@ -139,6 +140,7 @@ const PictureText = later(async () => (await import('./PictureText.tsx')).Pictur
 const Summary = later(async () => (await import('./learn/Summary.tsx')).Summary)
 const Snippets = later(async () => (await import('./Snippets.tsx')).Snippets)
 const SplitDialog = later(async () => (await import('./Reshape.tsx')).SplitDialog)
+const BookDialog = later(async () => (await import('./book/BookDialog.tsx')).BookDialog)
 const MergeDialog = later(async () => (await import('./Reshape.tsx')).MergeDialog)
 const Compare = later(async () => (await import('./Compare.tsx')).Compare)
 const ReplaceAll = later(async () => (await import('./ReplaceAll.tsx')).ReplaceAll)
@@ -249,6 +251,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const [replacing, setReplacing] = useState<string | null>(null)
   const [splitting, setSplitting] = useState<Splitting | null>(null)
   const [merging, setMerging] = useState<string[] | null>(null)
+  const [binding, setBinding] = useState<{ title: string; paths: string[] } | null>(null)
   /** The open section of the settings. "" is the list of sections, null means closed. */
   const [settingsAt, setSettingsAt] = useState<string | null>(null)
   const [draft] = useState(() => new DraftStore())
@@ -530,7 +533,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
   const { duplicate, askSplit, split, askMerge, merge } = reshaping(desk, { setSplitting, setMerging })
-  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
+  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, askBook: folder => setBinding({ title: nameOf(folder), paths: notesIn(vault.notes.keys(), folder) }), offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
   const followNow = useRef(follow)
   followNow.current = follow
   const actions = useRef({ attach, insert, tickStep })
@@ -963,6 +966,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'checked', name: t`Mark this note as checked today`, run: () => checked(openPath!), when: !!note && !!checkOf(note, prefs, null) },
     { id: 'share', name: t`Share this note by link`, run: () => setSharing(openPath), when: onNote && !desktop },
     { id: 'print', name: t`Print or save as PDF`, run: print, when: onNote && !board },
+    { id: 'word', name: t`Save this note as a Word file or PDF`, run: () => setBinding({ title: nameOf(openPath!), paths: [openPath!] }), when: onNote },
     { id: 'delete', name: t`Delete this note`, run: () => removeAll([shown!]), when: !!shown },
     { id: 'deleted', name: t`Deleted notes and files`, run: () => setDeletedOpen(true) },
     { id: 'cleanup', name: t`Clean up: broken links, unused files and more`, run: go('#cleanup') },
@@ -1250,6 +1254,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {snippets && <Snippets vault={vault} onOpen={(path, at) => open(path, { at })} onClose={() => setSnippets(false)} />}
       {replacing !== null && <ReplaceAll vault={vault} start={replacing} onReplace={replaceAll} onOpen={(path, at) => open(path, { at })} onClose={() => setReplacing(null)} />}
       {splitting && <SplitDialog vault={vault} path={splitting.path} selected={splitting.part} settings={cardSettings.settings ?? null} onSplit={(text, part, to) => split(splitting.path, text, part, to)} onClose={() => setSplitting(null)} />}
+      {binding && <BookDialog vault={vault} start={binding} tags={cardSettings.settings?.flashcardTags ?? []} onDone={text => setNotice({ text })} onClose={() => setBinding(null)} />}
       {merging && <MergeDialog vault={vault} start={merging} settings={cardSettings.settings ?? null} onMerge={merge} onClose={() => setMerging(null)} />}
       {comparing && <Compare vault={vault} start={comparing} onPick={pickNote} onClose={() => setComparing(null)} />}
       {deletedOpen && <Deleted vault={vault} onRestore={restoreDeleted} onRestored={path => { if (isPage(path)) open(path); setNotice({ text: t`“${nameOf(path)}” is back.` }) }} onClose={() => setDeletedOpen(false)} />}

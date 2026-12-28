@@ -142,6 +142,7 @@ export function Tree({ vault, openPath, reveal, files, onOpen, marked, onMark, o
       { name: t`New note here`, run: () => files.newNote(folder) },
       { name: t`New folder here`, run: () => files.newFolder(folder) },
       ...uploadMenu(files, folder),
+      ...(within(folder).some(p => vault.notes.has(p)) ? [{ name: t`Export as one document…`, run: () => files.askBook(folder) }] : []),
       { name: t`Rename`, run: () => files.askRenameFolder(folder) },
       { name: t`Move to folder…`, run: () => files.askMoveFolder(folder) },
       ...(within(folder).length ? [{ name: t`Select everything in it`, run: () => { onStart(); onMark(within(folder), true); setShown(s => new Set(s).add(folder)) } }] : []),

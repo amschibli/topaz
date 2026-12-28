@@ -29,10 +29,10 @@ let counter = 0
 // Mermaid can only draw one diagram at a time.
 let queue: Promise<unknown> = Promise.resolve()
 
-/** Shows a Mermaid diagram in `el`, or the reason why it cannot be drawn. */
-export async function showDiagram(el: HTMLElement, code: string): Promise<void> {
-  el.dataset.source = code
-  const theme = dark() ? 'dark' : 'default'
+/** Shows a Mermaid diagram in `el`, or the reason why it cannot be drawn. On paper it is always light. */
+export async function showDiagram(el: HTMLElement, code: string, paper = false): Promise<void> {
+  if (!paper) el.dataset.source = code
+  const theme = dark() && !paper ? 'dark' : 'default'
   const key = theme + code
   try {
     let svg = diagrams.get(key)
@@ -60,10 +60,11 @@ export async function showDiagram(el: HTMLElement, code: string): Promise<void> 
   }
 }
 
-/** Fills in the formulas, diagrams and colors of HTML made by `render`. `finished` is false while text still arrives. */
-export function enrich(root: HTMLElement, finished: boolean) {
-  for (const el of root.querySelectorAll<HTMLElement>('.math')) void showMath(el, el.dataset.tex!, el.dataset.display !== undefined)
-  if (!finished) return
+/** Fills in the formulas, diagrams and colors of HTML made by `render`. `finished` is false while text still arrives. Resolves when all is drawn. */
+export function enrich(root: HTMLElement, finished: boolean, paper = false): Promise<unknown> {
+  const work: unknown[] = []
+  for (const el of root.querySelectorAll<HTMLElement>('.math')) work.push(showMath(el, el.dataset.tex!, el.dataset.display !== undefined))
+  if (!finished) return Promise.all(work)
   for (const code of root.querySelectorAll<HTMLElement>('pre > code:not(.language-mermaid, .language-query, .language-base)')) {
     const text = (code.textContent ?? '').replace(/\n$/, '')
     const box = document.createElement('div')
@@ -71,7 +72,7 @@ export function enrich(root: HTMLElement, finished: boolean) {
     code.parentElement!.replaceWith(box)
     box.append(code.parentElement!, copyButton(() => text))
     const language = /(?:^|\s)language-(\S+)/.exec(code.className)?.[1]
-    if (language) void import('./code.ts').then(m => m.colorCode(code, language)).catch(() => { /* offline, and never used before */ })
+    if (language) work.push(import('./code.ts').then(m => m.colorCode(code, language)).catch(() => { /* offline, and never used before */ }))
   }
   for (const code of root.querySelectorAll<HTMLElement>('code.language-query, code.language-base')) {
     const el = document.createElement('div')
@@ -82,6 +83,7 @@ export function enrich(root: HTMLElement, finished: boolean) {
     const el = document.createElement('div')
     el.className = 'diagram'
     const pre = code.closest('pre')!
-    void showDiagram(el, code.textContent ?? '').then(() => pre.replaceWith(el))
+    work.push(showDiagram(el, code.textContent ?? '', paper).then(() => pre.replaceWith(el)))
   }
+  return Promise.all(work)
 }

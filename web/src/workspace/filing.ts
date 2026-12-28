@@ -22,6 +22,7 @@ import { errorText, MAX_FILE, type Desk } from './desk.ts'
 export interface FilingParts {
   duplicate: (path: string) => void
   askMerge: (paths: string[]) => void
+  askBook: (folder: string) => void
   offlineFiles: OfflineFiles
   /** Shows a new folder in the sidebar. */
   setReveal: (folder: string) => void
@@ -36,7 +37,7 @@ export interface FilingParts {
 
 /** Moving, renaming, tagging and deleting notes, files and folders. Nearly all of it can be undone. */
 export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, openPath, tabs, setTabs, setHashPath, setNotice, setAsk, open, closeNote, askNew, changeNote }: Desk,
-  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder, showDeleted, duplicate, askMerge }: FilingParts) {
+  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder, showDeleted, duplicate, askMerge, askBook }: FilingParts) {
   const newFolder = (inside = '') => setAsk({
     title: t`New folder`, label: t`Folder name`, value: inside && inside + '/', submit: t`Create`, run: v => { vault.createFolder(v); setReveal(v + '/') },
   })
@@ -213,6 +214,7 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     askMove: (paths, done) => setChoosing({ title: paths.length === 1 ? t`Move “${nameOf(paths[0]!)}”` : t`Move ${paths.length}`, folders: otherFolders(), run: folder => { moveTo(paths, folder); done?.() } }),
     askMoveFolder: folder => setChoosing({ title: t`Move “${folder.split('/').at(-1)!}”`, folders: otherFolders(folder), run: to => fileActions.moveFolder(folder, to) }),
     duplicate, askMerge: (paths, done) => { askMerge(paths); done?.() },
+    askBook,
     askRename, askTag, remove: removeAll, removeFolder, shareFolder,
     askRenameFolder: folder => setAsk({
       title: t`Rename folder`, label: t`New name. Links are updated.`, value: folder, submit: t`Rename`, run: to => moveFolder(folder, to),

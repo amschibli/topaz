@@ -2487,6 +2487,21 @@ export const de: Record<string, string> = {
   "Links were changed in {0}.": "Links in {0} wurden angepasst.",
   "Only notes can be merged, no files and no Kanban boards.": "Nur Notizen lassen sich zusammenführen, keine Dateien und keine Kanban-Boards.",
   "{0} are now one, “{1}”.": "{0} sind jetzt eine: «{1}».",
+  "Export as one document…": "Als ein Dokument exportieren…",
+  "Export as one document": "Als ein Dokument exportieren",
+  "Save this note as a Word file or PDF": "Diese Notiz als Word-Datei oder PDF speichern",
+  "Save as a Word file or PDF": "Als Word-Datei oder PDF speichern",
+  "Contents": "Inhalt",
+  "Video": "Video",
+  "The Word file has {0}.": "Die Word-Datei enthält {0}.",
+  "For page numbers in the contents, right-click them in Word and choose “Update field”.": "Für Seitenzahlen im Inhaltsverzeichnis: In Word mit der rechten Maustaste darauf klicken und «Felder aktualisieren» wählen.",
+  "Pictures that could not be loaded: {0}.": "Bilder, die nicht geladen werden konnten: {0}.",
+  "Title page": "Titelseite",
+  "Table of contents": "Inhaltsverzeichnis",
+  "Each note is a chapter on a new page.": "Jede Notiz ist ein Kapitel auf einer neuen Seite.",
+  "For a PDF, the print window opens. Choose “Save as PDF” there.": "Für ein PDF öffnet sich das Druckfenster. Wähle dort «Als PDF speichern».",
+  "Word file": "Word-Datei",
+  "PDF file": "PDF-Datei",
 }
 
 /** Messages of the server, which only knows English. */

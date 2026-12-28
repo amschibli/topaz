@@ -1882,3 +1882,32 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .reshape-button { display: inline-flex; align-items: center; justify-self: start; gap: 6px; border-color: var(--line); font-size: 0.867rem; }
 .reshape-button svg { width: 16px; height: 16px; }
 .details .reshape-button { margin-top: 8px; }
+/* Several notes as one document. It is only there while it is printed or written to a file, and never seen on the screen. */
+.book { position: fixed; top: 0; left: -10000px; width: 700px; color: #1d2424; background: #fff; color-scheme: light; }
+.book-title { display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.book-name { margin: 0 0 .4em; font-size: 2.6em; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.book-date { margin: 0; color: #5b6666; }
+.book-contents-title { margin: 0 0 .8em; font-size: 1.8em; font-weight: 700; }
+.book-contents ul { margin: 0; padding: 0; list-style: none; }
+.book-contents a { color: inherit; text-decoration: none; }
+.book-contents li { margin: .2em 0; }
+.book-level-1 { padding-top: .35em; font-weight: 600; }
+.book-level-2 { padding-left: 1.6em; }
+.book-list { max-height: 40vh; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; overflow: auto; background: var(--bg); list-style: none; }
+.reshape .book-list label { display: flex; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reshape .book-list li::before { content: none; }
+.reshape label.check { display: flex; }
+.reshape label.check input { width: auto; min-height: 0; }
+.book-options { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+@page book { margin: 20mm 20mm 22mm; @bottom-center { content: counter(page); font: 9pt system-ui, sans-serif; color: #5b6666; } }
+@page book:first { @bottom-center { content: ''; } }
+@media print {
+  .printing-book > :is(#root, :not(.book)):not(.book) { display: none !important; }
+  .printing-book > .book { position: static; width: auto; page: book; font-size: 11pt; }
+  .book-title { height: 200mm; }
+  .book > * + * { break-before: page; }
+  .book :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .book :is(pre, img, table, blockquote, .diagram, .callout) { break-inside: avoid; }
+  .book table { width: auto; max-width: 100%; }
+  .book .code-box pre { padding-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}

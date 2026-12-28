@@ -1554,6 +1554,38 @@ The disk is small.
     await undo()
     for (const name of [a, b, c]) await eventually(() => remote(name + '.md'), texts[name], 'all as before')
   })
+  await step('PC: a folder as one document, as a Word file and for a PDF', async () => {
+    const folder = `Book ${id}`
+    assert((await dav(folder, 'MKCOL')).ok)
+    await elsewhere(`${folder}/First.md`, 'See [[Second]].\n\n$x^2$\n')
+    await elsewhere(`${folder}/Second.md`, '## Part\n\nSECONDTEXT\n')
+    await page.reload()
+    const start = async () => {
+      await page.locator('aside button.folder', { hasText: folder }).click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Export as one document…' }).click()
+    }
+    await start()
+    const dialog = page.getByRole('dialog', { name: 'Export as one document' })
+    await shot('pc-book')
+    const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Word file' }).click()])
+    assert.equal(download.suggestedFilename(), folder + '.docx')
+    const files = unzipSync(new Uint8Array(await readFile(await download.path())))
+    const text = Buffer.from(files['word/document.xml']).toString()
+    for (const x of ['SECONDTEXT', '<m:oMath>', 'w:anchor="book_1"', folder]) assert(text.includes(x), x)
+    await page.evaluate(() => { window.realPrint = window.print; window.print = () => { window.printed = document.title } })
+    await start()
+    await dialog.getByRole('button', { name: 'PDF file' }).click()
+    await page.waitForFunction(() => window.printed)
+    assert.equal(await page.evaluate(() => window.printed), folder)
+    // Only the document is on the paper, and nothing of the app.
+    await page.emulateMedia({ media: 'print' })
+    assert.equal(await page.locator('#root').isVisible(), false)
+    assert.equal(await page.locator('.book').getByText('SECONDTEXT').isVisible(), true)
+    await page.emulateMedia({ media: 'screen' })
+    await page.evaluate(() => { dispatchEvent(new Event('afterprint')); window.print = window.realPrint })
+    assert.equal(await page.locator('.book').count(), 0)
+    await dav(folder, 'DELETE')
+  })
   await step('PC: find and replace in all notes, and undo it', async () => {
     const [one, two, word] = [`Swap one ${id}`, `Swap two ${id}`, `apple${id}`]
     const texts = [`${word} and ${word.toUpperCase()}\n\n[[${word}]] stays\n`, `---\nfruit: ${word}\n---\nOnly ${word}\n`]

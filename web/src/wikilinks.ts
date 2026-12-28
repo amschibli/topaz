@@ -100,7 +100,7 @@ class NoteEmbed extends WidgetType {
     const body = document.createElement('div')
     body.className = 'md'
     body.innerHTML = this.html
-    enrich(body, true)
+    void enrich(body, true)
     box.append(title, body)
     followInside(box, a => { if (a !== title) return false; this.open(); return true })
     // Images and formulas arrive later.
