@@ -1,4 +1,4 @@
-# Publishes the Docker image and the desktop programs when a version such as v1.2.3 is pushed as a tag, and only if all checks pass.
+# Publishes the Docker image, the desktop programs and the app for Android when a version such as v1.2.3 is pushed as a tag, and only if all checks pass.
 name: Publish
 on:
   push:
@@ -27,9 +27,17 @@ jobs:
     with:
       version: ${{ needs.number.outputs.version }}
 
+  android:
+    needs: number
+    uses: ./.github/workflows/android.yml
+    with:
+      version: ${{ needs.number.outputs.version }}
+    # The key that the app is signed with.
+    secrets: inherit
+
   release:
     name: Offer the programs for download
-    needs: [checks, desktop]
+    needs: [checks, desktop, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -42,19 +50,28 @@ jobs:
       - run: gh run download "$GITHUB_RUN_ID" --pattern 'topaz-*' --dir parts
       - run: |
           mkdir files
-          mv parts/*/Topaz-* files/
+          # Always the same names, so that links to the newest version keep working (website/index.html).
+          take() { mv parts/$1 "files/$2"; }
+          take 'topaz-windows/Topaz-*.exe' Topaz-Windows.exe
+          take 'topaz-mac-arm64/Topaz-*.dmg' Topaz-Mac-Apple.dmg
+          take 'topaz-mac-x64/Topaz-*.dmg' Topaz-Mac-Intel.dmg
+          take 'topaz-linux/Topaz-*.deb' Topaz-Linux.deb
+          take 'topaz-linux/Topaz-*.rpm' Topaz-Linux.rpm
+          take 'topaz-linux/Topaz-*.AppImage' Topaz-Linux.AppImage
+          take 'topaz-android/Topaz-*.apk' Topaz-Android.apk
           cd files
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cat > ../notes.md <<'END'
-          | Your computer | File |
+          | Your device | File |
           | --- | --- |
-          | Windows | `.exe` |
-          | Mac with an Apple chip (since 2020) | `mac-arm64.dmg` |
-          | Older Mac with Intel | `mac-x64.dmg` |
-          | Ubuntu, Debian, Mint | `.deb` |
-          | Fedora, openSUSE | `.rpm` |
-          | Other Linux | `.AppImage` |
+          | Windows | `Topaz-Windows.exe` |
+          | Mac with an Apple chip (since 2020) | `Topaz-Mac-Apple.dmg` |
+          | Older Mac with Intel | `Topaz-Mac-Intel.dmg` |
+          | Ubuntu, Debian, Mint | `Topaz-Linux.deb` |
+          | Fedora, openSUSE | `Topaz-Linux.rpm` |
+          | Other Linux | `Topaz-Linux.AppImage` |
+          | Android, [test version](https://github.com/amschibli/topaz/blob/main/docs/android.md) | `Topaz-Android.apk` |
 
           Windows and macOS warn at the first start. [What to do then](https://github.com/amschibli/topaz/blob/main/docs/desktop.md)
           END

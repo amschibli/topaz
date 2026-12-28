@@ -8,6 +8,10 @@ on:
   pull_request:
     paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
+  # publish.yml, for a new version.
+  workflow_call:
+    inputs:
+      version: { type: string, required: true }
 permissions:
   contents: read
 concurrency:
@@ -22,9 +26,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      VERSION: 0.${{ github.run_number }}.0-test
-      VERSION_CODE: ${{ github.run_number }}
+      VERSION: ${{ inputs.version || format('0.{0}.0-test', github.run_number) }}
     steps:
+      # Android only takes an update with a higher number. The minutes since 1970 also grow between test versions and releases.
+      - run: echo "VERSION_CODE=$(($(date +%s) / 60))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: '**/package-lock.json' }
@@ -53,10 +58,14 @@ jobs:
       - name: Key for the app
         env:
           KEY: ${{ secrets.ANDROID_KEY }}
+          RELEASE: ${{ inputs.version }}
         run: |
           if [ -n "$KEY" ]; then
             base64 -d <<< "$KEY" > "$RUNNER_TEMP/topaz.p12"
             echo "TOPAZ_KEY_FILE=$RUNNER_TEMP/topaz.p12" >> "$GITHUB_ENV"
+          elif [ -n "$RELEASE" ]; then
+            echo '::error::A release needs the key, or nobody could update the app later (docs/android.md).'
+            exit 1
           else
             echo '::warning::There is no key yet, so this app cannot be updated later (docs/android.md).'
           fi
@@ -106,4 +115,4 @@ jobs:
           fi
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: Topaz for Android, path: android/out/, retention-days: 30 }
+        with: { name: "${{ inputs.version && 'topaz-android' || 'Topaz for Android' }}", path: android/out/, retention-days: 30 }

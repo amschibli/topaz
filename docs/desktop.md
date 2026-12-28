@@ -6,12 +6,12 @@ For one computer, without a server, an account or Docker. Your notes are plain f
 
 | Your computer | File |
 | --- | --- |
-| Windows 10 or 11 | `.exe` |
-| Mac with an Apple chip (since 2020) | `mac-arm64.dmg` |
-| Older Mac with Intel | `mac-x64.dmg` |
-| Ubuntu, Debian, Mint | `.deb` |
-| Fedora, openSUSE | `.rpm` |
-| Other Linux | `.AppImage` |
+| Windows 10 or 11 | `Topaz-Windows.exe` |
+| Mac with an Apple chip (since 2020) | `Topaz-Mac-Apple.dmg` |
+| Older Mac with Intel | `Topaz-Mac-Intel.dmg` |
+| Ubuntu, Debian, Mint | `Topaz-Linux.deb` |
+| Fedora, openSUSE | `Topaz-Linux.rpm` |
+| Other Linux | `Topaz-Linux.AppImage` |
 
 ## The first start
 
@@ -20,7 +20,7 @@ Windows and macOS warn about programs whose maker has not paid for a certificate
 - **Windows:** at “Windows protected your PC”, click **More info**, then **Run anyway**.
 - **Mac:** open the `.dmg` and drag Topaz into **Applications**. Start it, and close the warning. Then open **System Settings → Privacy & Security**, scroll down and
   click **Open Anyway**. This is needed once for each new version.
-- **Linux, `.AppImage`:** allow it to run first: right mouse button → **Properties** → executable, or `chmod +x Topaz-*.AppImage`. On Ubuntu, take the `.deb`.
+- **Linux, `.AppImage`:** allow it to run first: right mouse button → **Properties** → executable, or `chmod +x Topaz-Linux.AppImage`. On Ubuntu, take the `.deb`.
 
 To compare a file with what GitHub made, there is `SHA256SUMS.txt` on the same page.
 

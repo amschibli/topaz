@@ -11,10 +11,14 @@ browser as before ([Topaz on your phone](phone.md)). The app knows nothing about
 
 ## Install it
 
-1. On GitHub, open **Actions** > **Android**, choose the newest run with a green tick, and download **Topaz for Android** at the bottom. You have to be logged in for that.
-2. Unpack the ZIP file and open the file that ends in `.apk` on the tablet.
+1. On the phone or tablet, open the [newest version](https://github.com/amschibli/topaz/releases/latest) and download `Topaz-Android.apk`.
+2. Open the file.
 3. Android asks whether this app (the browser or the file manager) may install others. Allow it once, and take the permission back afterwards if you like. Play Protect
    may also warn, because it does not know the app.
+
+**Update:** install the new version over the old one. The notes stay. Save them as a ZIP before anyway.
+
+Between two versions, **Actions** > **Android** on GitHub has a test build of each change, at the bottom of a run with a green tick. You have to be logged in for that.
 
 It needs Android 8 or newer, and an up-to-date **Android System WebView** or **Chrome** (version 120).
 
