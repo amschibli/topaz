@@ -315,6 +315,22 @@ export function parseNote(path: string, text: string, s: CardSettings): Question
   return out
 }
 
+/** Where the tags of decks are: in the properties, and in lines of the text, which count for the cards below them. */
+export function deckTags(path: string, text: string, s: CardSettings): { note: string[]; lines: { at: number; tags: string[] }[] } {
+  if (s.convertFoldersToDecks) return { note: [], lines: [] }
+  const lines = text.split('\n').map(l => (l.endsWith('\r') ? l.slice(0, -1) : l))
+  const fm = frontmatterLines(lines.map((l, i) => (i ? l : l.replace(/^\uFEFF/, ''))))
+  const starts: number[] = []
+  let at = 0
+  for (const l of text.split('\n')) { starts.push(at); at += l.length + 1 }
+  const questions = parseNote(path, text, s)
+  const byLine = new Map<number, string[]>()
+  for (const t of inlineTags(lines, fm)) {
+    if (tagMatches(s.flashcardTags, t.tag) && !questions.some(q => starts[t.line]! >= q.from && starts[t.line]! <= q.to)) byLine.set(t.line, [...byLine.get(t.line) ?? [], t.tag])
+  }
+  return { note: frontmatterTags(lines.slice(0, fm)).filter(t => tagMatches(s.flashcardTags, t)), lines: [...byLine].map(([line, tags]) => ({ at: starts[line]!, tags })) }
+}
+
 function headingsAt(lines: string[], line: number): string[] {
   const out: string[] = []
   let level = 7

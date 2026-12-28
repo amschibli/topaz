@@ -26,6 +26,8 @@ export interface FileActions {
   askMove: (paths: string[], done?: () => void) => void
   askMoveFolder: (folder: string) => void
   askRename: (path: string) => void
+  duplicate: (path: string) => void
+  askMerge: (paths: string[], done?: () => void) => void
   askRenameFolder: (folder: string) => void
   askTag: (paths: string[], done?: () => void) => void
   remove: (paths: string[], done?: () => void) => void

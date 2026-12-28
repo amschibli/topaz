@@ -52,6 +52,7 @@ export function fileMenu(path: string, files: FileActions, onOpen: Props['onOpen
     ...(files.inNextcloud && !/\.md$/i.test(path) ? [{ name: isEditable(path) ? t`Edit in Nextcloud` : t`Open in Nextcloud`, run: () => files.inNextcloud!(path) }] : []),
     { name: t`Rename`, run: () => files.askRename(path) },
     { name: t`Move to folder…`, run: () => files.askMove([path]) },
+    ...(/\.md$/i.test(path) ? [{ name: t`Duplicate`, run: () => files.duplicate(path) }, { name: t`Merge with…`, run: () => files.askMerge([path]) }] : []),
     ...(note ? [{ name: files.isPinned(path) ? t`Unpin` : t`Pin`, run: () => files.togglePin(path) }] : []),
     { name: t`Select several`, run: () => onStart(path) },
     { name: t`Delete`, run: () => files.remove([path]), danger: true },

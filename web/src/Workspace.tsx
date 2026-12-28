@@ -1,7 +1,7 @@
 import { t } from './i18n.ts'
 import { beforeClosing, desktop } from './desktop.ts'
 import type { EditorView } from '@codemirror/view'
-import { ArrowLeft, BookOpen, CloudOff, Columns2, Download, Ellipsis, EyeOff, FileDiff, FoldHorizontal, FolderInput, GalleryVerticalEnd, History as HistoryIcon, ImagePlus, LayoutTemplate, ListCollapse, Maximize2, Mic, Minimize2, PanelLeft, PanelRight, PenLine, Pin, PinOff, Play, Printer, Search, Share2, Signature, Sparkles, SquarePen, StickyNote, Trash2, UnfoldHorizontal, Waypoints, Wrench, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, CloudOff, Columns2, Combine, Copy, Download, Ellipsis, EyeOff, FileDiff, FoldHorizontal, FolderInput, GalleryVerticalEnd, History as HistoryIcon, ImagePlus, LayoutTemplate, ListCollapse, Maximize2, Mic, Minimize2, PanelLeft, PanelRight, PenLine, Pin, PinOff, Play, Printer, Scissors, Search, Share2, Signature, Sparkles, SquarePen, StickyNote, Trash2, UnfoldHorizontal, Waypoints, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { forgetChats } from './ai/chats.ts'
@@ -107,7 +107,9 @@ import { cardsFromHash, eventFromHash, goToStart, graphFromHash, pageFromHash, p
 import { AskDialog } from './workspace/AskDialog.tsx'
 import { errorText, type Ask, type Desk, type Notice, type Picking, type Target } from './workspace/desk.ts'
 import { Divider } from './workspace/Divider.tsx'
+import { SPLIT_START } from './reshape.ts'
 import { filing } from './workspace/filing.ts'
+import { reshaping, type Splitting } from './workspace/reshaping.ts'
 import { quoting } from './workspace/quoting.ts'
 import { ticking } from './workspace/ticking.ts'
 
@@ -136,6 +138,8 @@ const Fill = later(async () => (await import('./Fill.tsx')).Fill)
 const PictureText = later(async () => (await import('./PictureText.tsx')).PictureText)
 const Summary = later(async () => (await import('./learn/Summary.tsx')).Summary)
 const Snippets = later(async () => (await import('./Snippets.tsx')).Snippets)
+const SplitDialog = later(async () => (await import('./Reshape.tsx')).SplitDialog)
+const MergeDialog = later(async () => (await import('./Reshape.tsx')).MergeDialog)
 const Compare = later(async () => (await import('./Compare.tsx')).Compare)
 const ReplaceAll = later(async () => (await import('./ReplaceAll.tsx')).ReplaceAll)
 const DrawingDialog = later(async () => (await import('./drawing/DrawingDialog.tsx')).DrawingDialog)
@@ -243,6 +247,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const [comparing, setComparing] = useState<[Part, Part] | null>(null)
   /** What to look for at the start. */
   const [replacing, setReplacing] = useState<string | null>(null)
+  const [splitting, setSplitting] = useState<Splitting | null>(null)
+  const [merging, setMerging] = useState<string[] | null>(null)
   /** The open section of the settings. "" is the list of sections, null means closed. */
   const [settingsAt, setSettingsAt] = useState<string | null>(null)
   const [draft] = useState(() => new DraftStore())
@@ -523,7 +529,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { addTasks, addFiles, scratched, openToday, openLesson, capturePath, capture, recordingsIn, silentRecordings, keepRecording, keepDrawing, insertTranscript, insertPictureText, addStarters, chooseTemplate, attach, saveAnswer, noteDown, endFocus } = adding(desk, setWriteOut, setMinutes)
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
-  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
+  const { duplicate, askSplit, split, askMerge, merge } = reshaping(desk, { setSplitting, setMerging })
+  const { follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
   const followNow = useRef(follow)
   followNow.current = follow
   const actions = useRef({ attach, insert, tickStep })
@@ -819,6 +826,13 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     window.addEventListener(OWN_START, start)
     return () => window.removeEventListener(OWN_START, start)
   }, [ownTools])
+  const splitNow = useRef(() => {})
+  splitNow.current = () => { if (openPath && !canBoard) askSplit(openPath) }
+  useEffect(() => {
+    const start = () => splitNow.current()
+    window.addEventListener(SPLIT_START, start)
+    return () => window.removeEventListener(SPLIT_START, start)
+  }, [])
   // ---- Plugins ----
   const pluginDesk: PluginDesk = {
     current: () => {
@@ -915,6 +929,9 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'focus', name: t`Focus mode`, key: 'Alt+Shift+F', run: () => setFocusMode(f => !f), when: !isPhone() },
     { id: 'pin', name: openPath && prefs.pins.includes(openPath) ? t`Unpin this note` : t`Pin this note`, run: () => togglePin(openPath!), when: onNote },
     { id: 'rename', name: t`Rename or move this note`, key: 'F2', run: () => askRename(shown!), when: !!shown },
+    { id: 'duplicate', name: t`Duplicate this note`, run: () => void duplicate(openPath!), when: onNote },
+    { id: 'split', name: t`Make a part of this note a note of its own`, run: () => askSplit(openPath!), when: onNote && !canBoard },
+    { id: 'merge', name: t`Merge this note with others`, run: () => askMerge([openPath!]), when: onNote && !canBoard },
     { id: 'find', name: t`Find and replace in this note`, key: 'Ctrl+F', run: find, when: writing },
     { id: 'replace-all', name: t`Find and replace in all notes`, key: 'Ctrl+Shift+F', run: () => { const text = (palette ? selected.current : getSelection()?.toString() ?? '').trim(); setReplacing(text.length > 100 || text.includes('\n') ? '' : text) } },
     { id: 'highlight', name: t`Highlight`, key: 'Ctrl+Shift+H', run: highlight, when: writing },
@@ -1040,6 +1057,9 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   <button className="phone-only" onClick={() => showDetails(!details)}><PanelRight />{t`Details`}</button>
                   <button onClick={() => togglePin(openPath)}>{prefs.pins.includes(openPath) ? <><PinOff />{t`Unpin`}</> : <><Pin />{t`Pin`}</>}</button>
                   <button onClick={() => askRename(openPath)}><FolderInput />{t`Rename or move`}</button>
+                  <button onClick={() => void duplicate(openPath)}><Copy />{t`Duplicate`}</button>
+                  {!canBoard && <button onClick={() => askSplit(openPath)}><Scissors />{t`Split…`}</button>}
+                  {!canBoard && <button onClick={() => askMerge([openPath])}><Combine />{t`Merge with…`}</button>}
                   {writing && <button onClick={find}><Search />{t`Find and replace`}</button>}
                   {writing && <button onClick={inEditor('toggleAllFolds')}><ListCollapse />{t`Collapse or open all parts`}</button>}
                   {on('graph') && <button onClick={showGraph}><Waypoints />{t`Show in graph`}</button>}
@@ -1158,7 +1178,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               if (isPhone()) setDetails(false)
               if (reading) requestAnimationFrame(() => toHeading(index))
               else open(openPath, { at: { from: at, to: at } })
-            }} />}
+            }} onSplit={canBoard ? null : () => askSplit(openPath)} />}
           </Crash>
         </div>
         {openPath && !board && !reading && (
@@ -1229,6 +1249,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         }} onTask={scratched.task} onNote={scratched.note} />}
       {snippets && <Snippets vault={vault} onOpen={(path, at) => open(path, { at })} onClose={() => setSnippets(false)} />}
       {replacing !== null && <ReplaceAll vault={vault} start={replacing} onReplace={replaceAll} onOpen={(path, at) => open(path, { at })} onClose={() => setReplacing(null)} />}
+      {splitting && <SplitDialog vault={vault} path={splitting.path} selected={splitting.part} settings={cardSettings.settings ?? null} onSplit={(text, part, to) => split(splitting.path, text, part, to)} onClose={() => setSplitting(null)} />}
+      {merging && <MergeDialog vault={vault} start={merging} settings={cardSettings.settings ?? null} onMerge={merge} onClose={() => setMerging(null)} />}
       {comparing && <Compare vault={vault} start={comparing} onPick={pickNote} onClose={() => setComparing(null)} />}
       {deletedOpen && <Deleted vault={vault} onRestore={restoreDeleted} onRestored={path => { if (isPage(path)) open(path); setNotice({ text: t`“${nameOf(path)}” is back.` }) }} onClose={() => setDeletedOpen(false)} />}
       {palette && <Palette how={palette} commands={commands} paths={[...vault.notes.keys(), ...[...vault.files.keys()].filter(isPage)]} aliases={[...vault.notes.values()].flatMap(n => aliasesOf(n).map((a): [string, string] => [a, n.path]))} recent={recent} onOpen={(path, how) => open(path, {}, how)} onClose={() => setPalette(null)} />}

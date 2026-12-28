@@ -1,5 +1,5 @@
 import { t } from './i18n.ts'
-import { Image, Bookmark, BookmarkX, CalendarPlus, CopyCheck, Ellipsis, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, Settings, SlidersHorizontal, Tag, Trash2, Upload } from 'lucide-react'
+import { Image, Bookmark, BookmarkX, CalendarPlus, Combine, CopyCheck, Ellipsis, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, Settings, SlidersHorizontal, Tag, Trash2, Upload } from 'lucide-react'
 import { useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { ContextMenu, menuAt, type MenuAt } from './ContextMenu.tsx'
 import { allFolders, type FileActions } from './files.ts'
@@ -244,6 +244,7 @@ export function Sidebar(p: Props) {
           {searching && hits.length > 0 && marked.size < hits.length && <button onClick={() => marks.onMark(hits.map(h => h.path), true)}>{t`All`}</button>}
           <button className="icon" disabled={!marked.size} aria-label={t`Move to folder…`} title={t`Move to folder…`} onClick={withMarked(p.files.askMove)}><FolderInput /></button>
           <button className="icon" disabled={![...marked].some(path => p.vault.notes.has(path))} aria-label={t`Add a tag…`} title={t`Add a tag…`} onClick={withMarked(p.files.askTag)}><Tag /></button>
+          <button className="icon" disabled={[...marked].filter(path => p.vault.notes.has(path)).length < 2} aria-label={t`Merge notes`} title={t`Merge notes`} onClick={withMarked(p.files.askMerge)}><Combine /></button>
           <button className="icon" disabled={!marked.size} aria-label={t`Delete`} title={t`Delete`} onClick={withMarked(p.files.remove)}><Trash2 /></button>
           <button onClick={() => setChosen(null)}>{t`Done`}</button>
         </div>

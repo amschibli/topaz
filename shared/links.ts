@@ -97,7 +97,7 @@ export class LinkIndex {
 }
 
 /** Links to notes and files as in "[text](folder/file.png)", with the position of the path. Those to the internet are left out. */
-function findPathLinks(text: string): { from: number; to: number; target: string; bare: boolean }[] {
+export function findPathLinks(text: string): { from: number; to: number; target: string; bare: boolean }[] {
   if (!text.includes('](')) return []
   const code = [...text.matchAll(CODE_AND_LINKS)].filter(m => m[3] === undefined).map(m => [m.index, m.index + m[0].length] as const)
   const out = []
@@ -115,7 +115,7 @@ export function fromHere(target: string, source: string): string | null {
   for (const p of target.split('/')) { if (p === '..') parts.pop(); else if (p !== '.') parts.push(p) }
   return parts.join('/')
 }
-function pathFrom(source: string, path: string): string {
+export function pathFrom(source: string, path: string): string {
   const [here, there] = [folderOf(source).split('/').filter(Boolean), path.split('/')]
   let same = 0
   while (same < here.length && same < there.length - 1 && here[same] === there[same]) same++

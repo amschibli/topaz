@@ -1,5 +1,5 @@
 import { t } from './i18n.ts'
-import { Waypoints, X } from 'lucide-react'
+import { Scissors, Waypoints, X } from 'lucide-react'
 import { useEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { appendText } from './capture.ts'
 import { folderOf, nameOf } from './links.ts'
@@ -25,6 +25,8 @@ interface Props {
   onLink: (m: Mention) => void
   /** Goes to the heading with this number. */
   onHeading: (index: number, at: number) => void
+  /** Asks which part becomes a note of its own. Null for boards. */
+  onSplit: (() => void) | null
 }
 
 /** The value once it has been the same for a moment, or at once if the key changes. */
@@ -40,7 +42,7 @@ function useSettled<T>(value: T, key: string): T {
 }
 
 /** Properties of a note, and the notes that link to it. */
-export function Details({ meaning, vault, path, templates, onEdit, onOpen, onGraph, onLink, onHeading }: Props) {
+export function Details({ meaning, vault, path, templates, onEdit, onOpen, onGraph, onLink, onHeading, onSplit }: Props) {
   const version = useSyncExternalStore(vault.subscribe, () => `${vault.textVersion} ${vault.listVersion}`)
   // Finding the links goes through all notes, which is too slow for each letter typed.
   const settled = useSettled(version, path)
@@ -79,6 +81,7 @@ export function Details({ meaning, vault, path, templates, onEdit, onOpen, onGra
         <>
           <h2>{t`Outline`}</h2>
           <ul className="outline">{outline.map((h, i) => <li key={i}><button style={{ paddingLeft: 8 + (h.level - top) * 14 }} onClick={() => onHeading(i, h.at)}>{h.title}</button></li>)}</ul>
+          {onSplit && <button className="reshape-button" onClick={onSplit}><Scissors />{t`Make a part a note of its own…`}</button>}
         </>
       )}
       <h2>{t`Linked from`} <span className="muted">{bySource.size}</span></h2>
