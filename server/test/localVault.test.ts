@@ -123,8 +123,7 @@ it('is part of the backup, and still there after another choice and a restart', 
   expect((await call('PUT', '/api/backup/offsite', copy)).status).toBe(400)
 
   const { url } = (await call('GET', '/api/session')).body.vault
-  writeFileSync(join(root, '.topaz-0123456789abcdef.tmp'), 'half')
-  utimesSync(join(root, '.topaz-0123456789abcdef.tmp'), 1, 1)
+  for (const n of ['.topaz-0123456789abcdef.tmp', '.~topaz-0123456789abcdef.tmp']) { writeFileSync(join(root, n), 'half'); utimesSync(join(root, n), 1, 1) }
   await ctx.app.close()
   ctx = await buildApp({ dataDir: dir, secureCookie: true })
   await call('PUT', '/api/vault', { kind: 'local' })

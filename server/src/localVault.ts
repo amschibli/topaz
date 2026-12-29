@@ -14,8 +14,9 @@ const SCHEME = 'local://'
 export const isLocal = (vaultUrl: string) => vaultUrl.startsWith(SCHEME)
 export const localUrl = (id: string) => `${SCHEME}${id}/`
 
-/** Files that are still being written. Hidden, so they are never among the notes. */
-const UNFINISHED = /^\.topaz-[0-9a-f]{16}\.tmp$/
+/** Files that are still being written. Hidden, so they are never among the notes. The program of Nextcloud never uploads names with ".~". Older versions had no "~". */
+const UNFINISHED = /^\.~?topaz-[0-9a-f]{16}\.tmp$/
+const unfinished = () => `.~topaz-${randomBytes(8).toString('hex')}.tmp`
 /** Every write is a new file, so the number of the file changes even if two follow each other within a moment. */
 const etagOf = (s: Pick<Stats, 'ino' | 'mtimeMs' | 'size'>) => `"${s.ino.toString(16)}-${s.mtimeMs.toString(16)}-${s.size.toString(16)}"`
 const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code ?? ''
@@ -130,7 +131,7 @@ export class LocalVault extends WebDav {
   override write(path: string, content: string | Buffer, ifMatch: string | null): Promise<string> {
     return this.#do(async () => {
       const at = this.#at(path)
-      const temp = join(this.#root, `.topaz-${randomBytes(8).toString('hex')}.tmp`)
+      const temp = join(this.#root, unfinished())
       try {
         const file = await open(temp, 'wx')
         try {
@@ -191,7 +192,7 @@ export class LocalVault extends WebDav {
       if (etag === null) throw new DavError(404, 'Not found on the server')
       if (etag !== ifMatch) throw new PreconditionFailed()
       // Another program may write into it right now. So it goes aside first, and comes back if it is not the one from before.
-      const aside = join(this.#root, `.topaz-${randomBytes(8).toString('hex')}.tmp`)
+      const aside = join(this.#root, unfinished())
       await patient(() => rename(at, aside))
       if (await this.#etag(aside) !== ifMatch) {
         const taken = await lstat(at).then(() => true, () => false)

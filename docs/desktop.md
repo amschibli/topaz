@@ -33,6 +33,7 @@ Then choose where your notes are:
 ## Good to know
 
 - **Phone:** the app is only for this computer. For your phone, use [Topaz on a server](install.md). Both can use the same folder on Nextcloud.
+- **Nextcloud and the full mode of Claude Code** go together, too: see [With the Nextcloud program](#with-the-nextcloud-program).
 - **Updates:** Topaz does not look for them by itself. **Help → Look for a newer version** opens the download page (press Alt to see the menu on Windows and Linux). Install
   the new version over the old one. Notes and settings stay.
 - **Reminders** come as notifications of your computer, but only while Topaz is open.
@@ -42,6 +43,23 @@ Then choose where your notes are:
   an API key. If Topaz does not find it, start Topaz with `TOPAZ_CLAUDE_CODE_PATH` set to the program.
 - **Full mode:** with Claude Code, you can choose in a new chat that it may work in the folder with your notes. See [below](#the-full-mode-of-claude-code).
 - **Other programs** may change the files at any time. Topaz notices it with the next sync.
+
+## With the Nextcloud program
+
+Your notes are on Nextcloud, and you want them as real files on this computer, too, for example for the full mode of Claude Code or without a network:
+
+1. Try it with a copy of a few notes first.
+2. Install the [Nextcloud program](https://nextcloud.com/install/#desktop-clients) and let it sync the folder with your notes.
+3. Turn off **virtual files** for this folder. Otherwise some notes are only placeholders, which Topaz cannot read.
+4. In Topaz, choose **On this computer** and then this folder. Do not connect the app to Nextcloud directly as well.
+
+A [server with Topaz](install.md) can use the same folder on Nextcloud, so that you have the notes on your phone.
+
+- **Not at once:** a change takes a moment until it is on the other device. Before you go on somewhere else, wait until the Nextcloud program says that it is done.
+- **The same note in two places:** if you change a note on two devices before they have synced, the Nextcloud program does not merge the texts, as Topaz does. The text from Nextcloud keeps
+  the name, and yours is next to it as `Note (conflicted copy 2026-12-29 143000).md`. This copy usually stays on this computer. Topaz shows it as a note, so you can move over
+  what is missing, and then delete it.
+- **What comes along:** notes, files, and when a flashcard is due, because that is in the notes. Settings, chats and older versions of notes stay in each Topaz.
 
 ## The full mode of Claude Code
 
@@ -61,7 +79,7 @@ cannot, such as Excel tables and presentations, or change many files at once. It
 - **Which files it can make** depends on the programs on your computer. For Word, Excel and PowerPoint, Python helps a lot.
 - Claude Code keeps these conversations in its own folder (`~/.claude`), also if you delete the chat in Topaz.
 - If a start script of your own runs Claude Code as another user, it has to allow the folder with the notes, start Claude Code there, and pass on input, output and all options.
-- Your notes have to be in a folder on this computer. With a folder that the Nextcloud program syncs, new files also reach your other devices.
+- Your notes have to be in a folder on this computer. With a folder that the [Nextcloud program](#with-the-nextcloud-program) syncs, new files also reach your other devices.
 
 ## Where everything is
 

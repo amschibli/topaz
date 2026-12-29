@@ -50,7 +50,7 @@ async function openStorage() {
 
 /** What was left over if the app was stopped while it was writing. */
 async function tidy() {
-  for (const f of await theDisk().list(NOTES)) if (/^\.topaz-[0-9a-f]{16}\.tmp$/.test(f.name) && Date.now() - f.mtimeMs > 3600_000) await theDisk().unlink(`${NOTES}/${f.name}`)
+  for (const f of await theDisk().list(NOTES)) if (/^\.~?topaz-[0-9a-f]{16}\.tmp$/.test(f.name) && Date.now() - f.mtimeMs > 3600_000) await theDisk().unlink(`${NOTES}/${f.name}`)
 }
 
 async function start() {
