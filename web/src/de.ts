@@ -2564,6 +2564,10 @@ export const de: Record<string, string> = {
   "“New event” writes something into your calendar.": "Mit «Neuer Termin» trägst du etwas in deinen Kalender ein.",
   "“New event” writes something into your calendar. You add calendars of a school or a cloud in the settings, under “Calendar and tasks”.": "Mit «Neuer Termin» trägst du etwas in deinen Kalender ein. Kalender einer Schule oder Cloud fügst du in den Einstellungen unter «Kalender und Aufgaben» hinzu.",
   "Give a note the tag #runbook to tick off its steps each time. Also templates for servers, and a search for commands and code.": "Gib einer Notiz das Tag #runbook, um ihre Schritte jedes Mal neu abzuhaken. Dazu Vorlagen für Server und eine Suche nach Befehlen und Code.",
+  'Topaz asks the Claude Code that is installed where Topaz runs, with your own sign-in there, for example your Claude subscription. The answers count towards its limits. Topaz never sees the sign-in, and Claude Code gets no access to your files.': 'Topaz fragt das Claude Code, das dort installiert ist, wo Topaz läuft, mit deiner eigenen Anmeldung, zum Beispiel deinem Claude-Abo. Die Antworten zählen zu dessen Limiten. Topaz sieht die Anmeldung nie, und Claude Code bekommt keinen Zugriff auf deine Dateien.',
+  'Claude Code was not found. Install it as described on code.claude.com and enter “claude auth login” once in a terminal. Then open these settings again.': 'Claude Code wurde nicht gefunden. Installiere es, wie auf code.claude.com beschrieben, und gib einmal in einem Terminal «claude auth login» ein. Öffne diese Einstellungen danach neu.',
+  '“default” is the one that Claude Code chooses itself.': '«default» ist das Modell, das Claude Code selbst wählt.',
+  'Topaz no longer uses Claude Code. You are still signed in there.': 'Topaz verwendet Claude Code nicht mehr. Dort bist du weiterhin angemeldet.',
 }
 
 /** Messages of the server, which only knows English. */
@@ -2688,6 +2692,12 @@ export const deServer: Record<string, string> = {
   'The model “{0}” cannot use tools, so it cannot search your notes. Choose another model in the AI settings': 'Das Modell «{0}» kann keine Werkzeuge verwenden und deshalb deine Notizen nicht durchsuchen. Wähle in den KI-Einstellungen ein anderes',
   'The server did not answer with calendars': 'Der Server hat nicht mit Kalendern geantwortet',
   'The server did not say which version the event has': 'Der Server hat nicht gesagt, welche Version der Termin hat',
+  'Claude Code was not found where Topaz runs. Install it there first': 'Claude Code wurde dort, wo Topaz läuft, nicht gefunden. Installiere es zuerst',
+  'Claude Code is not signed in. Open a terminal where Topaz runs, enter “claude auth login” and follow the instructions': 'Claude Code ist nicht angemeldet. Öffne ein Terminal dort, wo Topaz läuft, gib «claude auth login» ein und folge den Anweisungen',
+  'This Claude Code is too old for Topaz. Update it with “claude update”': 'Dieses Claude Code ist zu alt für Topaz. Aktualisiere es mit «claude update»',
+  'Claude Code is still busy with other questions. Try again in a moment': 'Claude Code ist noch mit anderen Fragen beschäftigt. Versuche es gleich nochmals',
+  'Claude Code took too long to answer': 'Claude Code hat zu lange nicht geantwortet',
+  'Claude Code is not turned on for this account': 'Claude Code ist für dieses Konto nicht eingeschaltet',
   '{0} did not accept the API key': '{0} hat den API-Schlüssel nicht angenommen',
   '{0} does not allow this with your API key': '{0} erlaubt das mit deinem API-Schlüssel nicht',
   '{0} does not know the model “{1}”': '{0} kennt das Modell «{1}» nicht',

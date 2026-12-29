@@ -23,7 +23,7 @@ const same = (is, should, what) => { if (JSON.stringify(is) !== JSON.stringify(s
 const ended = () => child.exitCode !== null || child.signalCode !== null
 
 function launch() {
-  child = spawn(program, [...extra, `--remote-debugging-port=${DEBUG}`, '--lang=en-US'], { env: { ...process.env, TOPAZ_DESKTOP_TEST: dir }, stdio: ['ignore', 'pipe', 'pipe'] })
+  child = spawn(program, [...extra, `--remote-debugging-port=${DEBUG}`, '--lang=en-US'], { env: { ...process.env, TOPAZ_DESKTOP_TEST: dir, TOPAZ_CLAUDE_CODE_PATH: join(import.meta.dirname, '../server/test/fake-claude.mjs') }, stdio: ['ignore', 'pipe', 'pipe'] })
   for (const s of [child.stdout, child.stderr]) s.on('data', d => { log += d })
 }
 async function open() {
@@ -108,6 +108,26 @@ const steps = {
     await page.reload()
     await page.locator('.cm-content').first().waitFor()
     same(await page.locator('.plugin-panel').count(), 0, 'panels after removing')
+  },
+  async 'asks Claude Code, which a made-up program stands for'() {
+    // Windows cannot start a script like a program.
+    if (process.platform === 'win32') return
+    await page.keyboard.press('Control+,')
+    await page.locator('.settings').getByRole('button', { name: 'AI', exact: true }).click()
+    const form = page.locator('form.ai-provider').first()
+    await form.getByRole('radio', { name: 'Claude Code' }).check()
+    if (await form.locator('input[type=password]').count()) throw new Error('It asks for a key')
+    await form.getByRole('button', { name: 'Test connection' }).click()
+    await form.getByText(/^Connected/).waitFor()
+    await form.getByRole('button', { name: 'Save and use' }).click()
+    await form.getByText('Saved.').waitFor()
+    if (process.env.PICTURE) await page.screenshot({ path: process.env.PICTURE })
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Alt+a')
+    await page.getByLabel('Message to the AI').fill('Hi')
+    await page.locator('.assistant').getByRole('button', { name: 'Ask', exact: true }).click()
+    await page.locator('.assistant .md', { hasText: 'Hello from the stand-in.' }).waitFor()
+    await page.getByRole('button', { name: 'Close chat' }).click()
   },
   async 'reminders need no push service, and sharing is not offered'() {
     same((await call('GET', '/api/reminders')).body, { publicKey: '', devices: 1, on: true }, 'the state')

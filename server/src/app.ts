@@ -6,6 +6,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { AiError, chat, DEFAULT_MODEL, checkObjectives, draftCards, writeMinutes, writeSummary, improveCard, listModels, readPicture, readStyle, transcribe, tutorSystem, type AiConfig, type ChatMessage } from './ai.ts'
+import { findClaudeCode, NO_ADDRESS, type ClaudeCodeOptions } from './claudeCode.ts'
 import { accountRoutes } from './accounts.ts'
 import { ApkgError, exportName, isExport, readApkg, writeApkg } from './apkg.ts'
 import { isLocal } from './localVault.ts'
@@ -39,6 +40,8 @@ import { todoRoutes } from './todoSync.ts'
 import { cleanEtag, DavError, PreconditionFailed, WebDav, type DavConfig } from './webdav.ts'
 
 export interface AppOptions {
+  /** Offers Claude Code as an AI, to one account. */
+  claudeCode?: ClaudeCodeOptions
   dataDir: string
   /** Send the session cookie over HTTPS only. */
   secureCookie: boolean
@@ -847,16 +850,31 @@ export async function buildApp(opts: AppOptions) {
   }
 
   // ---- AI ----
+  const mayUseClaudeCode = (user: User) => !!opts.claudeCode && !opts.lockAi && user.username.toLowerCase() === opts.claudeCode.user.toLowerCase()
+  /** Claude Code runs with the sign-in of one person, so each use is checked. */
+  const ready = <T extends AiConfig>(user: User, c: T): T => {
+    if (c.provider !== 'claude-code') return c
+    if (!mayUseClaudeCode(user)) throw new HttpError(403, 'Claude Code is not turned on for this account')
+    return { ...c, program: findClaudeCode(opts.claudeCode!.path) ?? undefined }
+  }
   const requireAi = (req: FastifyRequest): AiConfig => {
-    const ai = store.getAi(requireUser(req).id)
+    const user = requireUser(req)
+    const ai = store.getAi(user.id)
     if (!ai) throw new HttpError(409, 'No AI is set up yet')
-    return ai
+    return ready(user, ai)
+  }
+  const chosenAi = (req: FastifyRequest, id: unknown): AiConfig => {
+    const user = requireUser(req)
+    const ai = store.getAi(user.id, text(id, 'Connection', 40))
+    if (!ai) throw new HttpError(404, 'This AI is not set up')
+    return ready(user, ai)
   }
   const aiConfig = (req: FastifyRequest<{ Body: Body }>): SavedAi => {
     const user = requireUser(req).id
     if (opts.lockAi) throw new HttpError(403, 'Development mode only uses the mock AI')
     const b = req.body ?? {}
     const provider = b.provider
+    if (provider === 'claude-code') return ready(requireUser(req), { id: provider, name: '', provider, baseUrl: NO_ADDRESS, apiKey: '', model: String(b.model ?? '').trim() })
     if (provider !== 'anthropic' && provider !== 'gemini' && provider !== 'openai' && provider !== 'ollama') throw new HttpError(400, 'Unknown AI provider')
     // Several servers of one's own can be saved. Each has a name, and all of them speak like OpenAI.
     const own = provider === 'openai' && b.name !== undefined
@@ -875,11 +893,13 @@ export async function buildApp(opts: AppOptions) {
     return { id, name, provider, baseUrl, apiKey, model: String(b.model ?? '').trim() }
   }
   app.get('/api/ai', async req => {
-    const { id } = requireUser(req)
+    const user = requireUser(req)
+    const { id } = user
     const ai = store.getAi(id)
     const shown = ({ apiKey, ...c }: SavedAi) => ({ ...c, hasKey: apiKey !== '' })
     return {
       locked: !!opts.lockAi, defaultModel: DEFAULT_MODEL,
+      claudeCode: !mayUseClaudeCode(user) ? null : findClaudeCode(opts.claudeCode!.path) ? 'found' : 'missing',
       saved: store.savedAis(id).map(shown), ai: ai && shown(ai),
     }
   })
@@ -935,16 +955,14 @@ export async function buildApp(opts: AppOptions) {
   })
   /** A piece of a recording as WAV. It goes to the service chosen for it, which may be another one than for questions. */
   app.post<{ Querystring: { ai?: string; model?: string; language?: string } }>('/api/ai/transcribe', async (req, reply) => {
-    const c = store.getAi(requireUser(req).id, text(req.query.ai, 'Connection', 40))
-    if (!c) throw new HttpError(404, 'This AI is not set up')
+    const c = chosenAi(req, req.query.ai)
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'The recording is missing')
     const language = /^[a-z]{2}$/.test(req.query.language ?? '') ? req.query.language! : ''
     return { text: await transcribe(c, (req.query.model ?? '').trim().slice(0, 200) || 'whisper-1', req.body, language, abortOnClose(reply)) }
   })
   /** A picture or a scanned page as JPEG. The app has made it small enough before. */
   app.post<{ Querystring: { ai?: string; model?: string } }>('/api/ai/read-picture', async (req, reply) => {
-    const c = store.getAi(requireUser(req).id, text(req.query.ai, 'Connection', 40))
-    if (!c) throw new HttpError(404, 'This AI is not set up')
+    const c = chosenAi(req, req.query.ai)
     if (!Buffer.isBuffer(req.body) || req.body.length > 7_000_000 || req.body.subarray(0, 3).toString('hex') !== 'ffd8ff') throw new HttpError(400, 'The picture is missing or too large')
     return { text: await readPicture(c, (req.query.model ?? '').trim().slice(0, 200), req.body, abortOnClose(reply)) }
   })
@@ -964,8 +982,7 @@ export async function buildApp(opts: AppOptions) {
   })
   /** For the search by meaning: up to 64 pieces of notes, or what is searched for. */
   app.post<{ Body: Body }>('/api/ai/embed', async (req, reply) => {
-    const c = store.getAi(requireUser(req).id, text(req.body?.ai, 'Connection', 40))
-    if (!c) throw new HttpError(404, 'This AI is not set up')
+    const c = chosenAi(req, req.body?.ai)
     const texts = req.body?.texts
     if (!Array.isArray(texts) || !texts.length || texts.length > 64 || !texts.every(x => typeof x === 'string' && x.trim() && x.length <= 8000)) throw new HttpError(400, 'The text is invalid')
     const { dims, vectors } = await embed(c, text(req.body?.model, 'Model', 200), req.body?.kind === 'query' ? 'query' : 'note', texts, abortOnClose(reply))

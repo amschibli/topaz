@@ -48,6 +48,7 @@ async function start() {
     secureCookie: false,
     webDir: app.isPackaged ? join(process.resourcesPath, 'web') : join(import.meta.dirname, '../../web/dist'),
     backup: { keep: 3 },
+    claudeCode: { user: USER, path: process.env.TOPAZ_CLAUDE_CODE_PATH || undefined },
     localFolder: () => { mkdirSync(folder(), { recursive: true }); return folder() },
     notify,
   })

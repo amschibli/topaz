@@ -1,5 +1,6 @@
 /** Single functions of Node, and packages of the server that make no sense in the app. */
 export const tmpdir = () => '/tmp'
+export const homedir = () => '/'
 export const promisify = (fn: (...args: unknown[]) => void) => (...args: unknown[]) => new Promise((resolve, reject) => fn(...args, (e: Error | null, value: unknown) => (e ? reject(e) : resolve(value))))
 
 const V4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$)|$)){4}$/
@@ -9,6 +10,8 @@ export class BlockList { addSubnet() {} addAddress() {} addRange() {} check() { 
 const missing = (): never => { throw new Error('This is not possible in the app') }
 export const lookup = async () => missing()
 
+// Claude Code, which is a program on a computer. The app never offers it.
+export { missing as spawn, missing as createInterface }
 // @simplewebauthn/server: the app has no login.
 export { missing as generateAuthenticationOptions, missing as generateRegistrationOptions, missing as verifyAuthenticationResponse, missing as verifyRegistrationResponse }
 // web-push: reminders come from the app itself.

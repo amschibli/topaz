@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI, { toFile } from 'openai'
+import { aboutConversation, askClaudeCode, checkClaudeCode, signOf, type Block } from './claudeCode.ts'
 
-export type Provider = 'anthropic' | 'gemini' | 'openai' | 'ollama'
+export type Provider = 'anthropic' | 'gemini' | 'openai' | 'ollama' | 'claude-code'
 export interface AiConfig {
   /** Only servers of the user have one. */
   name?: string
@@ -10,6 +11,8 @@ export interface AiConfig {
   /** Empty means the provider's own address. */
   baseUrl: string
   apiKey: string
+  /** Only Claude Code: where the program is. Never comes from the browser. */
+  program?: string
 }
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface CardDraft { front: string; back: string; /** Which passage it comes from, counted from 1. Null if that is not clear. */ source?: number | null }
@@ -56,7 +59,7 @@ export const reasoning = (c: AiConfig, s: AiStyle) => (c.provider === 'gemini' &
 
 export function explain(e: unknown, c: AiConfig): AiError {
   if (e instanceof AiError) return e
-  const who = c.name ? c.name : c.provider === 'anthropic' ? 'Claude' : c.provider === 'ollama' ? 'Ollama' : c.provider === 'gemini' ? 'Gemini' : 'The AI service'
+  const who = c.name ? c.name : c.provider === 'anthropic' ? 'Claude' : c.provider === 'ollama' ? 'Ollama' : c.provider === 'gemini' ? 'Gemini' : c.provider === 'claude-code' ? 'Claude Code' : 'The AI service'
   if (e instanceof Anthropic.AuthenticationError || e instanceof OpenAI.AuthenticationError) return new AiError(`${who} did not accept the API key`)
   if (e instanceof Anthropic.PermissionDeniedError || e instanceof OpenAI.PermissionDeniedError) return new AiError(`${who} does not allow this with your API key`)
   if (e instanceof Anthropic.NotFoundError || e instanceof OpenAI.NotFoundError) return new AiError(`${who} does not know the model “${c.model}”`)
@@ -76,6 +79,7 @@ export function checkStop(reason: string | null) {
 
 /** Checks address and key without costs, and returns the available models. */
 export async function listModels(c: AiConfig): Promise<string[]> {
+  if (c.provider === 'claude-code') return checkClaudeCode(c.program)
   try {
     const out: string[] = []
     if (c.provider === 'anthropic') for await (const m of claude(c).models.list()) out.push(m.id)
@@ -101,10 +105,25 @@ export function claudeParams(c: AiConfig, system: string, messages: Anthropic.Be
   }
 }
 
+/** A whole answer of Claude Code. */
+async function wholeAnswer(c: AiConfig, system: string, content: Block[], signal: AbortSignal, effort: AiStyle['effort']): Promise<string> {
+  let text = ''
+  for await (const piece of askClaudeCode(c, system, content, signal, effort)) text += piece
+  return text
+}
+
 /** Yields the answer piece by piece. */
 export async function* chat(c: AiConfig, system: string, messages: ChatMessage[], signal: AbortSignal, style = readStyle(null)): AsyncGenerator<string> {
   system = withStyle(system, style)
   try {
+    if (c.provider === 'claude-code') {
+      const sign = signOf(messages[0]!.content)
+      yield* askClaudeCode(c, system + aboutConversation(sign), messages.map(m => {
+        const tag = `${m.role === 'user' ? 'user' : 'you'}-${sign}`
+        return { type: 'text', text: `<${tag}>\n${m.content}\n</${tag}>` }
+      }), signal, style.effort)
+      return
+    }
     if (c.provider === 'anthropic') {
       const stream = claude(c).beta.messages.stream(claudeParams(c, system, messages, 32_000, undefined, style.effort), { signal })
       for await (const e of stream) if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') yield e.delta.text
@@ -128,7 +147,7 @@ export async function* chat(c: AiConfig, system: string, messages: ChatMessage[]
 
 /** Speech to text, from a WAV file. `language` is a code such as "de", or empty. */
 export async function transcribe(c: AiConfig, model: string, sound: Buffer, language: string, signal: AbortSignal): Promise<string> {
-  if (c.provider === 'anthropic' || c.provider === 'ollama') throw new AiError('This AI cannot turn speech into text')
+  if (c.provider === 'anthropic' || c.provider === 'ollama' || c.provider === 'claude-code') throw new AiError('This AI cannot turn speech into text')
   try {
     if (c.provider === 'openai') {
       const r = await openai(c).audio.transcriptions.create({ file: await toFile(sound, 'recording.wav', { type: 'audio/wav' }), model, ...(language && { language }) }, { signal })
@@ -158,7 +177,9 @@ export async function readPicture(c: AiConfig, model: string, jpeg: Buffer, sign
   const ask = 'Copy the text of this picture.'
   let text: string
   try {
-    if (c.provider === 'anthropic') {
+    if (c.provider === 'claude-code') {
+      text = await wholeAnswer(c, PICTURE_SYSTEM, [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }, { type: 'text', text: ask }], signal, 'low')
+    } else if (c.provider === 'anthropic') {
       const stream = claude(c).beta.messages.stream(claudeParams(c, PICTURE_SYSTEM, [{ role: 'user', content: [
         { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }, { type: 'text', text: ask },
       ] }], 16_000, undefined, 'low'), { signal })
@@ -248,6 +269,7 @@ export async function draftCards(c: AiConfig, from: string | string[], existing:
 async function askForJson(c: AiConfig, system: string, content: string, schema: Record<string, unknown>, example: string, signal: AbortSignal, style: AiStyle): Promise<string> {
   const messages: ChatMessage[] = [{ role: 'user', content }]
   try {
+    if (c.provider === 'claude-code') return await wholeAnswer(c, `${system}\n\nAnswer only with JSON like ${example}. It has to fit this schema: ${JSON.stringify(schema)}`, [{ type: 'text', text: content }], signal, style.effort)
     if (c.provider === 'anthropic') {
       const m = await claude(c).beta.messages.stream(
         claudeParams(c, system, messages, 32_000, { type: 'json_schema', schema }, style.effort), { signal }).finalMessage()

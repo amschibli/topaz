@@ -170,6 +170,39 @@ For the check of grammar and style, Topaz needs a LanguageTool server. The easie
 [erikvl87/languagetool](https://github.com/Erikvl87/docker-languagetool). It needs about 1 GB of memory. Then enter `http://languagetool:8010` in Topaz, under Settings → Connections.
 No port has to be open to the outside, because only Topaz talks to it.
 
+### Claude Code as the AI
+
+Topaz can ask Claude Code on the server instead of an API, with your own sign-in there, for example your Claude subscription. This is off unless you turn it on, and only
+**one account** can use it. Anthropic does not allow requests of other people to go through your subscription. The usual image does not have Claude Code in it.
+
+1. Add this to `compose.override.yaml`, with the name of your account in Topaz:
+
+       services:
+         topaz:
+           build:
+             target: with-claude-code
+           environment:
+             TOPAZ_CLAUDE_CODE: anna
+             CLAUDE_CONFIG_DIR: /data/claude-code
+
+2. Start it with `docker compose up -d --build`.
+3. Sign in with `docker compose exec topaz claude auth login`. It shows an address to open in your browser. Topaz has no part in this and never sees the sign-in.
+4. In Topaz, choose **Claude Code** under Settings → AI.
+
+This builds from the source code. If you use the finished image, replace `build` with these lines, and leave out `image`:
+
+           build:
+             dockerfile_inline: |
+               FROM ghcr.io/amschibli/topaz
+               USER root
+               RUN npm install -g @anthropic-ai/claude-code
+               USER node
+
+- The sign-in is in the folder `claude-code` of the data volume. Whoever can read it can use your subscription, so keep the volume private.
+- For a newer Claude Code, use `docker compose build --no-cache` and start again.
+- Without Docker, install Claude Code for the user that runs Topaz, sign in as this user, and set `TOPAZ_CLAUDE_CODE`. If it is not found, also set `TOPAZ_CLAUDE_CODE_PATH`.
+- Each answer starts the program, which needs a few hundred MB of memory for that time.
+
 ## Settings
 
 These are for the server. Everything else is set in the app.
@@ -179,6 +212,8 @@ These are for the server. Everything else is set in the app.
 | `TOPAZ_TRUST_PROXY` | off | Address of your reverse proxy, see [above](#tell-topaz-which-proxy-to-believe) |
 | `TOPAZ_BACKUP_KEEP` | `7` | Days for which nightly backups are kept, `0` for none |
 | `TOPAZ_BACKUP_DIR` | `backups` in `TOPAZ_DATA` | Where to put them, for example on another disk |
+| `TOPAZ_CLAUDE_CODE` | off | The one account that may use the Claude Code of the server, see [above](#claude-code-as-the-ai) |
+| `TOPAZ_CLAUDE_CODE_PATH` | searched | Where the program `claude` is, if Topaz does not find it |
 | `TOPAZ_BIND`, `TOPAZ_PORT` | `127.0.0.1`, `18000` | Only for Docker Compose: where the server accepts connections |
 | `HOST`, `PORT` | `127.0.0.1`, `18000` | Only without Docker: where to listen |
 | `TOPAZ_DATA` | `./data` | Only without Docker: accounts, and the encrypted passwords and keys with the key file that unlocks them. Keep it private |

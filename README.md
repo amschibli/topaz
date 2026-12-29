@@ -96,7 +96,7 @@ ways to install it: on a server over SSH, without Docker, or only the image. It 
 
 Set up Claude, Gemini, OpenAI, Ollama or servers of your own in Settings, AI. Several can be saved; Ask AI and the chat next to a flashcard
 then have a list to change between them (see [AI](#ai)). Claude and Gemini need an API key (platform.claude.com, aistudio.google.com). A subscription
-to their apps is not one.
+to their apps is not one, but with [Claude Code](#claude-code-with-your-subscription) your Claude subscription works too.
 
 **Talk** next to a flashcard uses the speech recognition of the browser, which needs HTTPS and a browser that has it (Chrome, Edge,
 Safari). Chrome sends the recording to Google to turn it into text. The answer is read aloud by the voices of the device.
@@ -757,6 +757,21 @@ You can close the chat while the AI works. It goes on, and Topaz tells you when 
 
 The last 30 chats are kept, only on this device, until you log out. "New chat" shows them below the suggestions, and you can go on with each. **Save in a note** below an answer
 puts it, with your question as a heading, into a note you choose or a new one. Settings → AI turns keeping them off, which also deletes them.
+
+### Claude Code with your subscription
+
+If you have a Claude subscription, Topaz can use it through Claude Code, without an API key:
+
+- **Desktop app:** install Claude Code, enter `claude auth login` once in a terminal, then choose **Settings → AI → Claude Code**.
+- **Server:** off at first. Whoever runs the server turns it on for one account, see [docs/install.md](docs/install.md#claude-code-as-the-ai).
+
+Everything works as with the other services, except for turning speech into text and the search by meaning: chat, flashcards, summaries, new notes and pictures.
+You see and approve every change as usual. The answers count towards the limits of your subscription, and take a little longer because the program starts for each.
+
+- **Your sign-in stays in Claude Code.** Topaz starts the installed program and never sees, asks for or stores the sign-in.
+- **It only answers.** Topaz starts it without tools, without your settings for programming and without access to files. A text like `@/some/file` in a note does not put that file into the question.
+- **Only for yourself.** Anthropic does not allow others to use your subscription, so the server allows it for one account.
+- Topaz needs a current version. If Anthropic changes how the program is used, it can stop working until Topaz is updated. The code is in `server/src/claudeCode.ts`.
 
 ### Search by meaning
 

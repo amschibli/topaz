@@ -1,5 +1,6 @@
 /** Paths on Android always have "/". */
 export const sep = '/'
+export const delimiter = ':'
 export function normalize(path: string): string {
   const out: string[] = []
   for (const p of path.split('/')) {

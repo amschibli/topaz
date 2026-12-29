@@ -13,6 +13,8 @@ const { app, setupCode } = await buildApp({
   // Address of the reverse proxy, so rate limits see the real client.
   trustProxy: setting('TRUST_PROXY') || false,
   webDir,
+  // The name of the one account that may use the Claude Code of this server.
+  claudeCode: setting('CLAUDE_CODE') ? { user: setting('CLAUDE_CODE')!, path: setting('CLAUDE_CODE_PATH') || undefined } : undefined,
   backup: { dir: setting('BACKUP_DIR') || undefined, keep: Number(setting('BACKUP_KEEP') || 7) },
   logger: true,
 })

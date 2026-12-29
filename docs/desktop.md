@@ -38,6 +38,8 @@ Then choose where your notes are:
 - **Reminders** come as notifications of your computer, but only while Topaz is open.
 - **Sharing by link**, the button for saving web pages, passkeys and logging in are not there.
 - **Access:** there is no password. Whoever can use your account on the computer can also read your notes. Other computers in your network cannot reach Topaz.
+- **Claude Code as the AI:** if it is installed on this computer and signed in, choose **Settings → AI → Claude Code**. Ask AI then works with your Claude subscription, without
+  an API key. If Topaz does not find it, start Topaz with `TOPAZ_CLAUDE_CODE_PATH` set to the program.
 - **Other programs** may change the files at any time. Topaz notices it with the next sync.
 
 ## Where everything is

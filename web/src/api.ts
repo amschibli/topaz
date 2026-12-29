@@ -62,13 +62,15 @@ function fail(res: Response, data: { error?: string } | null): never {
   throw new ApiError(res.status, res.status === 413 ? t`This is too large.` : data.error ? translateMessage(data.error) : t`That did not work. Try again.`)
 }
 
-export type AiProvider = 'anthropic' | 'gemini' | 'openai' | 'ollama'
-export const AI_NAMES: Record<AiProvider, string> = { anthropic: 'Claude', gemini: 'Gemini', openai: t`OpenAI or compatible`, ollama: 'Ollama' }
+export type AiProvider = 'anthropic' | 'gemini' | 'openai' | 'ollama' | 'claude-code'
+export const AI_NAMES: Record<AiProvider, string> = { anthropic: 'Claude', gemini: 'Gemini', openai: t`OpenAI or compatible`, ollama: 'Ollama', 'claude-code': 'Claude Code' }
 /** `id` is the provider, or "own-…" for one of several servers of the user. Only those have a name. */
 export interface SavedAi { id: string; name: string; provider: AiProvider; model: string; baseUrl: string; hasKey: boolean }
 export interface AiStatus {
   locked: boolean
   defaultModel: string
+  /** Null if this account may not use it. */
+  claudeCode: 'found' | 'missing' | null
   /** The one in use. */
   ai: SavedAi | null
   saved: SavedAi[]

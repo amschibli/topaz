@@ -29,7 +29,7 @@ export function AiProvider() {
     setMessage(null)
     const saved = status?.saved.find(s => s.id === id)
     setForm(saved ? formOf(saved) : id === NEW ? { name: '', provider: 'openai', model: '', baseUrl: '', apiKey: '' }
-      : { provider: id as Provider, model: id === 'anthropic' ? status?.defaultModel ?? '' : '', baseUrl: '', apiKey: '' })
+      : { provider: id as Provider, model: id === 'anthropic' ? status?.defaultModel ?? '' : id === 'claude-code' ? 'default' : '', baseUrl: '', apiKey: '' })
   }
   async function run(fn: () => Promise<void>) {
     setBusy(true)
@@ -59,8 +59,8 @@ export function AiProvider() {
     window.dispatchEvent(new Event('topaz-ai'))
     setStatus(await api.ai())
     if (own) setForm({ name: '', provider: 'openai', model: '', baseUrl: '', apiKey: '' })
-    else set({ apiKey: '', model: '', baseUrl: '' })
-    setMessage({ text: t`${name || NAMES[provider]} and its key were removed.` })
+    else set({ apiKey: '', model: provider === 'claude-code' ? 'default' : '', baseUrl: '' })
+    setMessage({ text: provider === 'claude-code' ? t`Topaz no longer uses Claude Code. You are still signed in there.` : t`${name || NAMES[provider]} and its key were removed.` })
   })
   const keyKept = saved?.hasKey && saved.baseUrl === form.baseUrl.trim().replace(/\/+$/, '')
 
@@ -70,7 +70,7 @@ export function AiProvider() {
           <>
             <fieldset>
               <legend>{t`Provider`}</legend>
-              {[...(Object.keys(NAMES) as Provider[]).map(id => ({ id, label: NAMES[id] })), ...(status?.saved ?? []).filter(s => s.name).map(s => ({ id: s.id, label: aiName(s) })), { id: NEW, label: t`Another server…` }].map(({ id, label }) => (
+              {[...(Object.keys(NAMES) as Provider[]).filter(id => id !== 'claude-code' || status?.claudeCode || status?.saved.some(s => s.id === id)).map(id => ({ id, label: NAMES[id] })), ...(status?.saved ?? []).filter(s => s.name).map(s => ({ id: s.id, label: aiName(s) })), { id: NEW, label: t`Another server…` }].map(({ id, label }) => (
                 <label key={id}><input type="radio" name="provider" checked={current === id} onChange={() => choose(id)} /> {label} {status?.ai?.id === id ? t`(in use)` : status?.saved.some(s => s.id === id) ? t`(saved)` : ''}</label>
               ))}
             </fieldset>
@@ -81,7 +81,13 @@ export function AiProvider() {
                 <small>{own ? t`As seen from the Topaz server, usually with /v1 at the end. Usual ports: Lemonade 13305, Hermes Agent 8642, Ollama 11434.` : provider === 'ollama' ? t`As seen from the Topaz server. Leave empty if Ollama runs on the same machine.` : t`Leave empty for OpenAI.`}</small>
               </label>
             )}
-            {provider !== 'ollama' && (
+            {provider === 'claude-code' && (
+              <>
+                <p className="muted">{t`Topaz asks the Claude Code that is installed where Topaz runs, with your own sign-in there, for example your Claude subscription. The answers count towards its limits. Topaz never sees the sign-in, and Claude Code gets no access to your files.`}</p>
+                {status?.claudeCode === 'missing' && <p className="error">{t`Claude Code was not found. Install it as described on code.claude.com and enter “claude auth login” once in a terminal. Then open these settings again.`}</p>}
+              </>
+            )}
+            {provider !== 'ollama' && provider !== 'claude-code' && (
               <label>{t`API key`}
                 <input type="password" autoComplete="off" value={form.apiKey} onChange={e => set({ apiKey: e.target.value })} placeholder={keyKept ? t`Saved. Leave empty to keep it` : ''} />
                 <small>{provider === 'anthropic' ? t`From platform.claude.com. It is billed separately from a Claude subscription.` : provider === 'gemini' ? t`From aistudio.google.com. With the free tier, Google may use what you send to improve its products.` : ''} {t`Stored encrypted on your server and never sent to the browser.`}</small>
@@ -90,7 +96,7 @@ export function AiProvider() {
             <label>{t`Model`}
               <input value={form.model} list="ai-models" required autoCapitalize="none" autoComplete="off" onChange={e => set({ model: e.target.value })} />
               <datalist id="ai-models">{models.map(m => <option key={m} value={m} />)}</datalist>
-              <small>{t`Test the connection to choose from a list.`}</small>
+              <small>{provider === 'claude-code' ? t`“default” is the one that Claude Code chooses itself.` : t`Test the connection to choose from a list.`}</small>
             </label>
           </>
         )}

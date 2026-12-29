@@ -1,12 +1,14 @@
 /** The AI that searches the notes and proposes changes. The browser runs its tools on its own copy of the vault. */
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
+import { randomUUID } from 'node:crypto'
 import { AiError, checkStop, claude, claudeParams, explain, GOOD_CARDS, openai, readStyle, reasoning, withStyle, type AiConfig } from './ai.ts'
+import { aboutConversation, aboutTools, Answer, askClaudeCode, isSaid, saidText, signOf, type Block as Piece } from './claudeCode.ts'
 
 export type Turn =
   | { role: 'user'; text: string; open?: string; selection?: string; day?: string }
   /** What the AI service answered, exactly as it must be sent back. */
-  | { role: 'assistant'; service: 'anthropic' | 'gemini' | 'openai'; raw: unknown }
+  | { role: 'assistant'; service: 'anthropic' | 'gemini' | 'openai' | 'claude-code'; raw: unknown }
   | { role: 'tools'; results: { id: string; text: string; failed?: boolean }[] }
 export interface ToolCall { id: string; name: string; input: Record<string, unknown> }
 export type Part = { text: string } | { answer: Extract<Turn, { role: 'assistant' }>; calls: ToolCall[] }
@@ -139,7 +141,7 @@ export function checkTurns(input: unknown): Turn[] | null {
   const isText = (v: unknown) => v === undefined || typeof v === 'string'
   const ok = input.every(t => {
     if (t?.role === 'user') return typeof t.text === 'string' && t.text !== '' && isText(t.open) && isText(t.selection) && isText(t.day)
-    if (t?.role === 'assistant') return (t.service === 'anthropic' && Array.isArray(t.raw)) || ((t.service === 'openai' || t.service === 'gemini') && t.raw?.role === 'assistant')
+    if (t?.role === 'assistant') return (t.service === 'anthropic' && Array.isArray(t.raw)) || ((t.service === 'openai' || t.service === 'gemini') && t.raw?.role === 'assistant') || (t.service === 'claude-code' && isSaid(t.raw))
     return t?.role === 'tools' && Array.isArray(t.results) && t.results.every((r: any) => typeof r?.id === 'string' && typeof r.text === 'string')
   })
   return ok && input.at(-1).role !== 'assistant' ? input : null
@@ -192,6 +194,15 @@ function forOpenAi(system: string, turns: Turn[]): OpenAI.ChatCompletionMessageP
       : t.results.map(r => ({ role: 'tool', tool_call_id: r.id, content: r.text })))]
 }
 
+/** Claude Code takes only one message, so the whole conversation is in it. Each turn is a piece of its own, which lets Claude reuse those it knows. */
+function forClaudeCode(turns: Turn[], sign: string): Piece[] {
+  const wrap = (tag: string, text: string, more = '') => `<${tag}-${sign}${more}>\n${text}\n</${tag}-${sign}>`
+  const names = new Map(turns.flatMap(t => (t.role === 'assistant' && isSaid(t.raw) ? t.raw.calls.map(x => [x.id, x.name] as const) : [])))
+  return turns.map(t => ({ type: 'text', text: t.role === 'user' ? wrap('user', userText(t))
+    : t.role === 'assistant' ? wrap('you', isSaid(t.raw) ? saidText(t.raw) : '')
+    : t.results.map(r => wrap('results', r.text || '(empty)', ` tool="${names.get(r.id) ?? ''}"${r.failed ? ' failed="yes"' : ''}`)).join('\n') }))
+}
+
 const asInput = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
 
 /** One answer of the AI: its text as it comes, and at the end the tools it wants to use. */
@@ -202,6 +213,20 @@ export async function* respond(c: AiConfig, turns: Turn[], signal: AbortSignal, 
   const service = c.provider === 'ollama' ? 'openai' : c.provider
   if (turns.some(t => t.role === 'assistant' && t.service !== service)) throw new AiError('The AI was changed in the settings. Start a new chat to use it')
   try {
+    if (service === 'claude-code') {
+      const sign = signOf(JSON.stringify(turns[0]))
+      const said = new Answer()
+      for await (const piece of askClaudeCode(c, system + aboutConversation(sign) + aboutTools(tools), forClaudeCode(turns, sign), signal, style.effort)) {
+        const show = said.add(piece)
+        if (show) yield { text: show }
+      }
+      if (signal.aborted) return
+      const end = said.finish()
+      if (end.show) yield { text: end.show }
+      const calls = end.calls.map(x => ({ id: randomUUID(), ...x }))
+      yield { answer: { role: 'assistant', service, raw: { text: said.text, calls } }, calls }
+      return
+    }
     if (service === 'anthropic') {
       const ask = (thoughts: boolean) => claude(c).beta.messages.stream({
         ...claudeParams(c, system, forClaude(turns, thoughts), 32_000, undefined, style.effort),

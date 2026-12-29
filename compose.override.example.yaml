@@ -10,6 +10,12 @@ services:
       TOPAZ_BACKUP_DIR: /backups
     volumes:
       - /mnt/backup/topaz:/backups
+    # Claude Code as the AI, for one account, with your own sign-in. See docs/install.md. Join these lines with those above.
+    # build:
+    #   target: with-claude-code
+    # environment:
+    #   TOPAZ_CLAUDE_CODE: your-account-in-topaz
+    #   CLAUDE_CONFIG_DIR: /data/claude-code
   # A server for grammar and style. Enter http://languagetool:8010 in Topaz, under Settings, Connections.
   languagetool:
     image: erikvl87/languagetool
