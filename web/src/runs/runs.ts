@@ -58,7 +58,7 @@ export function runOf(note: NoteText): Run | null {
   }
   return run
 }
-export const isRunbook = (note: NoteText) => metaOf(note).tags.some(tag => /^runbook(\/|$)/i.test(tag)) && !runOf(note)
+export const isRunbook = (note: NoteText) => /runbook/i.test(note.text) && metaOf(note).tags.some(tag => /^runbook(\/|$)/i.test(tag)) && !runOf(note)
 
 /** The text of a new run, or null if there is nothing to tick off. Without tasks, the numbered steps count. */
 export function startRun(runbook: NoteText, link: string, path: string, formats: VaultSettings['templates'], now = new Date()): string | null {

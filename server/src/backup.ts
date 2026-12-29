@@ -65,6 +65,7 @@ export async function checkZip(path: string, expected: string[]) {
     const end = await read(size - 22, 22)
     if (end.readUInt32LE(0) !== 0x06054b50) throw damaged()
     const list = await read(end.readUInt32LE(16), end.readUInt32LE(12))
+    const PIECE = 65_536
     const missing = new Set(expected)
     for (let at = 0; at < list.length;) {
       if (list.readUInt32LE(at) !== 0x02014b50) throw damaged()
@@ -77,7 +78,7 @@ export async function checkZip(path: string, expected: string[]) {
       let [sum, seen] = [0, 0]
       const count = async (chunks: AsyncIterable<Buffer>) => { for await (const c of chunks) { sum = crc32(c, sum); seen += c.length } }
       if (packed) {
-        const data = file.createReadStream({ start, end: start + packed - 1, autoClose: false })
+        const data = async function* () { for (let i = 0; i < packed; i += PIECE) yield await read(start + i, Math.min(PIECE, packed - i)) }
         try { await (method === 8 ? pipeline(data, createInflateRaw(), count) : pipeline(data, count)) } catch { throw damaged() }
       }
       if (sum !== crc || seen !== length || !missing.delete(name)) throw damaged()

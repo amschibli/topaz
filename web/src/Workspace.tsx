@@ -110,6 +110,7 @@ import { adding } from './workspace/adding.ts'
 import { canPickFolders } from './upload.ts'
 import { cardsFromHash, eventFromHash, goToStart, graphFromHash, pageFromHash, pathFromHash, placeFromHash } from './workspace/address.ts'
 import { AskDialog } from './workspace/AskDialog.tsx'
+import { NewNote } from './workspace/NewNote.tsx'
 import { errorText, type Ask, type Desk, type Notice, type Picking, type Target } from './workspace/desk.ts'
 import { Divider } from './workspace/Divider.tsx'
 import { SPLIT_START } from './reshape.ts'
@@ -408,14 +409,13 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     setViewMode({ path, reading: false })
     open(path, { focus: true })
   }, [vault, open, setViewMode])
-  const askNew = useCallback((value: string) => setAsk({
-    title: t`New note`, label: t`Name, with folder if you like`, value, submit: t`Create`, run: create,
-  }), [create])
+  /** The path that is suggested for a new note, while its window is open. */
+  const [newAt, askNew] = useState<string | null>(null)
   const newNote = useCallback(() => {
     const { newNotePlace, newNoteFolder } = settings.get()
     const folder = newNotePlace === 'top' ? '' : newNotePlace === 'folder' ? newNoteFolder.trim().replace(/^\/+|\/+$/g, '') : folderOf(pathFromHash() ?? '')
     askNew(folder && folder + '/')
-  }, [askNew])
+  }, [])
 
   // With the sidebar and the chat, a narrow window would have no room left for the note.
   const narrow = useSyncExternalStore(onNarrow, () => NARROW.matches)
@@ -769,10 +769,13 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     } catch (e) { setNotice({ text: errorText(e) }) }
   }
 
-  const allCards = cardSettings.settings && !cardSettings.problem ? deckTree(questionsOf(vault, cardSettings.settings), day) : null
+  // These go through all notes, which is too much to do again with every key that is pressed.
+  const allCards = useMemo(() => (cardSettings.settings && !cardSettings.problem ? deckTree(questionsOf(vault, cardSettings.settings), day) : null),
+    [vault, vault.textVersion, vault.listVersion, cardSettings.settings, cardSettings.problem, day])
   const due = allCards?.due ?? 0
 
-  const tasks = openTasks(vault.notes.values(), localDay, vaultSettings?.templates.folder, { ignore: prefs.ignoreTaskFolders, boards: prefs.boardTasks, undated: prefs.undatedTasks, me: prefs.myNames })
+  const tasks = useMemo(() => openTasks(vault.notes.values(), localDay, vaultSettings?.templates.folder, { ignore: prefs.ignoreTaskFolders, boards: prefs.boardTasks, undated: prefs.undatedTasks, me: prefs.myNames }),
+    [vault, vault.textVersion, vault.listVersion, localDay, vaultSettings, prefs.ignoreTaskFolders, prefs.boardTasks, prefs.undatedTasks, prefs.myNames])
   useMails(vault, on('mail'), { folder: prefs.mailFolder, addTasks, addFiles, setNotice, open })
   useTodos({ vault, tasks, day: localDay, doneDate: prefs.doneDate, changeNote, addTasks, setNotice })
   const checks = useMemo(() => dueChecks(vault.notes.values(), prefs, vault.times, localDay, vaultSettings?.templates.folder), [vault, vault.textVersion, vault.listVersion, prefs.checkTags, prefs.checkMonths, localDay, vaultSettings])
@@ -860,7 +863,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const go = (hash: string) => () => { location.hash = hash }
   const showGraph = () => { location.hash = '#graph/' + encodeURIComponent(openPath!) }
   const onNote = !!openPath
-  const lessonsToday = eventNotes(vault.notes.values(), localDay).filter(n => n.kind === 'lesson' && n.written)
+  const lessonsToday = useMemo(() => eventNotes(vault.notes.values(), localDay).filter(n => n.kind === 'lesson' && n.written), [vault, vault.textVersion, vault.listVersion, localDay])
   // ---- Own tools ----
   /** What was selected on the page before the list of commands took the focus. An editor remembers that itself. */
   const selected = useRef('')
@@ -1070,6 +1073,10 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const current: View | null = cards ? 'cards' : graph ? 'graph' : page === 'cleanup' ? null : page ?? (shown ? (isPhone() ? 'notes' : null) : isPhone() ? 'notes' : 'home')
   const inNote = !!shown || (!!cards && cards.deck !== null)
   const home = page === 'home' || (!hashPath && !cards && !graph && !page)
+  const runs = useMemo(() => (home ? [...vault.notes.values()].filter(n => runOf(n)?.running) : []), [home, vault, vault.textVersion, vault.listVersion])
+  const focusToday = useMemo(() => (home && vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0), [home, vaultSettings, localDay, vault, vault.textVersion, vault.listVersion])
+  const runbooks = on('runbooks')
+  const anySnippets = useMemo(() => home && runbooks && hasSnippets(vault.notes.values()), [home, runbooks, vault, vault.textVersion, vault.listVersion])
 
   return (
     <div className={`workspace ${simple ? 'simple' : ''} ${shown || cards || graph || page ? 'has-note' : ''} ${inNote ? 'in-note' : ''} ${graph ? 'graph-page' : ''} ${details && openPath ? 'has-details' : ''} ${sidebarShown ? '' : 'no-sidebar'} ${assistant ? 'has-assistant' : ''} ${focusMode ? 'focus-mode' : ''}`}>
@@ -1277,7 +1284,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
             <Calendar expiries={expiries} vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} onDaily={d => void openToday(d)} onTick={tick} onOpenTask={openTask} onLesson={o => void openLesson(o)} onPlan={setPlanning} onNotice={setNotice} />
         )}
         {hashPath && !shown && <p className="empty muted">{vault.notes.size ? t`There is no note “${nameOf(hashPath)}” here.` : t`Loading notes…`}</p>}
-        {home && <Home onGoal={() => setSettingsAt('cards')} onSnippets={on('runbooks') && hasSnippets(vault.notes.values()) ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} hasCards={!!allCards?.total} focus={vaultSettings ? lastDays(vault.notes, vaultSettings.daily, 1)[0]!.minutes : 0} pins={pins} recent={recent} runs={[...vault.notes.values()].filter(n => runOf(n)?.running)} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: has('draw') ? draw : undefined, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
+        {home && <Home onGoal={() => setSettingsAt('cards')} onSnippets={anySnippets ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} hasCards={!!allCards?.total} focus={focusToday} pins={pins} recent={recent} runs={runs} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: has('draw') ? draw : undefined, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
           lessons={{ notes: toRepeat(lessonsToday, formatDate(new Date(), 'HH:mm')), onAsk: paths => askAi(repeatLessons(paths)), onCards: path => setDrafting({ path }), onOpen: path => open(path) }} onPlan={setPlanning} onReview={() => setReviewing(true)}
           onOpen={path => open(path)} onTick={tick} onOpenTask={openTask} onToday={() => void openToday()} />}
         </Crash>
@@ -1341,6 +1348,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {choosing && <PickFolder title={choosing.title} folders={choosing.folders} onPick={choosing.run} onClose={() => setChoosing(null)} />}
       {filling && <Fill code={filling.code} path={openPath ?? ''} text={(openPath && vault.notes.get(openPath)?.text) || ''} onDone={copied => { setFilling(null); filling.done(copied) }} />}
       {prefs.linkPreviews && <LinkPreview vault={vault} />}
+      {newAt !== null && <NewNote vault={vault} value={newAt} onCreate={create} onOpen={open} onClose={() => askNew(null)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
     </div>
   )

@@ -16,6 +16,7 @@ export interface MathSpan {
  */
 export function findMathSpans(text: string): MathSpan[] {
   const spans: MathSpan[] = []
+  if (!text.includes("$")) return spans
   let fence: string | null = null; // the opening fence run while inside a fenced code block
   let displayStart = -1; // start of an open $$ span, or -1
 
@@ -111,18 +112,15 @@ function findInlineMathClose(line: string, open: number): number {
   return -line.length
 }
 
-/** Blanks out the math (or everything else), keeping all positions. */
-export function splitMath(text: string): { textOnly: string; mathOnly: string } {
-  const blank = (s: string) => s.replace(/[^\n]/g, ' ')
-  let textOnly = ''
-  let mathOnly = ''
+/** Blanks out the math, keeping all positions. */
+export function withoutMath(text: string): string {
+  let out = ''
   let at = 0
   for (const { start, end } of findMathSpans(text)) {
-    textOnly += text.slice(at, start) + blank(text.slice(start, end))
-    mathOnly += blank(text.slice(at, start)) + text.slice(start, end)
+    out += text.slice(at, start) + text.slice(start, end).replace(/[^\n]/g, ' ')
     at = end
   }
-  return { textOnly: textOnly + text.slice(at), mathOnly: mathOnly + blank(text.slice(at)) }
+  return out + text.slice(at)
 }
 
 /** Swaps math for placeholders, so other syntax is not looked for inside it. */

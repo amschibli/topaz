@@ -168,7 +168,8 @@ export class Vault {
     if (this.#planned('up').length) for (const [id, file] of await this.#uploads.all()) this.#showBlob(id, file)
     this.files = files
     this.times = times
-    for (const n of notes) this.notes.set(n.path, n)
+    // The browser reads a text and what the server has of it as two copies. One takes half the memory, and is compared at once.
+    for (const n of notes) this.notes.set(n.path, n.base && n.base.content === n.text ? { ...n, text: n.base.content } : n)
     this.folders = folders
     return this
   }

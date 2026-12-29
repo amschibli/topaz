@@ -59,7 +59,7 @@ export const isEditable = (path: string) => /\.(?:docx?|xlsx?|pptx?|od[tsp]|rtf|
 /** Leads to the file in Nextcloud. The server of Topaz looks up where that is. */
 export const nextcloudLink = (path: string) => '/api/nextcloud?path=' + encodeURIComponent(path)
 export const hashOf = (path: string) => '#/' + path.split('/').map(encodeURIComponent).join('/')
-export const nameOf = (path: string) => path.split('/').at(-1)!.replace(/\.md$/i, '')
+export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 export const folderOf = (path: string) => path.split('/').slice(0, -1).join('/')
 const key = (s: string) => s.replace(/\.md$/i, '').normalize('NFC').toLowerCase()
 

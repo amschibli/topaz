@@ -114,7 +114,7 @@ try {
   })
   await step('writes a note into a real file', async () => {
     await page.getByRole('button', { name: /^New note/ }).first().click()
-    await page.getByLabel('Name, with folder if you like').fill('School/Physics')
+    await page.getByLabel('Name', { exact: true }).fill('School/Physics')
     await page.getByRole('button', { name: 'Create', exact: true }).click()
     await page.locator('.cm-content').first().waitFor()
     await page.locator('.cm-content').first().click()

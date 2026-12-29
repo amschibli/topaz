@@ -7,7 +7,7 @@
 import { ClozeCrafter, ClozeTypeEnum } from 'clozecraft'
 import { folderOf } from '../links.ts'
 import { frontmatterLines, frontmatterTags, inlineTags } from '../meta.ts'
-import { maskMath, splitMath } from './math.ts'
+import { maskMath, withoutMath } from './math.ts'
 import { readFsrs, writeFsrs } from './fsrs.ts'
 import type { Schedule } from './schedule.ts'
 import type { CardSettings } from './settings.ts'
@@ -77,7 +77,7 @@ const hasMarker = (line: string, marker: string) => {
 export function findQuestions(lines: string[], s: CardSettings): Raw[] {
   const inline = ([[s.singleLineCardSeparator, 'basic'], [s.singleLineReversedCardSeparator, 'reversed']] as [string, QuestionType][])
     .sort((a, b) => b[0].length - a[0].length)
-  const { textOnly } = splitMath(lines.join('\n'))
+  const textOnly = withoutMath(lines.join('\n'))
   const noMath = textOnly.split('\n')
   const out: Raw[] = []
   let text = ''

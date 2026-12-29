@@ -78,7 +78,7 @@ export function Home(p: Props) {
       <div className="home-page">
         <header>
           <h1>{DAY.format(new Date())}</h1>
-          <button onClick={p.onToday}><CalendarPlus />{t`Open daily note`}</button>
+          <button onClick={p.onToday}><CalendarPlus />{t`Today's note`}</button>
         </header>
         {shown('quick') && <QuickNote {...p.capture} />}
         <div className="home-columns">

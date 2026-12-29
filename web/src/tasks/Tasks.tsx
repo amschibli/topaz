@@ -32,10 +32,10 @@ export function TaskRow({ task, onTick, onOpen, onPriority, onPlan, showDate = t
 
 const DATE = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const YEAR = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-/** The year only if it is another one. */
+/** The year only if the day could be taken for one in another year. In December, the tenth of January is the next one. */
 const dateText = (due: string) => {
   const at = Date.parse(due)
-  return Number.isNaN(at) ? due : (Number(due.slice(0, 4)) === new Date().getFullYear() ? DATE : YEAR).format(at)
+  return Number.isNaN(at) ? due : (Math.abs(at - Date.now()) < 180 * 86_400_000 ? DATE : YEAR).format(at)
 }
 const PRIORITIES = [t`Highest`, t`High`, t`Medium`, t`No priority`, t`Low`, t`Lowest`]
 const TIMES: Record<string, string> = { overdue: t`Overdue`, today: t`Today`, tomorrow: t`Tomorrow`, week: t`Next 7 days`, later: t`Later`, '': t`Without a date` }
