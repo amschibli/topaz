@@ -45,7 +45,9 @@ describe('encryption', () => {
       mine.setAuthTag(d.getAuthTag())
       expect(Buffer.concat([mine.update(other), mine.final()]).toString()).toBe(t)
       const changed = own.createDecipheriv(name, key, iv)
-      changed.setAuthTag(Buffer.from(d.getAuthTag()).fill(1, 0, 1))
+      const wrong = Buffer.from(d.getAuthTag())
+      wrong[0]! ^= 1
+      changed.setAuthTag(wrong)
       changed.update(other)
       expect(() => changed.final()).toThrow()
     }

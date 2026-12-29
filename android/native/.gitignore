@@ -13,3 +13,5 @@ capacitor.settings.gradle
 app/capacitor.build.gradle
 app/src/main/assets/
 app/src/main/res/xml/config.xml
+# Android Studio writes it for itself.
+/gradle/gradle-daemon-jvm.properties

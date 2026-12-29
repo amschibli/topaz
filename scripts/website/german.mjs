@@ -148,7 +148,7 @@ export const TEXTS = [
   ["In the system settings, open “Privacy &amp; Security”, scroll down and click “Open Anyway”.","Öffne in den Systemeinstellungen «Datenschutz &amp; Sicherheit», scroll nach unten und klick auf «Dennoch öffnen»."],
   [">Other Linux</a>",">Anderes Linux</a>"],
   ["Open the downloaded file and install it. Allow the AppImage to run first, in its properties.","Öffne die heruntergeladene Datei und installiere sie. Ein AppImage musst du zuerst in seinen Eigenschaften als Programm erlauben."],
-  ["<strong>This is a test version.</strong> The notes are only on this device, and nothing backs them up yet. Use it only for notes that you can lose.","<strong>Das ist eine Testversion.</strong> Die Notizen sind nur auf diesem Gerät und werden noch nicht gesichert. Nimm sie nur für Notizen, die du verlieren darfst."],
+  ["<strong>This is a test version.</strong> The notes are only on this device. In the settings, under Sync, choose a folder, and Topaz puts a copy there every day you use it.","<strong>Das ist eine Testversion.</strong> Die Notizen sind nur auf diesem Gerät. Wähle in den Einstellungen unter «Synchronisation» einen Ordner, dann legt Topaz an jedem Tag, an dem du es benutzt, eine Kopie hinein."],
   [">Download for Android</a>",">Für Android herunterladen</a>"],
   ["Android asks whether your browser may install apps. Allow it.","Android fragt, ob dein Browser Apps installieren darf. Erlaube es."],
   ["Start writing. You need no account.","Schreib los. Du brauchst kein Konto."],

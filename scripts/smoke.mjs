@@ -46,7 +46,9 @@ async function eventually(fn, expected, what, seconds = 8) {
 }
 
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
+/** Errors in the browser, with the address and the step, because the text alone does not say what was not found. */
 const problems = []
+let current = ''
 // Two runs at the same time share the mock vault, and may start in the same millisecond.
 const id = Date.now() * 1000 + process.pid % 1000
 const name = `Smoke ${id}`
@@ -54,6 +56,7 @@ const file = name + '.md'
 let page
 const shot = async n => { if (shots) await page.waitForTimeout(200); if (shots) await page.screenshot({ path: `${shots}/${n}.png` }) }
 const step = async (n, fn) => {
+  current = n
   const start = performance.now()
   try { await fn() } catch (e) {
     console.log('FAILED ' + n)
@@ -98,8 +101,8 @@ function fakeVoice() {
 async function newPage(context) {
   const p = await context.newPage()
   p.setDefaultTimeout(8000)
-  p.on('pageerror', e => problems.push(e.message))
-  p.on('console', m => { if (m.type() === 'error') problems.push(m.text()) })
+  p.on('pageerror', e => problems.push({ text: e.message, at: '', step: current }))
+  p.on('console', m => { if (m.type() === 'error') problems.push({ text: m.text(), at: m.location().url, step: current }) })
   return p
 }
 async function login(p = page) {
@@ -2367,7 +2370,7 @@ The disk is small.
     await page.evaluate(() => { window.dispatchEvent(new Event('topaz-events')) })
     await item(mine).waitFor({ state: 'detached' })
     // The browser reports requests that found no connection.
-    for (let i = problems.length; i--;) if (/ERR_INTERNET_DISCONNECTED/.test(problems[i])) problems.splice(i, 1)
+    for (let i = problems.length; i--;) if (/ERR_INTERNET_DISCONNECTED/.test(problems[i].text)) problems.splice(i, 1)
   })
   await step('PC: lessons without notes', async () => {
     const subject = `Latin ${id}`, day = n => localDay(n).replaceAll('-', '')
@@ -3350,7 +3353,7 @@ The disk is small.
     await part.getByRole('button', { name: 'Turn on' }).click()
     await part.getByText('Homelab does not know the model “wrong-model”').waitFor()
     // That one was wanted.
-    problems.splice(problems.findIndex(p => /502/.test(p)), 1)
+    problems.splice(problems.findIndex(p => /502/.test(p.text)), 1)
     await part.getByLabel('Model').fill('mock-embed')
     await part.getByRole('button', { name: 'Turn on' }).click()
     await part.getByText(/^All \d+ notes are ready\.$/).waitFor({ timeout: 30_000 })
@@ -4000,7 +4003,7 @@ The disk is small.
       await page.keyboard.press('Control+s')
       await page.goBack()
       await title(`Renamed again ${id}`)
-      assert.equal(problems.filter(p => /Content Security Policy/i.test(p)).length, 0)
+      assert.equal(problems.filter(p => /Content Security Policy/i.test(p.text)).length, 0)
     })
   } else console.log('--  offline check skipped: no service worker here (use npm run demo)')
 
@@ -4281,7 +4284,7 @@ The disk is small.
   })
 
   // Expected: a 401 for the ended session, a 403 for the wrong password, a 400 for that of the school, a 409 for the event that was changed elsewhere, and failed requests while offline.
-  assert.deepEqual(problems.filter(p => !/400|401|403|409|ERR_INTERNET_DISCONNECTED/.test(p)), [])
+  assert.deepEqual(problems.filter(p => !/400|401|403|409|ERR_INTERNET_DISCONNECTED/.test(p.text)), [])
   console.log('All good')
 } catch (e) {
   await shot('failure')
