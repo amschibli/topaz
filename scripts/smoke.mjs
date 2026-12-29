@@ -1101,6 +1101,8 @@ The disk is small.
     const path = `Tasks ${id}.md`
     await elsewhere(path, `- [ ] Job ${id} 📅 ${localDay()}\n`)
     await page.keyboard.press('Alt+t')
+    // Loading again at once could still get the page before.
+    await title('Tasks')
     await page.reload()
     // The task arrives with the sync, and only the groups that matter now start open.
     await page.locator('aside').getByRole('button', { name: `Tasks ${id}`, exact: true }).waitFor()
