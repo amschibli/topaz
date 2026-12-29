@@ -81,7 +81,7 @@ async function load(link: URL, only: string | undefined): Promise<string> {
 }
 
 interface Block { lines: string[]; uid: string; from: number; to: number; endless: boolean }
-interface Feed { name: string; color: string; files: (Omit<EventFile, 'calendar'> & { spans: Pick<Block, 'from' | 'to' | 'endless'>[] })[] }
+interface Feed { name: string; color: string; files: (Omit<EventFile, 'calendar'> & { uid: string; spans: Pick<Block, 'from' | 'to' | 'endless'>[] })[] }
 const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 32)
 const nameOf = (line: string) => /^[^:;]*/.exec(line)![0].toUpperCase()
 const valueOf = (line: string | undefined) => (line === undefined ? '' : /^(?:"[^"]*"|[^":])*:(.*)$/s.exec(line)?.[1] ?? '').trim()
@@ -138,10 +138,16 @@ export function readFeed(text: string): Feed {
     const used = [...new Set(all.flatMap(l => /^[^:]*;TZID=(?:"([^"]*)"|([^;:]*))/i.exec(l)?.slice(1).filter(Boolean) ?? []))]
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Topaz//Calendar link//EN', ...used.flatMap(z => zones.get(z!) ?? []), ...all, 'END:VCALENDAR', ''].join('\r\n')
     // Many servers write the time of the download into every event. That is no change.
-    return { id: hash(uid) + '.ics', etag: hash(ics.replace(/^DTSTAMP.*$/gm, '')), ics, spans: blocks.map(({ from, to, endless }) => ({ from, to, endless })) }
+    return { uid, id: hash(uid) + '.ics', etag: hash(ics.replace(/^DTSTAMP.*$/gm, '')), ics, spans: blocks.map(({ from, to, endless }) => ({ from, to, endless })) }
   })
   const color = calendar['X-APPLE-CALENDAR-COLOR'] ?? ''
   return { name: (calendar['X-WR-CALNAME'] ?? '').replace(/\\([,;\\])/g, '$1').slice(0, 60), color: /^#[0-9a-f]{6}/i.test(color) ? color.slice(0, 7) : '', files }
+}
+
+/** Whether one of its events may be between these times. The browser works out the exact times and all repetitions. */
+export function happens(f: Pick<Feed['files'][number], 'spans'>, from: Date, to: Date): boolean {
+  const [a, b] = [from.getTime() - 2 * DAY, to.getTime() + 2 * DAY]
+  return f.spans.some(s => s.from < b && (s.endless || s.to >= a))
 }
 
 /** Calendars behind links, kept in memory for a few minutes. */
@@ -173,11 +179,9 @@ export class CalendarLinks {
   async load(link: CalendarLink, from: Date, to: Date): Promise<Loaded> {
     const { feed, error } = await this.#feed(link.url)
     const calendar = `link-${link.id}/feed`
-    const [a, b] = [from.getTime() - 2 * DAY, to.getTime() + 2 * DAY]
     return {
       calendars: feed ? [{ id: calendar, name: link.name, color: feed.color || COLORS[link.id % COLORS.length]!, writable: false }] : [],
-      // The browser works out the exact times and all repetitions.
-      events: (feed?.files ?? []).filter(f => f.spans.some(s => s.from < b && (s.endless || s.to >= a))).map(({ id, etag, ics }) => ({ calendar, id, etag, ics })),
+      events: (feed?.files ?? []).filter(f => happens(f, from, to)).map(({ id, etag, ics }) => ({ calendar, id, etag, ics })),
       // What is known from before is shown all the same.
       failed: error ? [link.name] : [],
     }

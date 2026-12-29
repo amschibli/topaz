@@ -166,6 +166,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   sends it all somewhere else.
 - **Sharing on Android**: once installed, Topaz appears in the share menu and takes text, links, pictures, PDFs and other files. They wait in
   the quick capture until you choose Save. If Topaz is missing in the menu for pictures, open it once after the update or install it again.
+- **New note** (Alt+N) needs no name: write, and Topaz suggests one from the first line.
 - **Ctrl+P** finds any command or note by name, also by some of its letters: `srvbck` for "Server Backup".
 - **Scratchpad** (Alt+Q) is one page for what has no place yet. It opens above everything else, on the phone too, and you just write. What you select there, or
   the block with the cursor, becomes a task, a note of its own or a part of another note with one click. It is an ordinary note, `Scratchpad.md`; Settings → Notes sets another one.
@@ -429,8 +430,9 @@ come with their notes. A link leads to the slide or part: `[[Lecture.pptx#page=3
 
 ## Calendar, tasks and boards
 
-- **Calendar** (Alt+C) shows daily notes, tasks with a date and the events of your calendars. If your notes are in a cloud that has
-  calendars, it uses the same app password as the notes. Click a day to see it, double-click it for a new event.
+- **Calendar** (Alt+C) shows daily notes, tasks with a date and your events. **My calendar** is always there and needs no account: its events are in the file
+  `Topaz-Calendar.ics` next to your notes, so they are in every backup, and other programs can import them. If your notes are in a cloud that has
+  calendars, Topaz shows those, too, and uses the same app password as the notes. Click a day to see it, double-click it for a new event.
   **Week** and **Day** show the hours (three days on a phone), see [Your day and meetings](#your-day-and-meetings).
 - **More calendars**, for example from school or work: Settings, Calendar and tasks, **Add calendar account**. Enter the address of the
   server, your username and password; Topaz looks for the calendars over CalDAV. If it finds none, use the CalDAV address from the

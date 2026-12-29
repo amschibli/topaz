@@ -273,6 +273,23 @@ try {
     assert.equal(file.subarray(0, 2).toString(), 'PK')
     assert.ok(file.includes('word/document.xml'))
   })
+  await step('keeps events without any account', async () => {
+    await page.goto(address + '/#calendar')
+    await page.getByText('“New event” writes something into your calendar.', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'New event' }).click()
+    const dialog = page.locator('.event-dialog')
+    await dialog.getByLabel('Title').fill('Dentist')
+    // There is nothing to choose.
+    assert.equal(await dialog.getByLabel('Calendar').count(), 0)
+    await picture(page, '4-event')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    const event = page.locator('.agenda .events button', { hasText: 'Dentist' })
+    await event.waitFor()
+    await until('the event is in a file', () => /SUMMARY:Dentist/.test(textOf('Topaz-Calendar.ics')))
+    await page.reload()
+    await event.waitFor()
+    await picture(page, '4-calendar')
+  })
   await step('offers in the simple mode only what the app can do', async () => {
     await ask('PATCH', '/preferences', { simple: true, welcome: true })
     await page.goto(address + '/#/' + note)

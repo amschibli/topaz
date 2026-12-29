@@ -93,6 +93,14 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
       run: v => relocate(new Map([[path, (v.toLowerCase().endsWith(end.toLowerCase()) ? v.slice(0, v.length - end.length) : v) + end]])),
     })
   }
+  /** Another name in the same folder. Answers with the new path, or null if that did not work. */
+  const rename = (path: string, name: string): string | null => {
+    const to = path.slice(0, path.lastIndexOf('/') + 1) + name + '.md'
+    const moves = new Map([[path, to]])
+    try { relocate(moves) } catch (e) { setNotice({ text: errorText(e) }); return null }
+    undoable(t`This note is called “${name}” now.`, () => relocate(reversed(moves)))
+    return to
+  }
   const keepsFiles = () => settings.get().versionDays !== 'off'
   /** What becomes of files. Notes have "Undo". */
   const kept = () => (keepsFiles() ? t`Topaz keeps files for 30 days. You find them in the settings under Sync, “Deleted notes and files”.` : [t`Topaz cannot bring back files, because you keep no old versions.`, inNextcloud && t`Nextcloud may still have it in its deleted files.`].filter(Boolean).join(' '))
@@ -273,5 +281,5 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     setNotice({ text: t`Linked in “${nameOf(m.path)}”.`, action: { label: t`Undo`, run: () => vault.update(m.path, t => (t === now ? before : t)) } })
   }
 
-  return { restoreZip, follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink }
+  return { restoreZip, follow, newFolder, askRename, rename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink }
 }

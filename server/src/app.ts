@@ -12,6 +12,7 @@ import { isLocal } from './localVault.ts'
 import { nextcloudHome, nextcloudLink } from './nextcloud.ts'
 import { CalDav, calendarHome, CalendarError, checkIcs, checkName } from './caldav.ts'
 import { CalendarLinks, linkOf, type CalendarLink } from './calendarLinks.ts'
+import { failedOwn, OWN, OwnCalendar } from './ownCalendar.ts'
 import { findCalendars, loadAccount, loadCalendars, serverUrl, splitId, type Loaded } from './calendarAccounts.ts'
 import { checkOwnTools, checkTurns, respond } from './assistant.ts'
 import { Access, accessRoutes, isTokenName, isZone } from './access.ts'
@@ -563,6 +564,12 @@ export async function buildApp(opts: AppOptions) {
     const baseUrl = calendarHome(vault.baseUrl, vault.username)
     return baseUrl ? new CalDav({ ...vault, baseUrl }) : null
   }
+  /** The events that need no account. They are next to the notes, wherever those are. */
+  const ownCalendar = (user: Pick<User, 'id'>): OwnCalendar => {
+    const vault = store.openVault(user.id)
+    if (!vault) throw new HttpError(409, 'No vault connected yet')
+    return new OwnCalendar(vault)
+  }
   const links = new CalendarLinks(opts.lockCalendars)
   const linksOf = (userId: number) => store.connections<Omit<CalendarLink, 'id'>>(userId, 'ics')
   /** The link behind a calendar, or null if it is one of a CalDAV server. */
@@ -574,7 +581,8 @@ export async function buildApp(opts: AppOptions) {
     return link
   }
   /** The server of a calendar, and its name there. */
-  const calendarOf = (user: Pick<User, 'id'>, id: unknown, write: boolean): [CalDav, string] => {
+  const calendarOf = (user: Pick<User, 'id'>, id: unknown, write: boolean): [CalDav | OwnCalendar, string] => {
+    if (id === OWN) return [ownCalendar(user), id]
     if (linkFor(user.id, id)) throw new HttpError(403, 'The events of a calendar link can only be read')
     const { account, calendar } = splitId(id)
     const name = checkName(calendar)
@@ -602,12 +610,16 @@ export async function buildApp(opts: AppOptions) {
     const own = vaultCalendars(user)
     const accounts = store.calendarAccounts(user.id)
     const linked = linksOf(user.id)
-    if (!own && !accounts.length && !linked.length) return { calendars: null, events: [], failed: [] }
+    const others = accounts.length > 0 || linked.length > 0
     const all = await Promise.all([
       own ? loadCalendars(own, from, to).catch((e: unknown): Loaded => {
-        if (!accounts.length && !linked.length) throw e
+        if (!others) throw e
         return { calendars: [], events: [], failed: ['Nextcloud'] }
       }) : [],
+      ownCalendar(user).load(from, to).catch((e: unknown): Loaded => {
+        if (!own && !others) throw e
+        return failedOwn()
+      }),
       ...accounts.map(a => loadAccount(a, from, to)),
       ...linked.map(l => links.load(l, from, to)),
     ].flat())

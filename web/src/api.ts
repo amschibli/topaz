@@ -131,6 +131,8 @@ async function assistant(turns: Turn[], style: AiStyle, tools: AiTool[], onText:
 /** Whether the notes cover a learning goal, with the numbers of the passages where it is, counted from 1. */
 export interface GoalCheck { state: 'covered' | 'partly' | 'missing'; missing: string; sources: number[] }
 export interface Minutes { summary: string[]; decisions: string[]; tasks: { text: string; who: string; due: string }[] }
+/** Its events are in a file next to the notes. */
+export const OWN_CALENDAR = 'own/events'
 export interface CalendarInfo { id: string; name: string; color: string; writable: boolean; account?: string }
 export interface CalendarAccount { id: number; name: string; url: string; username: string; readOnly: boolean }
 /** A calendar behind a link. The link itself stays on the server. */
@@ -286,7 +288,11 @@ export const api = {
   minutes: (title: string, day: string, note: string, style: AiStyle, signal: AbortSignal) => call<Minutes>('POST', '/ai/minutes', { title, day, note, style }, signal),
   draftCards: (from: { note: string } | { passages: string[] }, existing: string[], style: AiStyle, signal: AbortSignal) => call<{ cards: { front: string; back: string; source?: number | null }[] }>('POST', '/ai/cards', { ...from, existing, style }, signal),
   chat,
-  calendar: (from: Date, to: Date) => call<CalendarData>('GET', `/calendar?from=${from.toISOString()}&to=${to.toISOString()}`),
+  calendar: async (from: Date, to: Date): Promise<CalendarData> => {
+    const data = await call<CalendarData>('GET', `/calendar?from=${from.toISOString()}&to=${to.toISOString()}`)
+    // The one that needs no account has no name of its own.
+    return { ...data, calendars: data.calendars && data.calendars.map(c => (c.id === OWN_CALENDAR ? { ...c, name: t`My calendar` } : c)), failed: data.failed.map(n => (n === 'My calendar' ? t`My calendar` : n)) }
+  },
   shares: () => call<Share[]>('GET', '/shares'),
   addShare: (path: string, days: number) => call<{ id: number; secret: string }>('POST', '/shares', { path, days }),
   sharedDecks: () => call<DeckLink[]>('GET', '/shared-decks'),

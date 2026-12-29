@@ -8,7 +8,7 @@ export const AREAS: Record<Area, [name: string, about: string]> = {
   learn: [t`Learn`, t`Exams, a plan for the week, focus timer, notes for lessons and notes to read again.`],
   graph: [t`Graph`, t`Your notes as a map of points and lines.`],
   meetings: [t`Meetings`, t`Notes with participants, decisions and tasks, and minutes with the AI.`],
-  runbooks: [t`Runbooks and commands`, t`Instructions to tick off step by step, templates for servers, and a search for commands and code.`],
+  runbooks: [t`Runbooks and commands`, t`Give a note the tag #runbook to tick off its steps each time. Also templates for servers, and a search for commands and code.`],
   upkeep: [t`Checks and expiry dates`, t`Reminds you of notes that get old, and of certificates, domains and contracts that run out.`],
   issues: [t`Issues`, t`Those from GitHub, GitLab and Forgejo, beside your tasks.`],
   mail: [t`Mail`, t`Mails become notes or tasks. As long as this is off, Topaz fetches none.`],

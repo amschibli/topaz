@@ -11,7 +11,7 @@ import { cardsText, locale, t } from '../i18n.ts'
 import { nameOf } from '../links.ts'
 import { useSettings } from '../settings/store.ts'
 import { clock } from '../time.ts'
-import { DAYS, planWeek, secondsPerCard, todoOf, type Session, type Work } from './week.ts'
+import { DAYS, planWeek, rowsOf, secondsPerCard, todoOf, type Session, type Work } from './week.ts'
 import { problemOf } from '../problem.ts'
 
 const DATE = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -91,9 +91,9 @@ export function WeekPlan({ dbName, questions, notes, counts, day, onWork, onSett
     <section className="week-plan" aria-label={t`Your week`}>
       <h2><CalendarClock />{t`Your week`}<button className="link" onClick={onSettings}>{t`Adjust`}</button></h2>
       <ol>
-        {week.days.map(d => (
+        {rowsOf(week.days).map(row => [row[0]!, row.at(-1)!] as const).map(([d, last]) => (
           <li key={d.day}>
-            <strong>{label(d.day)}</strong>
+            <strong>{d === last ? label(d.day) : `${label(d.day)} – ${label(last.day)}`}</strong>
             {d.sessions.length ? <ul>{d.sessions.map(s => (
               <li key={s.start}>
                 {choosing && <input type="checkbox" checked={!skipped.has(s.start)} aria-label={`${label(d.day)}, ${clock(new Date(s.start))}`} onChange={e => { const next = new Set(skipped); if (e.target.checked) next.delete(s.start); else next.add(s.start); setSkipped(next) }} />}

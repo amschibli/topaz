@@ -92,7 +92,7 @@ it('shows, changes and removes an account next to the vault', async () => {
 
     // Both have a calendar "exams".
     const { body } = await call('GET', events)
-    expect(body.calendars.map((c: any) => [c.id, c.name, c.account, c.writable])).toEqual([['exams', 'Mine', undefined, true], ['1/exams', 'Exams', 'School', true], ['1/lessons', 'Lessons', 'School', false]])
+    expect(body.calendars.map((c: any) => [c.id, c.name, c.account, c.writable])).toEqual([['exams', 'Mine', undefined, true], ['own/events', 'My calendar', undefined, true], ['1/exams', 'Exams', 'School', true], ['1/lessons', 'Lessons', 'School', false]])
     const maths = body.events.find((e: any) => e.calendar === '1/exams')
     const saved = await call('PUT', '/api/calendar/event', { ...maths, ics: ics('Maths 2') })
     expect([saved.status, saved.body]).toEqual([200, { etag: null }])
@@ -118,7 +118,7 @@ it('shows, changes and removes an account next to the vault', async () => {
 
     // One server that is down does not hide the other, in either direction.
     await cloud.close()
-    expect((await call('GET', events)).body).toMatchObject({ failed: ['Nextcloud'], events: [{ calendar: '1/exams' }] })
+    expect((await call('GET', events)).body).toMatchObject({ failed: ['Nextcloud', 'My calendar'], events: [{ calendar: '1/exams' }] })
     await cloud.listen()
     store.setVault(1, { baseUrl: cloud.baseUrl, username: cloud.username, password: cloud.password })
     await school.close()
@@ -127,7 +127,7 @@ it('shows, changes and removes an account next to the vault', async () => {
     // The password is only stored encrypted.
     for (const f of readdirSync(dataDir)) expect(readFileSync(join(dataDir, f)).includes(school.password)).toBe(false)
     await call('DELETE', '/api/calendar-accounts?id=1')
-    expect((await call('GET', events)).body.calendars).toHaveLength(1)
+    expect((await call('GET', events)).body.calendars.map((c: any) => c.id)).toEqual(['exams', 'own/events'])
   } finally {
     cookies = {}
     await app.close()

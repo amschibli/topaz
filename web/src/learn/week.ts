@@ -22,6 +22,17 @@ export interface PlanDay { day: string; free: number; sessions: Session[] }
 export interface Week { days: PlanDay[]; /** What found no place. */ left: Work[] }
 export type StudyTimes = Pick<Settings, 'studyFrom' | 'studyTo' | 'studyWeekendFrom' | 'studyWeekendTo' | 'studyMinutes'> & Quiet
 
+/** Days without anything to learn in one row, so that the others stand out. */
+export function rowsOf(days: PlanDay[]): PlanDay[][] {
+  const rows: PlanDay[][] = []
+  for (const d of days) {
+    const before = rows.at(-1)?.at(-1)
+    if (before && !before.sessions.length && !d.sessions.length && !!before.free === !!d.free) rows.at(-1)!.push(d)
+    else rows.push([d])
+  }
+  return rows
+}
+
 /** How long an answer takes this person. */
 export function secondsPerCard(counts: DayCounts): number {
   let n = 0, seconds = 0

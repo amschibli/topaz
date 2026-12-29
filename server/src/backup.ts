@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream/promises'
 import { crc32, createInflateRaw } from 'node:zlib'
 import { OffsiteError, sendCopy, type PlaceForm } from './offsite.ts'
 import { checkCopy, type Store } from './store.ts'
-import { DavError, type Entry } from './webdav.ts'
+import { DavError, type Entry, type WebDav } from './webdav.ts'
 import { zipProblem, zipVault } from './zip.ts'
 
 export class BackupError extends Error {}
@@ -38,6 +38,12 @@ const HOUR = 3600_000
 const DAY = /^\d{4}-\d\d-\d\d$/
 /** Left free on the disk, so that a backup never stops the server itself. */
 const RESERVE = 500 * 2 ** 20
+/** Lists all files. If a folder is moved or deleted meanwhile, the list starts again, so that nothing of it is missed. */
+async function listAll(dav: WebDav): Promise<Entry[]> {
+  for (let i = 0; ; i++) {
+    try { return await dav.tree() } catch (e) { if (!(e instanceof DavError && e.status === 404) || i >= 4) throw e }
+  }
+}
 const isNote = (e: Entry) => /\.md$/i.test(e.path)
 
 const HOWTO = `A backup of Topaz, made and checked by itself.
@@ -204,7 +210,7 @@ export class Backups {
       for (const id of users) {
         const dav = this.#store.openVault(id)!
         const all = this.#store.getPreferences(id).backup !== 'notes'
-        const files = (await dav.tree()).filter(f => f.type === 'file' && (all || isNote(f)))
+        const files = (await listAll(dav)).filter(f => f.type === 'file' && (all || isNote(f)))
         const problem = zipProblem(files)
         if (problem) throw new BackupError(problem)
         const { bavail, bsize } = statfsSync(this.#dir)

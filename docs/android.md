@@ -1,7 +1,7 @@
 # Topaz as an app for Android
 
 **This is a first test version.** The whole of Topaz runs on your phone or tablet: no server, no account and no internet. Notes, folders, pictures, drawings with
-the pen, tasks and flashcards work.
+the pen, tasks, flashcards and a calendar of your own work.
 
 **The notes are only in this app.** Whoever deletes the app also deletes the notes, so let it make copies.
 

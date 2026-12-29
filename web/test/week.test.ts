@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULTS } from '../src/settings/schema.ts'
-import { freeTime, planWeek, secondsPerCard, type StudyTimes, type Todo } from '../src/learn/week.ts'
+import { freeTime, planWeek, secondsPerCard, type StudyTimes, type Todo, rowsOf } from '../src/learn/week.ts'
 
 // A Monday.
 const TODAY = '2026-11-02'
@@ -67,4 +67,12 @@ describe('the week plan', () => {
     expect(secondsPerCard({})).toBe(10)
     expect(secondsPerCard({ a: [50, 3, 400], b: [10, 0] })).toBe(8)
   })
+})
+
+it('puts days without anything to learn into one row', () => {
+  const day = (day: string, free: number, sessions = 0) => ({ day, free, sessions: Array(sessions).fill({}) })
+  const rows = (...days: ReturnType<typeof day>[]) => rowsOf(days).map(r => r.map(d => d.day).join(''))
+  expect(rows(day('a', 60, 1), day('b', 60), day('c', 30), day('d', 60, 1), day('e', 60, 1), day('f', 60))).toEqual(['a', 'bc', 'd', 'e', 'f'])
+  // No time is something else than nothing to do.
+  expect(rows(day('a', 60), day('b', 0), day('c', 0), day('d', 60))).toEqual(['a', 'bc', 'd'])
 })

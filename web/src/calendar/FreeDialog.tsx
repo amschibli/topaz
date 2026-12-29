@@ -67,7 +67,6 @@ export function FreeDialog({ dbName, onClose }: { dbName: string; onClose: () =>
         {!data && <p className="muted" role="status">{error || t`Loading events…`}</p>}
         {!!data?.failed.length && <p className="error">{t`These calendars could not be loaded, so the times may be wrong: ${data.failed.join(', ')}`}</p>}
         {data && error && <p className="error">{t`Events may be out of date: ${error}`}</p>}
-        {data && data.calendars === null && <p className="error">{t`There are no calendars here yet. Add an account in the settings.`}</p>}
         {left.length > 0 && <p className="muted">{t`Calendars you have hidden are not counted: ${left.map(c => c.name).join(', ')}`}</p>}
         {data?.calendars && (text ? <label>{t`Text`}<textarea rows={Math.min(12, days.length + 3)} value={edited ?? text} onChange={e => setEdited(e.target.value)} /></label> : <p>{t`There is no free time on these days.`}</p>)}
         <div className="actions">

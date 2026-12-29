@@ -1,6 +1,8 @@
 import { locale, t, tasksText } from '../i18n.ts'
 import { CalendarClock, CalendarX, ChevronLeft, ChevronRight, CloudUpload, GripVertical, Plus } from 'lucide-react'
 import { useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react'
+import { OWN_CALENDAR } from '../api.ts'
+import { phoneApp } from '../desktop.ts'
 import { useSettings } from '../settings/store.ts'
 import { expiryName, type Expiry } from '../expiry.ts'
 import { hashOf } from '../links.ts'
@@ -137,6 +139,8 @@ export function Calendar({ expiries, vault, dbName, settings, tasks: groups, onD
   const events = byDay.get(day) ?? []
   const calendars = data?.calendars ?? []
   const canAdd = calendars.some(c => c.writable)
+  /** Nobody has used the calendar yet. */
+  const unused = !!loaded?.calendars?.every(c => c.id === OWN_CALENDAR) && !loaded.events.length
   const canChange = (o: Occurrence) => !o.cancelled && !!calendars.find(c => c.id === o.file.calendar)?.writable
   const change = async (to: typeof ghost, run: () => Promise<Notice>) => {
     setDropped(to)
@@ -223,7 +227,7 @@ export function Calendar({ expiries, vault, dbName, settings, tasks: groups, onD
           ))}
         </ul>
         {ending.has(day) && <ul className="note-links">{ending.get(day)!.map(e => <li key={e.path + e.label}><button onClick={() => { location.hash = hashOf(e.path) }}><CalendarX /><span>{t`${expiryName(e)} runs out`}</span></button></li>)}</ul>}
-        {loaded?.calendars && !events.length && <p className="muted">{t`No events.`}</p>}
+        {loaded?.calendars && !events.length && <p className="muted">{!unused ? t`No events.` : phoneApp ? t`“New event” writes something into your calendar.` : t`“New event” writes something into your calendar. You add calendars of a school or a cloud in the settings, under “Calendar and tasks”.`}</p>}
         {tasks.has(day) && <ul className="tasks">{tasks.get(day)!.map(t => <TaskRow key={`${t.path}/${t.line}`} task={t} onTick={onTick} onOpen={onOpenTask} showDate={false} />)}</ul>}
         {canAdd && waiting.length > 0 && (
           <section className="to-plan"><h3>{t`Time for tasks`}</h3>
@@ -241,10 +245,9 @@ export function Calendar({ expiries, vault, dbName, settings, tasks: groups, onD
         {!data && !error && <p className="muted" role="status">{t`Loading events…`}</p>}
         <OutboxLine />
         {error && <p className="error" role="alert">{data?.events.length ? t`Events may be out of date: ${error}` : t`Events could not be loaded: ${error}`}</p>}
-        {data && !data.calendars && <p className="muted">{t`Events are shown when your vault is in Nextcloud, or when you add a calendar account in the settings.`}</p>}
         {!!data?.failed.length && <p className="error">{t`Could not be loaded: ${data.failed.join(', ')}`}</p>}
         {unreadable > 0 && <p className="error">{unreadable === 1 ? t`1 event has a form that cannot be shown.` : t`${unreadable} events have a form that cannot be shown.`}</p>}
-        {calendars.length > 0 && (
+        {(calendars.length > 1 || hidden.some(h => calendars.some(c => c.id === h))) && (
           <fieldset className="calendars"><legend>{t`Calendars`}</legend>
             {calendars.map(c => (
               <label key={c.id} className="check" style={color(c.id)}>

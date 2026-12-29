@@ -1,5 +1,6 @@
 import { CalendarClock, CalendarDays, Coffee, GraduationCap, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { OWN_CALENDAR } from '../api.ts'
 import { locale, t } from '../i18n.ts'
 import { useSettings } from '../settings/store.ts'
 import { TaskRow } from '../tasks/Tasks.tsx'
@@ -26,7 +27,7 @@ interface Props {
   onPlan: (what: Planning) => void
 }
 
-/** What comes when, today or tomorrow, with the free time between. Shows nothing without calendars. */
+/** What comes when, today or tomorrow, with the free time between. Shows nothing as long as nobody uses the calendar. */
 export function DayOverview({ dbName, vault, tasks, onLesson, onTick, onOpenTask, onPlan }: Props) {
   const { tomorrowFrom } = useSettings()
   const [now, setNow] = useState(() => Date.now())
@@ -44,7 +45,7 @@ export function DayOverview({ dbName, vault, tasks, onLesson, onTick, onOpenTask
     const files = (data?.events ?? []).filter(f => !hidden.split('\n').includes(f.calendar))
     return [today, addDays(today, 1)].map(d => occurrencesOf(files, d, addDays(d, 1)).list)
   }, [data, today, hidden])
-  if (!data?.calendars) return null
+  if (!data?.calendars || (data.calendars.every(c => c.id === OWN_CALENDAR) && !days.some(d => d.length))) return null
   const more = days[0]!.some(o => !o.allDay && !o.cancelled && o.end.getTime() > now)
   const evening = tomorrowFrom !== 'off' && new Date(now).toTimeString().slice(0, 5) >= tomorrowFrom && !more
   const shown = chosen ?? (evening ? 'tomorrow' : 'today')

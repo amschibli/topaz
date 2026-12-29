@@ -145,9 +145,9 @@ export function EventDialog({ calendars, occurrence: o, day, fill, onClose, onSa
               {f.repeat !== 'none' && f.repeat !== 'custom' && <label>{t`Until`}<input type="date" value={f.until} onChange={e => change({ until: e.target.value })} /></label>}
             </div>
           )}
-          <label>{t`Calendar`}<select value={calendar} disabled={!!o} onChange={e => setCalendar(e.target.value)}>
+          {(o ? calendars : writable).length > 1 && <label>{t`Calendar`}<select value={calendar} disabled={!!o} onChange={e => setCalendar(e.target.value)}>
             {(o ? calendars : writable).map(c => <option key={c.id} value={c.id}>{c.account ? `${c.name} (${c.account})` : c.name}</option>)}
-          </select></label>
+          </select></label>}
           <label>{t`Place`}<input value={f.location} autoComplete="off" onChange={e => change({ location: e.target.value })} /></label>
           <label>{t`Notes`}<textarea rows={3} value={f.description} onChange={e => change({ description: e.target.value })} /></label>
         </fieldset>

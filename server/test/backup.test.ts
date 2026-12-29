@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
 import { buildApp } from '../src/app.ts'
 import { checkZip } from '../src/backup.ts'
@@ -11,6 +11,7 @@ import { unlock } from '../src/age.ts'
 import { MockDav } from '../src/mock-dav.ts'
 import { copiesIn, partNames, sendCopy } from '../src/offsite.ts'
 import { Store } from '../src/store.ts'
+import { WebDav } from '../src/webdav.ts'
 
 const PASSWORD = 'long enough pw'
 const HOUR = 3600_000
@@ -71,6 +72,18 @@ it('leaves out images, or everything, if the user wants that', async () => {
   expect((await status()).last).toMatchObject({ notes: 2, others: 0 })
   await call('PATCH', '/api/preferences', { backup: 'off' })
   expect(ctx.backups.due(new Date(2027, 0, 26, 3))).toBe(false)
+})
+it('starts the list again if a folder is moved meanwhile', async () => {
+  const look = WebDav.prototype.look
+  let moved = false
+  const spy = vi.spyOn(WebDav.prototype, 'look').mockImplementation(async function (this: WebDav, folder, depth) {
+    if (folder === 'Sub' && !moved) { moved = true; await this.move('Sub', 'Elsewhere') }
+    return look.call(this, folder, depth)
+  })
+  try { await ctx.backups.run(new Date(2026, 11, 26, 3)) } finally { spy.mockRestore() }
+  expect(moved).toBe(true)
+  expect((await status()).problem).toBeNull()
+  expect(Object.keys(unzipSync(readFileSync(join(place(), '2026-12-26/vault-1.zip')))).sort()).toEqual(['Elsewhere/Käse & Co.md', 'Elsewhere/picture.png', 'Note.md', 'empty.bin'])
 })
 it('keeps some days and removes nothing else', async () => {
   for (let day = 20; day <= 24; day++) await ctx.backups.run(new Date(2026, 11, day, 3))

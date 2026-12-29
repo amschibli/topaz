@@ -94,6 +94,7 @@ import { OutboxNotice } from './calendar/OutboxNotice.tsx'
 import { withMinutes } from './recording/minutes.ts'
 import { onFill } from './clipboard.ts'
 import { forAi } from './ai/hide.ts'
+import { NameNotice } from './workspace/NameNotice.tsx'
 import { SecretNotice } from './SecretNotice.tsx'
 import { Crash } from './Crash.tsx'
 import { backupWarning } from './settings/backupWarning.ts'
@@ -581,7 +582,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
   const { duplicate, askSplit, split, askMerge, merge } = reshaping(desk, { setSplitting, setMerging })
-  const { restoreZip, follow, newFolder, askRename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, askBook: folder => setBinding({ title: nameOf(folder), paths: notesIn(vault.notes.keys(), folder) }), offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
+  const { restoreZip, follow, newFolder, askRename, rename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, askBook: folder => setBinding({ title: nameOf(folder), paths: notesIn(vault.notes.keys(), folder) }), offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
   const followNow = useRef(follow)
   followNow.current = follow
   const cardsIn = (path: string, text: string) => (cardSettings.settings && !cardSettings.problem ? parseNote(path, text, cardSettings.settings) : [])
@@ -1217,6 +1218,12 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           changeNote(openPath, text => (done = finishRun(text)))
           const at = done.lastIndexOf('\n**') + 1
           open(openPath, { at: { from: at, to: done.indexOf('**', at + 2) + 2 } })
+        }} />}
+        {openPath && !board && <NameNotice key={'name ' + openPath} vault={vault} path={openPath} onRename={name => {
+          // Whoever is writing goes on at the same place.
+          const at = view.current?.state.selection.main.head
+          // The editor of the new name takes it as soon as it is there.
+          if (rename(openPath, name) && !reading && at !== undefined) target.current = { at: { from: at, to: at }, focus: true }
         }} />}
         {openPath && <SecretNotice key={openPath} vault={vault} dbName={dbName} path={openPath} onShow={at => { setViewMode({ path: openPath, reading: false }); if (board) showBoard(openPath, false); open(openPath, { at }) }} />}
         <input ref={filePicker} type="file" multiple hidden aria-label={t`Files to insert`}
