@@ -10,13 +10,12 @@ import { isSavedSearch, type SavedSearch } from '../queries.ts'
 import { GROUPINGS, ORDERS, type Grouping, type Order } from '../tasks/tasks.ts'
 
 /** Themes that bring all their colors, so that the accent color does nothing. */
-export const hasOwnColors = (s: Pick<Settings, 'theme'>) => s.theme === 'sapphire' || s.theme.startsWith('plugin:')
+export const hasOwnColors = (s: Pick<Settings, 'theme'>) => s.theme.startsWith('plugin:')
 
 export interface Settings {
   /** Read by i18n.ts when the app starts. */
   language: 'auto' | 'en' | 'de'
-  /** "sapphire" is the design of the website. It is light or dark like the device. */
-  theme: 'system' | 'light' | 'dark' | 'sapphire' | `plugin:${string}`
+  theme: 'system' | 'light' | 'dark' | `plugin:${string}`
   accent: 'malachite' | 'lapis' | 'amethyst' | 'garnet' | 'amber' | 'slate'
   tinted: boolean
   uiSize: number
@@ -226,7 +225,7 @@ export const SECTIONS: Section[] = [
       { key: 'language', label: t`Language of Topaz`, hint: t`Topaz starts again when you change it.`, type: 'select', options: [['auto', t`Same as the browser`], ['en', 'English'], ['de', 'Deutsch (Schweiz)']] },
     ] },
     { title: t`Colors`, items: [
-      { key: 'theme', label: t`Theme`, type: 'select', options: [['system', t`Same as the device`], ['light', t`Light`], ['dark', t`Dark`], ['sapphire', t`Sapphire`]] },
+      { key: 'theme', label: t`Theme`, type: 'select', options: [['system', t`Same as the device`], ['light', t`Light`], ['dark', t`Dark`]] },
       { key: 'accent', label: t`Accent color`, type: 'accent', when: s => !hasOwnColors(s) },
       { key: 'tinted', advanced: true, label: t`Tint the whole interface`, hint: t`Gives backgrounds and lines a trace of the accent color.`, type: 'toggle', when: s => !hasOwnColors(s) },
     ] },
@@ -491,5 +490,3 @@ export const ACCENTS: Record<Settings['accent'], [name: string, light: string, d
   malachite: [t`Malachite`, '#12695a', '#6ccab5'], lapis: [t`Lapis`, '#2a50a8', '#98b6f8'], amethyst: [t`Amethyst`, '#6a3ea6', '#c6a8f4'],
   garnet: [t`Garnet`, '#9b2743', '#f39aad'], amber: [t`Amber`, '#875000', '#ecb65f'], slate: [t`Slate`, '#47535d', '#b7c5cf'],
 }
-/** The accent of the website. Its backgrounds and shapes are in styles.css. */
-export const SAPPHIRE = ['#3044e4', '#98a7ff'] as const

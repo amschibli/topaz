@@ -1103,12 +1103,12 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               <div className="note-title">
                 {folderOf(openPath) && <span className="muted">{folderOf(openPath).replaceAll('/', ' / ')}<span className="desktop-only"> / </span></span>}<span>{nameOf(openPath)}</span>
               </div>
-              {word > 0 && !simple && <span className="desktop-only muted words">{word === 1 ? t`1 word` : t`${word} words`}</span>}
-              <span className={`save ${s.kind === 'error' ? 'error' : ''}`} role="status" data-synced={!isWaiting(note)}>
+              <span className={`save ${s.kind === 'error' ? 'error' : ''}`} role="status" data-synced={!isWaiting(note)} data-twice={!isWaiting(note) && sidebarShown && status === t`Synced`}>
                 {/* A phone shows a dot or a cloud, so that the name has room. The words stay for screen readers. */}
                 {isWaiting(note) && (s.kind === 'offline' || s.kind === 'error') && <CloudOff className="phone-only" />}
                 <span>{isWaiting(note) ? (s.kind === 'offline' || s.kind === 'error' ? t`On this device` : t`Syncing…`) : t`Synced`}</span>
               </span>
+              {word > 0 && !simple && <span className="desktop-only muted words">{word === 1 ? t`1 word` : t`${word} words`}</span>}
               {canBoard && <button className="details-toggle board-toggle" onClick={() => showBoard(openPath, !board)}>{board ? t`Text` : t`Board`}</button>}
               {!board && (reading || has('read')) && <button className="icon" aria-label={reading ? t`Edit` : t`Reading view`} title={hint('reading', reading ? t`Edit` : t`Reading view`)} onClick={toggleReading}>{reading ? <PenLine /> : <BookOpen />}</button>}
               {!board && has('draw') && <button className="icon draw-toggle" aria-label={t`Write by hand`} title={hint('drawing', t`Write by hand`)} onPointerDown={e => e.preventDefault()} onClick={() => draw()}><Signature /></button>}

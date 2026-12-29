@@ -3,7 +3,7 @@ import { api } from '../api.ts'
 import { chooseLanguage, language, locale } from '../i18n.ts'
 import { COLORS, MORE_COLORS, type PluginTheme } from '../../../shared/plugins.ts'
 import { withAreas } from './areas.ts'
-import { ACCENTS, SAPPHIRE, clean, DEFAULTS, DEVICE_KEYS, type Key, type Settings } from './schema.ts'
+import { ACCENTS, clean, DEFAULTS, DEVICE_KEYS, type Key, type Settings } from './schema.ts'
 
 const STORED = 'topaz-settings'
 interface Stored { values: Partial<Settings>; /** Changed here, but not on the server yet. */ pending: string[] }
@@ -107,12 +107,12 @@ export function setPluginThemes(next: Record<string, PluginTheme>) {
 }
 const pluginTheme = (): PluginTheme | null => { const { theme } = settings.get(); return Object.hasOwn(themes, theme) ? themes[theme]! : null }
 /** What the chosen theme is: light, dark, or like the device. */
-const mode = (): 'system' | 'light' | 'dark' | 'sapphire' => {
+const mode = (): 'system' | 'light' | 'dark' => {
   const { theme } = settings.get()
   const own = pluginTheme()
   if (own) return own.light && own.dark ? 'system' : own.dark ? 'dark' : 'light'
   // Its plugin is not there.
-  return theme.startsWith('plugin:') ? 'system' : theme as 'system' | 'light' | 'dark' | 'sapphire'
+  return theme.startsWith('plugin:') ? 'system' : theme as 'system' | 'light' | 'dark'
 }
 
 const dark = () => matchMedia('(prefers-color-scheme: dark)')
@@ -120,7 +120,7 @@ export const isDark = () => { const theme = mode(); return theme === 'dark' || (
 /** Calls back when colors have changed. */
 export function onColors(fn: () => void): () => void {
   let old = ''
-  const check = () => { const s = settings.get(); const now = `${isDark()} ${s.theme === 'sapphire'} ${s.accent} ${s.tinted} ${JSON.stringify(pluginTheme())}`; if (now !== old) { old = now; fn() } }
+  const check = () => { const s = settings.get(); const now = `${isDark()} ${s.accent} ${s.tinted} ${JSON.stringify(pluginTheme())}`; if (now !== old) { old = now; fn() } }
   check()
   const stop = settings.subscribe(check)
   const scheme = dark()
@@ -137,7 +137,7 @@ function applyLook() {
   const s = settings.get()
   const root = document.documentElement
   const own = pluginTheme()
-  const [light, dark] = own ? [(own.light ?? own.dark)!.accent, (own.dark ?? own.light)!.accent] : s.theme === 'sapphire' ? SAPPHIRE : ACCENTS[s.accent].slice(1)
+  const [, light, dark] = own ? ['', (own.light ?? own.dark)!.accent, (own.dark ?? own.light)!.accent] : ACCENTS[s.accent]
   root.dataset.theme = mode()
   for (const c of [...COLORS, ...MORE_COLORS]) {
     if (c === 'accent') continue

@@ -1140,186 +1140,6 @@
       outline: none
     }
 
-    .app {
-      display: grid;
-      grid-template-columns: 86px 210px minmax(0, 1fr) 200px;
-      margin: 0 0 14px;
-      border-radius: 20px;
-      overflow: hidden;
-      background: var(--card);
-      border: 1px solid var(--line);
-      box-shadow: 0 30px 70px var(--shade);
-      font-size: .95rem;
-      min-height: 520px
-    }
-
-    .app>div {
-      padding: 18px 14px
-    }
-
-    .app span {
-      display: block
-    }
-
-    .app p .lnk {
-      display: inline
-    }
-
-    .rail {
-      background: var(--field);
-      color: #fff;
-      display: grid;
-      align-content: start;
-      gap: 8px;
-      text-align: center
-    }
-
-    .app .rail {
-      padding: 14px 8px
-    }
-
-    .rail span {
-      padding: 9px 2px;
-      border-radius: 10px;
-      font-size: .82rem
-    }
-
-    .rail .ic {
-      display: block;
-      margin: 0 auto 3px;
-      width: 1.6em;
-      height: 1.6em
-    }
-
-    .rail .on {
-      background: #ffffff2e
-    }
-
-    .side {
-      background: var(--pale);
-      display: grid;
-      align-content: start;
-      gap: 2px
-    }
-
-    .side span {
-      padding: 6px 10px 6px 34px;
-      border-radius: 8px
-    }
-
-    .side .dir {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding-left: 8px;
-      font-weight: 650
-    }
-
-    .side .open .ic {
-      transform: rotate(90deg)
-    }
-
-    .side .on {
-      background: var(--tint)
-    }
-
-    .side .find {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      padding: 8px 10px;
-      margin-bottom: 10px;
-      border: 1px solid var(--line);
-      color: var(--dim)
-    }
-
-    .app .page {
-      padding: clamp(20px, 3vw, 36px)
-    }
-
-    .page p {
-      margin-top: 10px;
-      font-size: 1.02rem
-    }
-
-    .page i {
-      font-style: normal;
-      color: var(--accent);
-      font-weight: 700;
-      padding: 0 2px
-    }
-
-    .page mark {
-      background: var(--tint);
-      color: inherit;
-      border-radius: 3px;
-      padding: 0 3px
-    }
-
-    .ttl {
-      display: block;
-      font-size: 1.8rem;
-      line-height: 1.2
-    }
-
-    .sub {
-      display: block;
-      font-size: 1.2rem;
-      margin-top: 22px
-    }
-
-    .app .tag {
-      display: inline-block;
-      margin-top: 8px;
-      padding: 2px 10px;
-      border-radius: 99px;
-      background: var(--tint);
-      color: var(--accent);
-      font-size: .88rem
-    }
-
-    .fx {
-      text-align: center;
-      font-size: 1.2rem !important;
-      padding: 8px 0
-    }
-
-    .todo {
-      display: flex;
-      gap: 10px;
-      align-items: center
-    }
-
-    .todo span {
-      width: 20px;
-      height: 20px;
-      border-radius: 5px;
-      background: var(--accent);
-      color: var(--on);
-      display: grid;
-      place-items: center;
-      font-size: .8rem
-    }
-
-    .info {
-      border-left: 1px solid var(--line);
-      color: var(--dim)
-    }
-
-    .info b {
-      display: block;
-      color: var(--ink);
-      margin: 18px 0 4px
-    }
-
-    .info b:first-child {
-      margin-top: 0
-    }
-
-    .info span {
-      padding: 3px 0
-    }
-
     .shows {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1516,16 +1336,6 @@
       -webkit-user-select: none
     }
 
-    @media(max-width:1000px) {
-      .app {
-        grid-template-columns: 76px 190px minmax(0, 1fr)
-      }
-
-      .info {
-        display: none !important
-      }
-    }
-
     @media(max-width:860px) {
       .shows {
         grid-template-columns: minmax(0, 1fr)
@@ -1600,31 +1410,6 @@
     }
 
     @media(max-width:520px) {
-      .app {
-        grid-template-columns: minmax(0, 1fr);
-        min-height: 0
-      }
-
-      .app .side {
-        display: none
-      }
-
-      .app .rail {
-        order: 2;
-        grid-template-columns: repeat(5, auto);
-        justify-content: space-between;
-        gap: 2px
-      }
-
-      .rail span {
-        padding-inline: 4px;
-        font-size: .78rem
-      }
-
-      .rail span:nth-child(n+6) {
-        display: none
-      }
-
       .steps {
         font-size: .9rem
       }
@@ -1729,14 +1514,6 @@
       <path d="M4 12h16" />
       <path d="M4 19h16" />
     </symbol>
-    <symbol id="i-search" viewBox="0 0 24 24">
-      <path d="m21 21-4.34-4.34" />
-      <circle cx="11" cy="11" r="8" />
-    </symbol>
-    <symbol id="i-house" viewBox="0 0 24 24">
-      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
-      <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    </symbol>
     <symbol id="i-notebook-text" viewBox="0 0 24 24">
       <path d="M2 6h4" />
       <path d="M2 10h4" />
@@ -1747,12 +1524,6 @@
       <path d="M9.5 12H16" />
       <path d="M9.5 16H14" />
     </symbol>
-    <symbol id="i-calendar" viewBox="0 0 24 24">
-      <path d="M8 2v3" />
-      <path d="M16 2v3" />
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M3 9h18" />
-    </symbol>
     <symbol id="i-list-checks" viewBox="0 0 24 24">
       <path d="M13 5h8" />
       <path d="M13 12h8" />
@@ -1760,23 +1531,8 @@
       <path d="m3 17 2 2 4-4" />
       <path d="m3 7 2 2 4-4" />
     </symbol>
-    <symbol id="i-sparkles" viewBox="0 0 24 24">
-      <path
-        d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
-      <path d="M20 2v4" />
-      <path d="M22 4h-4" />
-      <circle cx="4" cy="20" r="2" />
-    </symbol>
-    <symbol id="i-settings" viewBox="0 0 24 24">
-      <path
-        d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
-      <circle cx="12" cy="12" r="3" />
-    </symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24">
       <path d="m6 9 6 6 6-6" />
-    </symbol>
-    <symbol id="i-chevron-right" viewBox="0 0 24 24">
-      <path d="m9 18 6-6-6-6" />
     </symbol>
     <symbol id="i-folder" viewBox="0 0 24 24">
       <path
@@ -1960,10 +1716,10 @@
           <h2>Notes, cards and calendar in one window</h2>
           <p>Install it as a program on your computer. With a server of your own, you can also use it in the browser and on your phone.</p>
         </div>
-        <div class="systems looks" id="looks" role="group" aria-label="What to look at" hidden><button data-look="pc">On a computer</button><button data-look="phone">On a phone</button><button data-look="drawing">Simplified</button></div>
+        <div class="systems looks" id="looks" role="group" aria-label="What to look at" hidden><button data-look="pc">On a computer</button><button data-look="phone">On a phone</button><button data-look="simple">Simple mode</button></div>
         <div class="look" id="look-pc">
           <picture>
-              <source srcset="app/pc-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="app/pc-en-light.webp" width="1920" height="1216" loading="lazy" alt="Topaz on a computer: folders on the left, a note about photosynthesis with a formula and flashcards on the right">
+              <source srcset="app/pc-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="app/pc-en-light.webp" width="1920" height="1216" alt="Topaz on a computer: folders on the left, a note about photosynthesis in the middle, its outline and linked notes on the right">
             </picture>
           <p class="small mid">The real app, with example notes.</p>
         </div>
@@ -1978,53 +1734,11 @@
           </div>
           <p class="small mid">The real app, with example notes.</p>
         </div>
-        <div class="look" id="look-drawing">
-        <div class="app" role="img"
-          aria-label="Drawing of the Topaz window: folders on the left, a note about photosynthesis in the middle, its outline and linked notes on the right">
-          <div class="rail"><span><svg class="ic" aria-hidden="true">
-                <use href="#i-house" />
-              </svg>Home</span><span class="on"><svg class="ic" aria-hidden="true">
-                <use href="#i-notebook-text" />
-              </svg>Notes</span><span><svg class="ic" aria-hidden="true">
-                <use href="#i-layers" />
-              </svg>Cards</span><span><svg class="ic" aria-hidden="true">
-                <use href="#i-calendar" />
-              </svg>Calendar</span><span><svg class="ic" aria-hidden="true">
-                <use href="#i-list-checks" />
-              </svg>Tasks</span><span><svg class="ic" aria-hidden="true">
-                <use href="#i-graduation-cap" />
-              </svg>Learn</span><span><svg class="ic" aria-hidden="true">
-                <use href="#i-sparkles" />
-              </svg>Ask AI</span></div>
-          <div class="side"><span class="find"><svg class="ic" aria-hidden="true">
-                <use href="#i-search" />
-              </svg>Search</span><span class="dir open"><svg class="ic" aria-hidden="true">
-                <use href="#i-chevron-right" />
-              </svg>Biology</span><span class="on">Photosynthesis</span><span>Plant cells</span><span>Lab
-              report</span><span class="dir"><svg class="ic" aria-hidden="true">
-                <use href="#i-chevron-right" />
-              </svg>Languages</span><span class="dir"><svg class="ic" aria-hidden="true">
-                <use href="#i-chevron-right" />
-              </svg>Projects</span><span class="dir"><svg class="ic" aria-hidden="true">
-                <use href="#i-chevron-right" />
-              </svg>Science</span></div>
-          <div class="page"><b class="ttl">Photosynthesis</b><span class="tag">#flashcards/biology</span>
-            <p>Plants turn light, water and CO₂ into glucose and oxygen. See <span class="lnk">Plant cells</span>.</p>
-            <p class="fx">6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂</p>
-            <b class="sub">Light reactions</b>
-            <p>Where do they take place?<i>::</i>In the thylakoid membrane</p>
-            <p>They split <mark>water</mark> and release oxygen.</p>
-            <b class="sub">Calvin cycle</b>
-            <p>What does it produce?<i>::</i>Sugar precursors (G3P)</p>
-            <p class="todo"><span><svg class="ic" aria-hidden="true">
-                  <use href="#i-check" />
-                </svg></span>Draw the diagram</p>
-          </div>
-          <div class="info"><b>Outline</b><span>Light reactions</span><span>Calvin cycle</span><b>Linked from</b><span
-              class="lnk">Plant cells</span><span class="lnk">Lab report</span><b>Properties</b><span>subject:
-              Biology</span><span>exam: 2027-01-22</span></div>
-        </div>
-        <p class="small mid">Simplified view with example notes.</p>
+        <div class="look" id="look-simple">
+          <picture>
+              <source srcset="app/simple-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="app/simple-en-light.webp" width="1920" height="1216" loading="lazy" alt="The simple mode: only notes, flashcards and the calendar, with large buttons for writing">
+            </picture>
+          <p class="small mid">For a calm start: only notes, flashcards and your calendar. You can switch it on and off at any time.</p>
         </div>
         <div class="facts">
           <div class="fact"><svg class="ic" aria-hidden="true">

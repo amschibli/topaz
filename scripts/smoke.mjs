@@ -3412,7 +3412,8 @@ The disk is small.
     await part.getByLabel('Model').fill('wrong-model')
     await part.getByRole('button', { name: 'Turn on' }).click()
     await part.getByText('Homelab does not know the model “wrong-model”').waitFor()
-    // That one was wanted.
+    // That one was wanted. The browser can report it a moment after the page shows it.
+    await eventually(() => problems.some(p => /502/.test(p.text)), true, 'report of the wrong model')
     problems.splice(problems.findIndex(p => /502/.test(p.text)), 1)
     await part.getByLabel('Model').fill('mock-embed')
     await part.getByRole('button', { name: 'Turn on' }).click()

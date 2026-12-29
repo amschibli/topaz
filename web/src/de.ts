@@ -2190,7 +2190,6 @@ export const de: Record<string, string> = {
   Account: 'Konto',
   Malachite: 'Malachit',
   Lapis: 'Lapis',
-  Sapphire: 'Saphir',
   Plugins: 'Plugins',
   Plugin: 'Plugin',
   Drawing: 'Zeichnung',

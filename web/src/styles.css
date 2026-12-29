@@ -43,20 +43,6 @@
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
 :root[data-tinted] { --tone: var(--accent); }
-/* The design of the website (website/index.html). Only --edge is not from there: fields need a line that is easy to see. */
-:root[data-theme=sapphire] {
-  --bg: light-dark(#fff, #0c0d11);
-  --side: light-dark(#f4f5f8, #13151b);
-  --raised: light-dark(#fff, #191c24);
-  --line: light-dark(#e1e4ea, #292d38);
-  --edge: light-dark(#858b9b, #6f778b);
-  --text: light-dark(#0e1015, #f1f2f6);
-  --muted: light-dark(#565b69, #a3a9b8);
-  --on-accent: light-dark(#fff, #0b1033);
-  --tint: light-dark(#e2e6ff, #272e58);
-  --field: light-dark(#2c3fdd, #1c2a9c);
-  --shadow: 0 1px 2px light-dark(rgb(16 22 60 / .08), rgb(0 0 0 / .4)), 0 12px 32px light-dark(rgb(16 22 60 / .13), rgb(0 0 0 / .5));
-}
 :root[data-density=compact] { --row: 2px; }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -195,6 +181,8 @@ mark { background: light-dark(#ffe9a3, #5d4c12); color: inherit; border-radius: 
 .note-title:has(> .muted) { display: flex; }
 .note-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .note-title > .muted { flex: 0 1000 auto; margin-right: .3em; }
+/* The sidebar says it already. The place stays, so that nothing moves while you write. */
+@media (min-width: 721px) { .save[data-twice=true] { opacity: 0; } }
 .save { color: var(--muted); white-space: nowrap; }
 .save.error { color: var(--danger); }
 .menu { position: relative; }
@@ -1743,21 +1731,6 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 }
 @media (pointer: coarse) { .views button { min-height: 38px; } .slots button { min-height: 42px; } .timeline .gap .link { padding: 8px; margin: -8px 0; } .waiting-for .task-group > .link { padding: 10px; margin: -4px 0 4px -10px; } .goal-sources .link { padding: 8px 0; } }
 
-/* The shapes of the website. At the end, so that they come after those of each part. */
-:root[data-theme=sapphire] {
-  & button.primary, & :is(.actions, .deck-actions, .setting-actions, .summary-size, .notice, .home header, .chosen-folder) > button:not(.icon) { border-radius: 99px; padding-inline: 18px; }
-  & button.primary { font-weight: 650; }
-  & :is(.home h1, .card h1, dialog h2, .reading h1, .md-h1) { font-weight: 750; letter-spacing: -.028em; }
-  /* The blue bar, at the left or on phones at the bottom. */
-  & .rail { background: var(--field); border-color: transparent; }
-  & .rail button { color: #fff; }
-  & .rail button:hover { background: #ffffff1a; }
-  & .rail button:is([aria-current], [aria-expanded=true]) { background: #ffffff2e; }
-  & .rail button:focus-visible { outline-color: #fff; outline-offset: -2px; }
-  & .rail button .glyph { background: none; color: inherit; }
-  & .rail .badge { background: #fff; color: #2c3fdd; }
-  & aside nav [aria-current] { background: var(--tint); }
-}
 /* ---- Flashcards from and to a table ---- */
 .table-import {
   & .table-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 12px 0; }
