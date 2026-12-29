@@ -20,7 +20,15 @@ random('two windows and another program', 40, async (d, seed) => {
   const log: string[] = []
   const trouble = seed % 2 ? 0 : 0.1
   let calm = false
-  const via = async <T>(what: string, fn: () => Promise<T>): Promise<T> => {
+  const onTheirWay = new Set<Promise<unknown>>()
+  const via = <T>(what: string, fn: () => Promise<T>): Promise<T> => {
+    const r = ask(what, fn), end = r.then(() => {}, () => {}).finally(() => onTheirWay.delete(end))
+    onTheirWay.add(end)
+    return r
+  }
+  /** The server is doing nothing, and has not for a moment. On a slow computer, the windows also sync by themselves in between. */
+  const quiet = async () => { do { await Promise.all([...onTheirWay]); await new Promise(r => setTimeout(r, 5)) } while (onTheirWay.size) }
+  const ask = async <T>(what: string, fn: () => Promise<T>): Promise<T> => {
     if (!calm && d.chance(trouble)) { log.push(`  ${what}: no connection`); throw new ApiError(0, 'offline') }
     try {
       const r = await fn()
@@ -65,6 +73,7 @@ random('two windows and another program', 40, async (d, seed) => {
       else if (what < 12) {
         // The other program. It knows nothing of versions, and simply writes. Not in the same millisecond as the server, which nobody could tell apart.
         await Promise.all(syncs)
+        await quiet()
         const all = onDisk(), p = all.length && d.chance(0.8) ? d.of(all) : null, how = d.below(4)
         if (!p) { const to = place(); if (!all.includes(to)) { mkdirSync(dirname(join(dir, to)), { recursive: true }); const text = insert(''); writeFileSync(join(dir, to), text); log.push(`disk new ${to} ${JSON.stringify(text)}`) } }
         else if (how < 2) { const text = insert(readFileSync(join(dir, p), 'utf8')); writeFileSync(join(dir, p), text); log.push(`disk change ${p} ${JSON.stringify(text)}`) }
@@ -79,6 +88,7 @@ random('two windows and another program', 40, async (d, seed) => {
     for (let i = 0; i < 6; i++) for (const w of windows) { await settle(); await w.sync(true, true) }
     await settle()
     if (wrong) throw wrong
+    await quiet()
     const there = JSON.stringify(onDisk().map(p => [p, readFileSync(join(dir, p), 'utf8')]))
     const [a, b] = windows.map(w => JSON.stringify([...w.notes].map(([p, x]) => [p, x.text]).sort((x, y) => (x[0]! < y[0]! ? -1 : 1))))
     const end = `\na     ${a}\nb     ${b}\ndisk  ${there}\nwaiting ${windows.map(w => w.waiting)} ${JSON.stringify(windows.map(w => w.state))}`
