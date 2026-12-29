@@ -1185,6 +1185,8 @@ The disk is small.
     await page.getByRole('button', { name: 'New event' }).click()
     await dialog.getByLabel('Title').fill(`Own ${id}`)
     await dialog.getByLabel('Calendar').selectOption('My calendar')
+    // Nothing else is at this time, or the other event would name this one, too.
+    await dialog.getByLabel('Starts').fill(localDay() + 'T06:00')
     await dialog.getByRole('button', { name: 'Save' }).click()
     await own.waitFor()
     await eventually(() => remote('Topaz-Calendar.ics'), new RegExp(`BEGIN:VEVENT[^]*SUMMARY:Own ${id}`), 'event in the file next to the notes')

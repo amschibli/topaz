@@ -21,11 +21,13 @@ export interface Note {
   rev: number
   /** Revision of the latest unsent edit that this version already includes. */
   seen: number
+  /** What was sent to this place on the server without an answer so far. It may have arrived, and is no change by somebody else then. */
+  tried?: { at: string; of: string[] }
 }
 /** Whether its text has to be sent. */
-export const isDirty = (n: Pick<Note, 'base' | 'text'>) => n.base === null || n.text !== n.base.content
+export const isDirty = (n: Pick<Note, 'base' | 'text' | 'tried'>) => n.base === null || n.text !== n.base.content || n.tried !== undefined
 /** Whether the server does not have it like this yet, text or place. */
-export const isWaiting = (n: Pick<Note, 'base' | 'text'>) => isDirty(n) || n.base?.at !== undefined
+export const isWaiting = (n: Pick<Note, 'base' | 'text' | 'tried'>) => isDirty(n) || n.base?.at !== undefined
 
 /**
  * Whether `next` may replace `prev` when two windows changed the same note.
@@ -71,6 +73,23 @@ export type VaultNotice = { path: string } & (
   | { kind: 'renamed'; to: string }
 )
 
+/** Stands for a text, to recognize it later without keeping all of it. */
+export function markOf(text: string): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57]
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    a = Math.imul(a ^ c, 2654435761)
+    b = Math.imul(b ^ c, 1597334677)
+  }
+  a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909)
+  b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909)
+  return `${text.length.toString(36)}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`
+}
+/** So many texts without an answer are remembered. */
+export const MOST_TRIED = 20
+/** In the plan instead of an ETag: the texts of a deleted note that may have reached the server, after its last known version. */
+const SENT = 'sent '
+
 /** An ETag no server ever hands out, so the next save is checked against the current version. */
 const STALE = '"topaz-stale"'
 const READ_BATCH = 40
@@ -95,10 +114,12 @@ interface Message {
  *
  * Moving, deleting and adding files and folders happens here at once too. What the server has to do is worked out from the
  * difference: each note knows its place there (`base.at`), and the rest is in the plan, which has these entries:
- *   gone <path there>   a note or file to delete, with the version that was seen here
+ *   gone <path there>   a note or file to delete, with the version that was seen here, or with what was sent and not answered
  *   file <path here>    a file that was moved, with its place on the server
  *   up <path here>      a file that was added, with its number in `Uploads`
- *   new <folder>, old <folder>
+ *   new <folder>, old <folder>   with "asked" if the server may have done it already
+ *   went <path there>   what the server was asked to move, and where to, until it has answered
+ *   sent <path there>   a file that was sent there, with its number and size, until the server has answered
  */
 export class Vault {
   notes = new Map<string, Note>()
@@ -255,7 +276,7 @@ export class Vault {
   /** Notes and other changes that are only on this device. */
   get waiting(): number {
     // A deleted note and its last text are one change.
-    let n = this.#plan.size - this.#planned('last').filter(([path]) => this.#plan.has('gone ' + path)).length
+    let n = this.#plan.size - this.#planned('last').filter(([path]) => this.#plan.has('gone ' + path)).length - this.#planned('went').length - this.#planned('sent').length + this.#leftBehind().length
     for (const note of this.notes.values()) if (isWaiting(note)) n++
     return n
   }
@@ -329,7 +350,7 @@ export class Vault {
     }
     for (const { note, from, to, time } of notes) {
       this.times.set(to, time ?? Date.now())
-      this.#set({ path: to, text: note.text, base: note.base && this.#baseAt(note.base, note.base.at ?? from, to) })
+      this.#set({ path: to, text: note.text, tried: note.tried, base: note.base && this.#baseAt(note.base, note.base.at ?? from, to) })
     }
     for (const { from, to, etag, there = from, up } of files) {
       this.files.set(to, etag)
@@ -358,7 +379,7 @@ export class Vault {
     const next = (path: string) => to + path.slice(from.length)
     const moves = new Map([...this.notes.keys(), ...this.files.keys()].filter(inside).map(p => [p, next(p)]))
     for (const to of moves.values()) this.#checkNew(to, moves)
-    const folders = this.folders.filter(f => f === from || inside(f))
+    const folders = this.#foldersIn(from)
     for (const f of folders) this.#forgetFolder(f)
     for (const f of folders) this.#newFolder(next(f))
     this.#move(moves)
@@ -376,7 +397,10 @@ export class Vault {
       const base = note?.base
       if (note) {
         if (isDirty(note) && note.text.trim()) this.#note('last', path, note.text)
-        if (base) this.#note('gone', base.at ?? path, base.etag)
+        // Without a known version, the text tells whether it is the one that was seen here.
+        const place = base ? base.at ?? path : note.tried?.at
+        if (place !== undefined && (note.tried || base?.etag === STALE)) this.#note('gone', place, SENT + [base?.etag ?? '', ...(base ? [markOf(base.content)] : []), ...(note.tried?.of ?? [])].join('\n'))
+        else if (base) this.#note('gone', base.at ?? path, base.etag)
         if (this.#sending?.path === path) this.#sending.path = null
         this.#delete(path)
       } else if (this.files.has(path)) {
@@ -393,9 +417,9 @@ export class Vault {
   }
   /** Deletes a folder with all that is in it. If something else turns up in it on the server, it stays there. */
   removeFolder(path: string) {
-    const inside = within(path)
-    this.remove([...this.notes.keys(), ...this.files.keys()].filter(inside))
-    for (const f of this.folders.filter(f => f === path || inside(f))) this.#forgetFolder(f)
+    const folders = this.#foldersIn(path)
+    this.remove([...this.notes.keys(), ...this.files.keys()].filter(within(path)))
+    for (const f of folders) this.#forgetFolder(f)
     this.#listChanged()
     this.#storeNow()
   }
@@ -415,24 +439,34 @@ export class Vault {
   #newFolder(path: string) {
     for (let f = path; f && !this.folders.includes(f); f = folderOf(f)) {
       this.folders.push(f)
-      if (this.#plan.has('old ' + f)) this.#note('old', f, null)
-      else this.#note('new', f, '')
+      const old = this.#plan.get('old ' + f)
+      if (old !== undefined) this.#note('old', f, null)
+      if (old !== '') this.#note('new', f, old ?? '')
     }
     this.folders.sort()
   }
   #forgetFolder(path: string) {
+    // One that is only there because of a note may not be on the server yet.
+    const made = this.#plan.get('new ' + path) ?? (this.folders.includes(path) ? undefined : this.#plan.get('old ' + path) ?? 'asked')
     this.folders = this.folders.filter(f => f !== path)
     if (this.#plan.has('new ' + path)) this.#note('new', path, null)
-    else this.#note('old', path, '')
+    if (made !== '') this.#note('old', path, made ?? '')
+  }
+  /** A folder and those in it, also if they are only there because of a note or file. */
+  #foldersIn(path: string): string[] {
+    const inside = within(path)
+    const all = new Set(this.folders.filter(f => f === path || inside(f)))
+    for (const p of [...this.notes.keys(), ...this.files.keys()]) for (let f = folderOf(p); f === path || inside(f); f = folderOf(f)) all.add(f)
+    return [...all]
   }
 
-  #note(kind: 'gone' | 'last' | 'file' | 'up' | 'new' | 'old', path: string, value: string | null) {
+  #note(kind: 'gone' | 'last' | 'file' | 'up' | 'new' | 'old' | 'went' | 'sent', path: string, value: string | null) {
     const key = kind + ' ' + path
     applyPlan(this.#plan, new Map([[key, value]]))
     this.#planChanges.set(key, value)
     this.#touch(null)
   }
-  #planned(kind: 'gone' | 'last' | 'file' | 'up' | 'new' | 'old'): [path: string, value: string][] {
+  #planned(kind: 'gone' | 'last' | 'file' | 'up' | 'new' | 'old' | 'went' | 'sent'): [path: string, value: string][] {
     return [...this.#plan].filter(([k]) => k.startsWith(kind + ' ')).map(([k, v]) => [k.slice(kind.length + 1), v])
   }
 
@@ -484,6 +518,7 @@ export class Vault {
     if (this.#closed) return false
     try {
       this.#setState({ kind: 'syncing' })
+      await this.#settle()
       let failure = await this.#arrange()
       for (let round = 0; round < 5; round++) {
         // One whose place on the server is not free yet has to wait.
@@ -519,9 +554,57 @@ export class Vault {
     }
   }
 
+  /** Files that were deleted here after they had been sent. They may be on the server. */
+  #leftBehind() {
+    const ids = new Set(this.#planned('up').map(([, id]) => id))
+    return this.#planned('sent').filter(([, sent]) => !ids.has(sent.split(' ')[0]!))
+  }
+  /** Finds out whether what was sent without an answer has arrived. Otherwise it would look like a change by somebody else. */
+  async #settle() {
+    if (this.#planned('went').length || this.#leftBehind().length) {
+      const there = new Map((await this.#remote.tree(false)).map(e => [e.path, e]))
+      for (const [from, to] of this.#planned('went')) {
+        if (!there.has(from) && there.has(to)) this.#allPlaced(from, to)
+        this.#note('went', from, null)
+      }
+      for (const [path, sent] of this.#leftBehind()) {
+        const e = there.get(path)
+        if (e?.type === 'file' && e.etag && e.size === Number(sent.split(' ')[1]) && !this.#plan.has('gone ' + path)) this.#note('gone', path, e.etag)
+        this.#note('sent', path, null)
+      }
+    }
+    /** Where it can be. It may have been moved there without an answer, too. */
+    const placesOf = (n: Note) => [...new Set([n.tried!.at, ...(n.base?.at ? [n.base.at, n.path] : [])])]
+    const unsure = [...this.notes.values()].filter(n => n.tried)
+    const paths = [...new Set(unsure.flatMap(placesOf))]
+    for (let i = 0; i < paths.length; i += READ_BATCH) {
+      const there = new Map((await this.#remote.read(paths.slice(i, i + READ_BATCH))).map(r => [r.path, r]))
+      // As they are now, because they may have changed during the question.
+      for (const n of [...this.notes.values()]) {
+        if (!n.tried) continue
+        for (const at of placesOf(n)) {
+          const r = there.get(at)
+          if (!r || 'error' in r || !n.tried.of.includes(markOf(r.content))) continue
+          this.#set({ ...n, tried: undefined, base: this.#baseAt({ content: r.content, etag: r.etag }, at, n.path) })
+          this.#foldersFor(at)
+          break
+        }
+      }
+    }
+  }
+  /** Deletes a note there. If its last text was sent without an answer, both versions are the ones that were seen here. */
+  async #removeThere(path: string, etag: string) {
+    if (!etag.startsWith(SENT)) return this.#remote.remove(path, etag)
+    const [known, ...marks] = etag.slice(SENT.length).split('\n')
+    const [there] = await this.#remote.read([path])
+    if (!there || 'error' in there) throw new ApiError(there?.status ?? 404, there?.error ?? '')
+    if (there.etag !== known && !marks.includes(markOf(there.content))) throw new ApiError(409, '')
+    return this.#remote.remove(path, there.etag)
+  }
+
   /** Paths on the server where something is that has yet to be moved away or deleted. */
   #held(): Set<string> {
-    const held = new Set([...this.#planned('gone').map(([path]) => path), ...this.#planned('file').map(([, there]) => there)])
+    const held = new Set([...this.#planned('gone').map(([path]) => path), ...this.#leftBehind().map(([path]) => path), ...this.#planned('file').map(([, there]) => there)])
     for (const n of this.notes.values()) if (n.base?.at) held.add(n.base.at)
     return held
   }
@@ -540,6 +623,30 @@ export class Vault {
     if (etag === undefined || to === null) return
     this.#note('gone', from, null)
     this.#note('gone', to, etag)
+  }
+
+  /** The server has something at this path, and so all folders above it. Those that nobody has here any more are deleted if they are empty. */
+  #foldersFor(path: string) {
+    for (let f = folderOf(path); f && !this.folders.includes(f); f = folderOf(f)) {
+      if (this.#plan.has('old ' + f)) continue
+      if (this.#hasFolder(f)) { this.folders = [...this.folders, f].sort(); this.#note('new', f, null) } else this.#note('old', f, '')
+    }
+  }
+  /** Files that may have arrived in a folder have moved with it. */
+  #sentMoved(from: string, to: string) {
+    for (const [path, sent] of this.#planned('sent').filter(([path]) => within(from)(path))) { this.#note('sent', path, null); this.#note('sent', to + path.slice(from.length), sent) }
+  }
+  /** The same for a folder with all that is in it. */
+  #allPlaced(from: string, to: string) {
+    const there = [
+      ...[...this.notes.values()].flatMap(n => (n.base ? [n.base.at ?? n.path] : [])), ...this.#planned('gone').map(([path]) => path),
+      ...[...this.files.keys()].flatMap(path => (this.#plan.has('up ' + path) ? [] : [this.#plan.get('file ' + path) ?? path])),
+    ]
+    const folders = [...new Set([...this.folders.filter(f => !this.#plan.has('new ' + f)), ...this.#planned('old').map(([f]) => f)])].filter(f => f === from || within(from)(f))
+    for (const path of new Set(there)) if (path === from || within(from)(path)) this.#placed(path, to + path.slice(from.length))
+    for (const f of folders) { this.#folderGone(f); this.#folderMade(to + f.slice(from.length)) }
+    this.#sentMoved(from, to)
+    this.#foldersFor(to)
   }
 
   /** The server has this folder now. If it was deleted here in the meantime, that comes next. */
@@ -563,6 +670,8 @@ export class Vault {
     let failure: ApiError | null = null
     /** Whether the step is settled, be it that the server refuses it for good. `refused` may decide about that. */
     const step = async (path: string, run: () => Promise<unknown>, refused: (status: number) => boolean | undefined = () => undefined): Promise<boolean> => {
+      // A window that is closed cannot remember the answer.
+      if (this.#closed) throw new ApiError(0, '')
       try { await run(); return true } catch (e) {
         if (hopeless(e)) throw e
         const { status } = e as ApiError
@@ -575,11 +684,13 @@ export class Vault {
     }
 
     for (const [path, etag] of this.#planned('gone')) {
-      const settled = await step(path, () => (isNote(path) ? this.#remote.remove(path, etag) : this.#remote.removeFile(path, etag)), status => {
+      let done = true
+      const settled = await step(path, () => (isNote(path) ? this.#removeThere(path, etag) : this.#remote.removeFile(path, etag)), status => {
+        done = false
         if (status === 409) this.#refusedDeletes.add(path)
         return status === 409 || status === 404 || undefined
       })
-      if (settled && this.#plan.get('gone ' + path) === etag) this.#note('gone', path, null)
+      if (settled && this.#plan.get('gone ' + path) === etag) { this.#note('gone', path, null); if (done) this.#foldersFor(path) }
     }
 
     // After the deletion, so that this is the newest text. A server that does not want it must not hold up the rest.
@@ -596,14 +707,25 @@ export class Vault {
       const to = first.to.slice(0, from.length - first.from.length)
       if (!this.#plan.has('new ' + to) || moves.some(m => m.to !== to + m.from.slice(from.length))) continue
       if ([...this.notes.values()].some(n => n.base && !n.base.at && within(from)(n.path)) || this.#planned('gone').some(([p]) => within(from)(p))) continue
+      if ([...this.files.keys()].some(p => within(from)(p) && !this.#plan.has('file ' + p) && !this.#plan.has('up ' + p))) continue
       const folders = this.#planned('old').map(([f]) => f).filter(f => f === from || within(from)(f))
-      try { await this.#remote.moveFolder(from, to) } catch (e) { if (hopeless(e)) throw e; continue }
+      if (this.#closed) throw new ApiError(0, '')
+      this.#note('went', from, to)
+      this.#storeNow()
+      try { await this.#remote.moveFolder(from, to) } catch (e) {
+        if (hopeless(e)) throw e
+        if ((e as ApiError).status < 500) this.#note('went', from, null)
+        continue
+      }
+      this.#note('went', from, null)
       // As it was before, because some of it may have been deleted or moved on here since then.
       for (const m of moves) this.#placed(m.from, to + m.from.slice(from.length))
       for (const f of folders) { this.#folderGone(f); this.#folderMade(to + f.slice(from.length)) }
+      this.#sentMoved(from, to)
+      this.#foldersFor(to)
     }
     for (const [path] of this.#planned('new').sort(([a], [b]) => a.length - b.length)) {
-      if (await step(path, () => this.#remote.createFolder(path))) this.#folderMade(path)
+      if (await step(path, () => { if (this.#plan.has('new ' + path)) this.#note('new', path, 'asked'); this.#storeNow(); return this.#remote.createFolder(path) })) this.#folderMade(path)
     }
 
     const stuck = new Set<string>()
@@ -618,7 +740,10 @@ export class Vault {
       const aside = sources.has(next.to)
       const to = aside ? next.to.replace(/(\.[^./]*)?$/, end => ` (moving ${Date.now().toString(36)})${end}`) : next.to
       let there: string | null = to
-      const settled = await step(next.to, () => this.#remote.move(next.from, to), status => {
+      this.#note('went', next.from, to)
+      this.#storeNow()
+      const settled = await step(next.to, async () => { await this.#remote.move(next.from, to); this.#note('went', next.from, null) }, status => {
+        if (status < 500) this.#note('went', next.from, null)
         // Either the answer got lost, or it was moved or deleted elsewhere. The next look at the server will tell.
         if (status === 404) { there = null; return true }
         const here = this.#pendingMoves().find(m => m.from === next.from)?.to
@@ -640,27 +765,41 @@ export class Vault {
         return true
       })
       if (!settled) stuck.add(next.from)
-      else if (there !== next.from) this.#placed(next.from, there)
+      else if (there !== next.from) { this.#placed(next.from, there); if (there) this.#foldersFor(there) }
       if (this.#pendingMoves().some(m => m.from === next.from && m.to === next.to)) stuck.add(next.from)
     }
     for (const [path] of this.#planned('old').sort(([a], [b]) => b.length - a.length)) {
       // What is still in it goes first, in the next round.
       if ([...this.#held()].some(within(path))) continue
       // If there is something else in it, it stays, and the next look at the server brings it back here.
-      if (await step(path, () => this.#remote.removeFolder(path), status => status === 404 || status === 409 || undefined)) this.#folderGone(path)
+      if (await step(path, () => { this.#note('old', path, 'asked'); this.#storeNow(); return this.#remote.removeFolder(path) }, status => status === 404 || status === 409 || undefined)) this.#folderGone(path)
     }
 
     for (const [path, id] of this.#planned('up')) {
       const file = await this.#uploads.get(id)
-      let there = path
-      if (file && !await step(path, async () => { there = (await this.#remote.attach(path, file)).path }, () => false)) continue
+      // Without an answer it goes to the same place again, even if it has another name by now. The server knows it then.
+      const at = this.#planned('sent').find(([, sent]) => sent.startsWith(id + ' '))?.[0] ?? path
+      // Another file is still there, or may be, and moves away in the next round.
+      const other = this.#plan.get('sent ' + at)
+      if (this.#held().has(at) || (other && !other.startsWith(id + ' '))) continue
+      let there = at
+      if (file) {
+        this.#note('sent', at, `${id} ${file.size}`)
+        this.#storeNow()
+        if (!await step(path, async () => { there = (await this.#remote.attach(at, file)).path }, status => { if (status < 500) this.#note('sent', at, null); return false })) continue
+        this.#note('sent', at, null)
+        // Deleted here meanwhile. The next look at the server tells which version it has.
+        if (!this.#planned('up').some(([, i]) => i === id)) this.#note('sent', there, `${id} ${file.size}`)
+      }
       const now = this.#planned('up').find(([, i]) => i === id)?.[0]
       this.#dropBlob(id)
+      this.#foldersFor(at)
       if (now === undefined) continue
       this.#note('up', now, null)
       if (now === there) continue
       this.#note('file', now, there)
-      if (now === path && !this.#taken(there)) this.#move(new Map([[now, there]]))
+      // The server gave it a number. A name that was chosen here meanwhile stays.
+      if (now === at && !this.#taken(there)) this.#move(new Map([[now, there]]))
     }
     return failure
   }
@@ -675,19 +814,28 @@ export class Vault {
   async #push(path: string) {
     const sent = this.notes.get(path)
     if (!sent || !isDirty(sent)) return
+    if (this.#closed) throw new ApiError(0, '')
+    // Before the answer, because the app may be closed until then. It is the same edit, so the revision stays.
+    const before = sent.tried?.at === path ? sent.tried.of : []
+    this.notes.set(path, { ...sent, tried: { at: path, of: [...before.filter(x => x !== markOf(sent.text)), markOf(sent.text)].slice(-MOST_TRIED) } })
+    this.#touch(path)
+    this.#storeNow()
     const sending = (this.#sending = { path } as { path: string | null })
     let r: SaveResult
     try {
       r = await this.#remote.save({ path, content: sent.text, baseEtag: sent.base?.etag ?? null, baseContent: sent.base?.content ?? '' })
     } finally { this.#sending = null }
+    this.#foldersFor(path)
     if (sending.path === null) {
       // Deleted here meanwhile. What came from elsewhere in that moment was not meant, so it stays.
       if (r.content === sent.text) return this.#note('gone', path, r.etag)
       this.#pullWanted = true
+      if (this.#plan.has('gone ' + path)) this.#note('gone', path, null)
       return this.onNotice({ kind: 'kept', path })
     }
-    const now = this.notes.get(sending.path)
-    if (!now) return
+    const found = this.notes.get(sending.path)
+    if (!found) return
+    const now = { ...found, tried: undefined }
     const server = this.#baseAt(r, path, now.path)
     if (r.content === sent.text) {
       this.#set({ ...now, base: server })
@@ -795,13 +943,14 @@ export class Vault {
 
   // ---- Storage on this device ----
 
-  #set(n: Pick<Note, 'path' | 'text' | 'base'>) {
+  #set(n: Pick<Note, 'path' | 'text' | 'base' | 'tried'>) {
     const old = this.notes.get(n.path)
     const left = this.#left.get(n.path) ?? 0
     this.notes.set(n.path, {
       path: n.path, text: n.text, base: n.base,
       rev: Math.max(Date.now(), (old?.rev ?? left) + 1),
       seen: old ? (isDirty(old) ? old.rev : old.seen) : left,
+      ...(n.tried && { tried: n.tried }),
     })
     if (old?.text !== n.text) this.#textChanged()
     this.#touch(n.path)

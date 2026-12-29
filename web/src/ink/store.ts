@@ -2,7 +2,7 @@ import { t } from '../i18n.ts'
 import { folderOf, nameOf } from '../links.ts'
 import { svgOf, type Drawing } from '../drawing/drawing.ts'
 import { besideName, dropInk, keepDraft, keptInk, replaced } from '../drawing/save.ts'
-import type { Vault } from '../vault.ts'
+import { markOf, MOST_TRIED, type Vault } from '../vault.ts'
 import { loadInk } from './show.ts'
 
 interface Page {
@@ -14,6 +14,8 @@ interface Page {
   /** There is no file yet. */
   fresh: boolean
   dirty: boolean
+  /** What was sent without an answer so far. If the file has it now, nobody else has changed it. */
+  sent?: string[]
 }
 interface Step { path: string; before: Drawing; after: Drawing }
 export interface InkHost {
@@ -55,7 +57,7 @@ export class InkStore {
     for (const d of await keptInk(this.#dbName)) {
       const { path, note } = d
       if (!path || note === null || this.#pages.get(path)?.dirty) continue
-      this.#pages.set(path, { note, etag: d.etag, drawing: d.drawing, fresh: !this.#vault.files.has(path), dirty: true })
+      this.#pages.set(path, { note, etag: d.etag, drawing: d.drawing, fresh: !this.#vault.files.has(path), dirty: true, sent: d.sent })
     }
     if (this.#pages.size) { this.#tell(); await this.save() }
   }
@@ -115,11 +117,13 @@ export class InkStore {
   }
   #step(s: Step[]) { this.#past = [...this.#past, s].slice(-200); this.#future = []; this.typed = false }
   #keep(path: string, p: Page) {
-    void keepDraft(this.#dbName, { id: `ink:${path}`, note: p.note, path, etag: p.etag, drawing: p.drawing! })
+    void this.#store(path, p)
     clearTimeout(this.#timer)
     // Without a connection it waits, or each time would make another file.
     this.#timer = setTimeout(() => void this.save(), REST)
   }
+
+  #store(path: string, p: Page) { return keepDraft(this.#dbName, { id: `ink:${path}`, note: p.note, path, etag: p.etag, drawing: p.drawing!, ...(p.sent && { sent: p.sent }) }) }
 
   get canUndo() { return this.#past.length > 0 }
   get canRedo() { return this.#future.length > 0 }
@@ -163,10 +167,12 @@ export class InkStore {
   async #saveOne(path: string, p: Page) {
     const vault = this.#vault
     const saved = p.drawing!
-    const file = new File([svgOf(saved)], nameOf(path), { type: 'image/svg+xml' })
+    const text = svgOf(saved)
+    const file = new File([text], nameOf(path), { type: 'image/svg+xml' })
     const done = (at: string) => {
       p.dirty = p.drawing !== saved
       p.fresh = false
+      p.sent = undefined
       p.etag = vault.files.get(at) ?? null
       if (p.dirty) this.#keep(at, p); else void dropInk(this.#dbName, at)
     }
@@ -176,13 +182,22 @@ export class InkStore {
       return done(at)
     }
     p.fresh = false
-    if (await replaced(vault, p.etag ? { path, etag: p.etag } : { path, etag: null }, file)) return done(path)
+    // Before the answer, because the app may be closed until then.
+    p.sent = [...(p.sent ?? []).filter(x => x !== markOf(text)), markOf(text)].slice(-MOST_TRIED)
+    await this.#store(path, p)
+    if (await replaced(vault, { path, etag: p.etag }, file)) return done(path)
     // Without a connection it waits here. Only if somebody else has changed the file, this has to become one of its own.
     if (!await vault.sync(true, true).catch(() => false)) return
     if (vault.files.has(path) && (!p.etag || vault.files.get(path) === p.etag)) return
     // It had arrived already, only the answer got lost.
     const there = vault.files.has(path) && await loadInk(vault.fileUrl(path)).catch(() => null)
-    if (there && svgOf(there) === svgOf(saved)) return done(path)
+    if (there && svgOf(there) === text) return done(path)
+    // The same with an earlier version, after which more was written.
+    if (there && p.sent.includes(markOf(svgOf(there)))) {
+      p.etag = vault.files.get(path) ?? null
+      if (await replaced(vault, { path, etag: p.etag }, file)) return done(path)
+      return
+    }
     const at = await vault.addFile([folderOf(path), besideName(path, this.host?.stamp() ?? String(Date.now()))].filter(Boolean).join('/'), file)
     this.#rename(p, path, at)
     done(at)

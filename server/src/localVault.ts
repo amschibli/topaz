@@ -190,7 +190,15 @@ export class LocalVault extends WebDav {
       const etag = await this.#etag(at)
       if (etag === null) throw new DavError(404, 'Not found on the server')
       if (etag !== ifMatch) throw new PreconditionFailed()
-      await patient(() => unlink(at))
+      // Another program may write into it right now. So it goes aside first, and comes back if it is not the one from before.
+      const aside = join(this.#root, `.topaz-${randomBytes(8).toString('hex')}.tmp`)
+      await patient(() => rename(at, aside))
+      if (await this.#etag(aside) !== ifMatch) {
+        const taken = await lstat(at).then(() => true, () => false)
+        await rename(aside, taken ? this.#at(path.replace(/(\.[^./]*)?$/, end => ` (conflict ${Date.now().toString(36)})${end}`)) : at)
+        throw new PreconditionFailed()
+      }
+      await patient(() => unlink(aside))
     }))
   }
   /** Only an empty one. The app deletes what is in it first, file by file. */

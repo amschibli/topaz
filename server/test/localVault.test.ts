@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -148,4 +148,14 @@ it('says so if a file is where a folder should be', async () => {
   await save('a.md', 'x')
   expect((await save('a.md/b.md', 'x')).status).toBe(409)
   expect(disk('a.md')).toBe('x')
+})
+
+it('deletes nothing that another program has just written', async () => {
+  const one = (await save('a.md', 'seen\n')).body
+  const vault = new LocalVault('local://1/', root)
+  const other = openSync(join(root, 'a.md'), 'a')
+  writeSync(other, 'not seen\n')
+  await expect(vault.remove('a.md', one.etag)).rejects.toThrow('changed')
+  closeSync(other)
+  expect([disk('a.md'), readdirSync(root)]).toEqual(['seen\nnot seen\n', ['a.md']])
 })

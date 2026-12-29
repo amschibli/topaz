@@ -16,6 +16,8 @@ export interface Draft {
   /** The version of the file that was opened. */
   etag: string | null
   drawing: Drawing
+  /** What was sent without an answer so far, see `markOf`. */
+  sent?: string[]
 }
 const db = (dbName: string) => smallDb<Draft>(dbName + '-drawing', 'drafts', 'id')
 export const keepDraft = (dbName: string, draft: Draft | null) => db(dbName).use('readwrite', s => { if (draft) s.put(draft); else s.delete('open') }).then(() => {}, () => { /* storage is blocked */ })

@@ -5,6 +5,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorState, type StateCommand } from '@codemirror/state'
 import { describe, expect, it, vi } from 'vitest'
 import { readDrawing, svgOf, withoutPicture, withPicture, type Drawing } from '../src/drawing/drawing.ts'
+import { api, ApiError } from '../src/api.ts'
 import { keepDraft, keptDraft, keptInk } from '../src/drawing/save.ts'
 import { keepInk } from '../src/ink/keep.ts'
 import { findInk, placeFor } from '../src/ink/lines.ts'
@@ -165,5 +166,42 @@ describe('the store of the writing', () => {
     await s.finish()
     expect(vault.added).toHaveLength(1)
     expect(s.waiting).toBe(true)
+  })
+  it.each([false, true])('makes no second file if an answer got lost and more is written, with a restart: %s', async restart => {
+    const server = { etag: 1, text: svgOf(page()) }
+    let lose = true
+    const moved = vi.fn()
+    const vaultWith = () => {
+      const files = new Map<string, string | null>([['a.svg', restart && server.etag > 1 ? '2' : '1']])
+      return { ...vaultOf(), files, fileUrl: (p: string) => `${p}?${restart}${files.get(p)}`, placeOf: (p: string) => p, fileSaved: (p: string, e: string) => files.set(p, e), sync: async () => { if (lose) return false; files.set('a.svg', String(server.etag)); return true } }
+    }
+    vi.stubGlobal('fetch', async () => new Response(server.text))
+    const put = vi.spyOn(api, 'replaceFile').mockImplementation(async (_path, etag, file) => {
+      if (etag !== String(server.etag)) throw new ApiError(409, 'changed')
+      server.text = await textOf(file as Blob); server.etag++
+      if (lose) throw new ApiError(0, 'lost')
+      return { etag: String(server.etag), size: 1, text: 0 } as never
+    })
+    const name = 'ink-lost-' + restart
+    let vault = vaultWith()
+    let s = new InkStore(vault as never, name)
+    s.host = { ...host(), moved }
+    s.drawing('a.svg', 'N.md')
+    await vi.waitFor(() => expect(s.drawing('a.svg', 'N.md')).toBeTruthy())
+    s.change('a.svg', two(page()))
+    await s.save()
+    expect([server.etag, s.waiting]).toEqual([2, true])
+    s.change('a.svg', two(two(page())))
+    lose = false
+    if (restart) {
+      await vi.waitFor(async () => expect((await keptInk(name))[0]!.drawing.strokes).toHaveLength(4))
+      vault = vaultWith()
+      s = new InkStore(vault as never, name)
+      s.host = { ...host(), moved }
+      await s.recover()
+    } else await s.save()
+    expect([vault.added, moved.mock.calls, s.waiting, readDrawing(server.text)!.strokes.length]).toEqual([[], [], false, 4])
+    put.mockRestore()
+    vi.unstubAllGlobals()
   })
 })
