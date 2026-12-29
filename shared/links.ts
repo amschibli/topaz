@@ -10,7 +10,7 @@ export interface WikiLink {
 }
 
 // Code comes first, so links inside it are swallowed and ignored.
-export const CODE_AND_LINKS = /(?:^|\n)[ \t]*(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?(?:\n[ \t]*\1[^\n]*(?=\n|$)|$)|$)|(`+)(?!`)[^\n]*?[^`\n]\2(?!`)|(!?\[\[)([^[\]\n|#]*)(#[^[\]\n|]*)?(\|[^[\]\n]*)?\]\]/g
+export const CODE_AND_LINKS = /(?:^|\n)[ \t]*(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?(?:\n[ \t]*\1[`~]*[ \t\r]*(?=\n|$)|$)|$)|(`+)(?!`)[^\n]*?[^`\n]\2(?!`)|(!?\[\[)([^[\]\n|#]*)(#[^[\]\n|]*)?(\|[^[\]\n]*)?\]\]/g
 
 export function findWikilinks(text: string): WikiLink[] {
   const out: WikiLink[] = []

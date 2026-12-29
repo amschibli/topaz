@@ -1,3 +1,4 @@
+import { fenceIn } from '../../shared/fence.ts'
 /** Markdown tables as rows of cells. The first row is the header. */
 export type Align = '' | 'left' | 'center' | 'right'
 export interface Table { rows: string[][]; align: Align[] }
@@ -44,8 +45,8 @@ export function findTables(lines: string[]): { first: number; last: number }[] {
   const out: { first: number; last: number }[] = []
   let fence = ''
   for (let i = 0; i < lines.length; i++) {
-    const f = /^\s*(`{3,}|~{3,})/.exec(lines[i]!)?.[1]
-    if (f && (!fence || f.startsWith(fence))) { fence = fence ? '' : f; continue }
+    const f = fenceIn(lines[i]!, fence)
+    if (f) { fence = fence ? '' : f; continue }
     if (fence) continue
     const t = tableFrom(lines, i)
     if (t) { out.push({ first: i, last: t.last }); i = t.last }

@@ -499,9 +499,7 @@ export async function buildApp(opts: AppOptions) {
   /** Only if nothing is in it, hidden files included. */
   app.delete<{ Querystring: { path?: string } }>('/api/folder', async req => {
     const dav = requireDav(req)
-    const path = checkPath(req.query.path)
-    if ((await dav.list(path)).length) throw new HttpError(409, 'The folder is not empty')
-    await dav.removeFolder(path)
+    await dav.removeEmptyFolder(checkPath(req.query.path))
     return { ok: true }
   })
 

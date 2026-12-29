@@ -525,7 +525,7 @@ write one. [Three examples](examples/plugins) show the numbers of a note, sort a
 - **Week with hours:** drag an event to move it, and its lower end to change how long it takes. On a phone, hold a finger on it first.
   **Undo** takes it back. For events that repeat or have guests, the form opens instead, because there is something to decide. Events at the
   same time are next to each other and marked.
-- **Quick entry:** in **New event** (Alt+E), one line is enough: `Maths exam Friday 10:00 room 204` or `Zahnarzt morgen 14-15 Uhr`. It fills in
+- **Quick entry:** in **New event** (Alt+E), one line is enough: `Maths exam Friday 10:00 room 204` or `Zahnarzt morgen 14-15 Uhr`. It also reads `Training Freitagabend halb 8`, `Dinner tomorrow evening at 7` and several days, such as `Ferien 3.-10. Februar`. It fills in
   the form, and nothing is saved before you choose **Save**. Days, times, lengths and places are understood in English and German.
 - **Time for tasks:** drag a task from the list beside the week to a free time, or use the button with the clock at a task, which suggests
   free times before it is due. The task stays in its note. Ticking it on the home page ticks it there. If you change the text of the task,

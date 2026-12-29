@@ -54,3 +54,6 @@ it('stays fast on a large vault', () => {
   expect(search(notes, 'pflanzen 4999')[0]!.path).toBe('n4999.md')
   expect(performance.now() - t).toBeLessThan(500)
 })
+it('does not take what follows a line like ```js in a block of code for the end of it', () => {
+  expect(findWikilinks('```\n[[a]]\n```js\n[[b]]\n```\r\n[[c]]').map(l => l.target)).toEqual(['c'])
+})

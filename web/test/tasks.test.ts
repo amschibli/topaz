@@ -96,3 +96,6 @@ describe('boards', () => {
     expect(() => moveCard(text, ref(text, 0, 0), 9, 0)).toThrow(/just changed/)
   })
 })
+it('knows where a block of code ends', () => {
+  expect(tasksOf({ path: 'a.md', text: '```\n- [ ] in code\n```js\n- [ ] still in code\n```\n- [ ] real' }).map(t => t.text)).toEqual(['real'])
+})

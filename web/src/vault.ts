@@ -667,7 +667,12 @@ export class Vault {
     try {
       r = await this.#remote.save({ path, content: sent.text, baseEtag: sent.base?.etag ?? null, baseContent: sent.base?.content ?? '' })
     } finally { this.#sending = null }
-    if (sending.path === null) return this.#note('gone', path, r.etag)
+    if (sending.path === null) {
+      // Deleted here meanwhile. What came from elsewhere in that moment was not meant, so it stays.
+      if (r.content === sent.text) return this.#note('gone', path, r.etag)
+      this.#pullWanted = true
+      return this.onNotice({ kind: 'kept', path })
+    }
     const now = this.notes.get(sending.path)
     if (!now) return
     const server = this.#baseAt(r, path, now.path)

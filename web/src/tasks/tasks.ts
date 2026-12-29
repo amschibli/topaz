@@ -1,3 +1,4 @@
+import { fenceIn } from '../../../shared/fence.ts'
 import { addDays } from '../cards/schedule.ts'
 import { frontmatterLines } from '../meta.ts'
 import { isRunbook, runOf } from '../runs/runs.ts'
@@ -69,8 +70,8 @@ export function tasksOf(note: NoteText): Task[] {
     const people = participantsOf(note.text)
     for (let line = frontmatterLines(lines); line < lines.length; line++) {
       const raw = lines[line]!
-      const f = /^[\s>]*(`{3,}|~{3,})/.exec(raw)?.[1]
-      if (f && (!fence || f.startsWith(fence))) { fence = fence ? '' : f; continue }
+      const f = fenceIn(raw, fence, true)
+      if (f) { fence = fence ? '' : f; continue }
       const m = fence ? null : TASK.exec(raw)
       if (!m) continue
       const due = DUE.exec(m[3]!)

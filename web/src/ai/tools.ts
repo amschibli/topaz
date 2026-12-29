@@ -3,7 +3,7 @@ import { HIDDEN } from '../secrets.ts'
 import { lineSeparatorOf } from '../lines.ts'
 import { folderOf, nameOf, pathProblem } from '../links.ts'
 import { metaOf } from '../meta.ts'
-import { fold, foldedText } from '../search.ts'
+import { flat, foldedText } from '../search.ts'
 import type { FileDoc } from '../fileTexts.ts'
 import type { Near } from '../meaning.ts'
 import type { Vault } from '../vault.ts'
@@ -32,10 +32,10 @@ function findNote(vault: Notes, path: string): string {
 
 /** Ranks notes by how many of the words they contain, where rare words count more. */
 export function rank(notes: Iterable<{ path: string; text: string }>, query: string, limit = 10): { path: string; lines: string[] }[] {
-  const terms = [...new Set((fold(query).match(/[\p{L}\p{N}]+/gu) ?? []).filter(t => t.length > 1).map(t => (t.length > 4 ? t.replace(/s$/, '') : t)))]
+  const terms = [...new Set((flat(query).match(/[\p{L}\p{N}]+/gu) ?? []).filter(t => t.length > 1).map(t => (t.length > 4 ? t.replace(/s$/, '') : t)))]
   const docs = [...notes].map(n => {
     const text = foldedText(n.path, n.text)
-    const path = fold(n.path)
+    const path = flat(n.path)
     return { n, text, path, counts: terms.map(t => Math.min(20, text.split(t).length - 1)) }
   })
   const average = docs.reduce((sum, d) => sum + d.text.length, 0) / (docs.length || 1) || 1
@@ -47,7 +47,7 @@ export function rank(notes: Iterable<{ path: string; text: string }>, query: str
     }, 0),
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score || a.d.path.localeCompare(b.d.path)).slice(0, limit).map(({ d }) => {
     const lines = forAi(d.n.text).split(/\r?\n/).filter(l => l.trim() && !l.startsWith('<!--SR:'))
-      .map((l, i) => ({ l, i, hits: terms.filter(t => fold(l).includes(t)).length })).filter(x => x.hits)
+      .map((l, i) => ({ l, i, hits: terms.filter(t => flat(l).includes(t)).length })).filter(x => x.hits)
       .sort((a, b) => b.hits - a.hits || a.i - b.i).slice(0, 3).sort((a, b) => a.i - b.i)
     return { path: d.n.path, lines: lines.map(x => (x.l.length > 240 ? x.l.slice(0, 240) + '…' : x.l)) }
   })

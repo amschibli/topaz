@@ -1,3 +1,4 @@
+import { fenceIn } from '../../../shared/fence.ts'
 import { formatDate } from '../../../shared/dates.ts'
 import { t } from '../i18n.ts'
 import { nameOf } from '../links.ts'
@@ -27,8 +28,8 @@ const LOG = new Set(['Log', 'Protokoll', t`Log`])
 function eachLine(lines: string[], fn: (line: string, i: number) => void) {
   let fence = ''
   for (let i = frontmatterLines(lines); i < lines.length; i++) {
-    const f = /^[\s>]*(`{3,}|~{3,})/.exec(lines[i]!)?.[1]
-    if (f && (!fence || f.startsWith(fence))) { fence = fence ? '' : f; continue }
+    const f = fenceIn(lines[i]!, fence, true)
+    if (f) { fence = fence ? '' : f; continue }
     if (!fence) fn(lines[i]!, i)
   }
 }

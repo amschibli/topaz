@@ -1,3 +1,4 @@
+import { fenceIn } from '../../shared/fence.ts'
 import { TAG } from './meta.ts'
 import { readProperties, setProperty, splitFrontmatter } from './properties.ts'
 
@@ -28,8 +29,8 @@ export function renameTag(text: string, from: string, to: string): string {
   const { head, body } = splitFrontmatter(text)
   let fence = ''
   return head + body.split('\n').map(l => {
-    const f = /^\s*(`{3,}|~{3,})/.exec(l)?.[1]
-    if (f && (!fence || l.trim().startsWith(fence))) { fence = fence ? '' : f; return l }
+    const f = fenceIn(l, fence)
+    if (f) { fence = fence ? '' : f; return l }
     if (fence || !l.includes('#')) return l
     let out = ''
     let at = 0

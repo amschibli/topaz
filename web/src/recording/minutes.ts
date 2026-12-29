@@ -1,4 +1,5 @@
 /** Puts the outcome of a meeting into its note. */
+import { fenceIn } from '../../../shared/fence.ts'
 import type { Minutes } from '../api.ts'
 import { t } from '../i18n.ts'
 import { splitFrontmatter } from '../properties.ts'
@@ -21,8 +22,8 @@ export function withMinutes(note: string, m: Minutes, me = ''): string {
   const headings = () => {
     let fence = ''
     return lines.flatMap((l, i) => {
-      const f = /^\s*(`{3,}|~{3,})/.exec(l)?.[1]
-      if (f && (!fence || f.startsWith(fence))) fence = fence ? '' : f
+      const f = fenceIn(l, fence)
+      if (f) fence = fence ? '' : f
       const h = !fence && !f && i >= head ? /^(#{1,6})\s+(.*?)\s*#*$/.exec(l) : null
       return h ? [{ at: i, level: h[1]!.length, name: h[2]! }] : []
     })

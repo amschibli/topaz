@@ -1,4 +1,5 @@
 /** Copies a note, makes a part of it a note of its own, or puts several into one. Links keep leading to the same text. */
+import { fenceIn } from '../../shared/fence.ts'
 import { deckTags, parseNote } from './cards/parse.ts'
 import type { CardSettings } from './cards/settings.ts'
 import { CODE_AND_LINKS, findPathLinks, findWikilinks, folderOf, fromHere, isAttachment, LinkIndex, nameOf, pathFrom } from './links.ts'
@@ -104,9 +105,9 @@ function fences(text: string): { from: number; to: number; open: string }[] {
   const out: { from: number; to: number; open: string }[] = []
   let [at, open, from] = [0, '', 0]
   for (const line of text.split('\n')) {
-    const f = /^\s*(`{3,}|~{3,})/.exec(line)?.[1]
+    const f = fenceIn(line, open)
     if (f && !open) [open, from] = [f, at]
-    else if (f && f.startsWith(open)) { out.push({ from, to: at + line.trimEnd().length, open: '' }); open = '' }
+    else if (f) { out.push({ from, to: at + line.trimEnd().length, open: '' }); open = '' }
     at += line.length + 1
   }
   if (open) out.push({ from, to: text.length, open })

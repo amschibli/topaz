@@ -1,12 +1,12 @@
 import { t } from './i18n.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { folderOf, nameOf } from './links.ts'
-import { byName, fold } from './fuzzy.ts'
+import { byName, flat } from './fuzzy.ts'
 
 /** Those that contain the text in their usual order, and those that are like it. */
 function filtered(list: string[], typed: string, nameOf: (x: string) => string, whole = nameOf): { hits: string[]; like: string[] } {
   if (!typed) return { hits: list, like: [] }
-  const hits = list.filter(x => fold(whole(x)).includes(fold(typed)))
+  const hits = list.filter(x => flat(whole(x)).includes(flat(typed)))
   const there = new Set(hits)
   return { hits, like: byName(list.filter(x => !there.has(x)), typed, nameOf).map(f => f.item).slice(0, 20) }
 }

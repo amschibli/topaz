@@ -98,7 +98,8 @@ export function adding({ vault, dbName, prefs, vaultSettings, settingsMissing, o
       const name = fileName(f.name, '')
       const base = [prefs.newNoteFolder.trim().replace(/^\/+|\/+$/g, ''), name].filter(Boolean).join('/')
       let to = base
-      for (let n = 2; vault.notes.has(to); n++) to = base.replace(/\.md$/i, ` ${n}.md`)
+      const there = new Set([...vault.notes.keys()].map(p => p.toLowerCase()))
+      for (let n = 2; there.has(to.toLowerCase()); n++) to = base.replace(/\.md$/i, ` ${n}.md`)
       vault.create(to, await f.text())
       links.push(`[[${vault.links.linkText(to, path)}]]`)
     }

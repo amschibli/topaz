@@ -194,6 +194,7 @@ export class LocalVault extends WebDav {
     }))
   }
   /** Only an empty one. The app deletes what is in it first, file by file. */
+  override removeEmptyFolder(path: string): Promise<void> { return this.removeFolder(path) }
   override removeFolder(path: string): Promise<void> {
     return this.#do(async () => {
       if (!path) throw new DavError(403, 'The server does not allow this name')

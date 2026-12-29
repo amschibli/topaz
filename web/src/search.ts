@@ -1,8 +1,8 @@
-import { byName, fold, insteadOf, Words, wordsIn, type Mark } from './fuzzy.ts'
+import { byName, flat, fold, insteadOf, placeIn, Words, wordsIn, type Mark } from './fuzzy.ts'
 import { nameOf } from './links.ts'
 import { aliasesOf, metaOf } from './meta.ts'
 
-export { fold }
+export { flat, fold }
 
 export interface Hit {
   path: string
@@ -42,7 +42,7 @@ const cache = new Map<string, { text: string; folded: string }>()
 export function foldedText(path: string, text: string) {
   const c = cache.get(path)
   if (c?.text === text) return c.folded
-  const folded = fold(text)
+  const folded = flat(text)
   cache.set(path, { text, folded })
   return folded
 }
@@ -73,13 +73,13 @@ export function readQuery(query: string, now = new Date()): Query {
       const [k, value] = [key.toLowerCase() as FilterKey, (quoted ?? bare!).trim()]
       const date = isDate(k)
       // Something like "after:nginx" or "path:/etc" is just text, but a date may still be half typed.
-      if (k === 'path' && value.startsWith('/')) { q.terms.push({ text: fold(all), quoted: true }); return all }
-      if (date && !/^[\d-]*$/.test(value) && !period(value, now)) { q.terms.push({ text: fold(all), quoted: true }); return all }
+      if (k === 'path' && value.startsWith('/')) { q.terms.push({ text: flat(all), quoted: true }); return all }
+      if (date && !/^[\d-]*$/.test(value) && !period(value, now)) { q.terms.push({ text: flat(all), quoted: true }); return all }
       if (value && (!date || period(value, now))) q.filters.push({ key: k, value, not: minus === '-' })
       return ''
     }
-    if (without) { q.without.push(fold(without)); return '' }
-    const text = fold(phrase ?? word!)
+    if (without) { q.without.push(flat(without)); return '' }
+    const text = flat(phrase ?? word!)
     if (text !== '"' && text !== '-"') q.terms.push({ text, quoted: phrase !== undefined })
     return phrase ?? word!
   })
@@ -132,9 +132,9 @@ function fits(n: Text, filters: Filter[], o: SearchOptions, now: Date): boolean 
       const tag = f.value.replace(/^#/, '').toLowerCase()
       return metaOf(n).tags.some(t => t.toLowerCase() === tag || t.toLowerCase().startsWith(tag + '/')) !== f.not
     }
-    if (f.key === 'folder') return fold(n.path).startsWith(fold(f.value.replace(/^\/+|\/+$/g, '')) + '/') !== f.not
+    if (f.key === 'folder') return flat(n.path).startsWith(flat(f.value.replace(/^\/+|\/+$/g, '')) + '/') !== f.not
     // As in Obsidian, so that lists of notes work there, too.
-    if (f.key === 'path') return fold(n.path).includes(fold(f.value)) !== f.not
+    if (f.key === 'path') return flat(n.path).includes(flat(f.value)) !== f.not
     return !f.not || !datesOf(n.path, o.times).some(t => during(t)(f))
   })
 }
@@ -150,7 +150,7 @@ function allWords(notes: Text[], { version, kind = '' }: SearchOptions): Words {
   const words = kept?.words ?? new Words()
   for (const n of notes) {
     let own = ownWords.get(n)
-    if (!own) ownWords.set(n, (own = wordsIn(fold(nameOf(n.path)) + '\n' + foldedText(n.path, n.text))))
+    if (!own) ownWords.set(n, (own = wordsIn(flat(nameOf(n.path)) + '\n' + foldedText(n.path, n.text))))
     words.set(n.path, own)
   }
   words.only(new Set(notes.map(n => n.path)))
@@ -172,7 +172,7 @@ function inHeading(text: string, groups: string[][]): boolean {
 }
 
 const narrow = <T extends Text>(all: T[], { filters, without }: Query, o: SearchOptions, now: Date): T[] => (filters.length || without.length
-  ? all.filter(n => fits(n, filters, o, now) && !(without.length && (has(fold(n.path), without) || has(foldedText(n.path, n.text), without)))) : all)
+  ? all.filter(n => fits(n, filters, o, now) && !(without.length && (has(flat(n.path), without) || has(foldedText(n.path, n.text), without)))) : all)
 /** The notes that the filters of a search leave, whatever its words are. */
 export const passing = <T extends Text>(all: Iterable<T>, query: string, o: SearchOptions = {}): T[] => { const now = o.now ?? new Date(); return narrow([...all], readQuery(query, now), o, now) }
 
@@ -191,10 +191,10 @@ export function find(all: Iterable<Text>, query: string, o: SearchOptions = {}):
   if (!terms.length && !filters.length && !without.length) return { hits: [], total: 0, instead: [] }
   const every = [...all]
   const notes = narrow(every, q, o, now)
-  const exact = match(notes, terms.map(t => [t.text]), fold(plain), filters.some(f => isDate(f.key)), o)
+  const exact = match(notes, terms.map(t => [t.text]), flat(plain), filters.some(f => isDate(f.key)), o)
   if (!terms.length || exact.total >= (o.fuzzy ? FEW : 1)) return { ...exact, instead: [] }
 
-  const occurs = (text: string) => every.some(n => fold(n.path).includes(text) || foldedText(n.path, n.text).includes(text))
+  const occurs = (text: string) => every.some(n => flat(n.path).includes(text) || foldedText(n.path, n.text).includes(text))
   const words = allWords(every, o)
   const nowhere = new Set(exact.total ? [] : terms.filter(t => !occurs(t.text)).map(t => t.text))
   const others = new Map(terms.flatMap(t => { const s = !t.quoted && (o.fuzzy || nowhere.has(t.text)) ? insteadOf(t.text, words, occurs) : []; return s.length ? [[t.text, s] as const] : [] }))
@@ -222,12 +222,12 @@ function match(notes: Text[], groups: string[][], whole: string, byTime: boolean
   const hits: { n: Text; score: number }[] = []
   for (const n of notes) {
     if (!groups.length) { hits.push({ n, score: 0 }); continue }
-    const path = fold(n.path)
+    const path = flat(n.path)
     const inName = groups.every(g => has(path, g))
     const text = foldedText(n.path, n.text)
     if (!inName && !groups.every(g => has(path, g) || has(text, g))) continue
-    const name = fold(nameOf(n.path))
-    const score = name === whole || aliasesOf(n).some(a => fold(a) === whole) ? 0 : name.startsWith(whole) ? 1 : groups.every(g => has(name, g)) ? 2 : inName ? 3 : inHeading(text, groups) ? 4 : 5
+    const name = flat(nameOf(n.path))
+    const score = name === whole || aliasesOf(n).some(a => flat(a) === whole) ? 0 : name.startsWith(whole) ? 1 : groups.every(g => has(name, g)) ? 2 : inName ? 3 : inHeading(text, groups) ? 4 : 5
     hits.push({ n, score })
   }
   const newest = times && (groups.length > 0 || byTime) ? (a: Text, b: Text) => (times.get(b.path) ?? 0) - (times.get(a.path) ?? 0) : () => 0
@@ -241,7 +241,7 @@ function hitOf(n: Text, terms: string[]): Hit {
   const term = terms.find(t => text.includes(t))
   if (!term) return hit
   const from = text.indexOf(term)
-  hit.at = { from, to: from + term.length }
+  hit.at = { from: placeIn(n.text, from), to: placeIn(n.text, from + term.length) }
   const lineFrom = Math.max(text.lastIndexOf('\n', from) + 1, from - 40)
   const lineEnd = text.indexOf('\n', from)
   const lineTo = Math.min(lineEnd < 0 ? text.length : lineEnd, lineFrom + 160)
@@ -249,6 +249,8 @@ function hitOf(n: Text, terms: string[]): Hit {
   const marks: Mark[] = []
   for (const t of terms) for (let i = part.indexOf(t); i >= 0; i = part.indexOf(t, i + t.length)) marks.push([i, i + t.length])
   marks.sort((a, b) => a[0] - b[0])
-  hit.snippet = { text: n.text.slice(lineFrom, lineTo), marks: marks.filter((m, i) => i === 0 || m[0] >= marks[i - 1]![1]) }
+  // Marks are counted in the line that is shown.
+  const shown = n.text.slice(placeIn(n.text, lineFrom), placeIn(n.text, lineTo))
+  hit.snippet = { text: shown, marks: marks.filter((m, i) => i === 0 || m[0] >= marks[i - 1]![1]).map(([a, b]) => [placeIn(shown, a), placeIn(shown, b)]) }
   return hit
 }

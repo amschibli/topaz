@@ -1,3 +1,4 @@
+import { fenceIn } from '../../shared/fence.ts'
 import { readProperties, splitFrontmatter } from './properties.ts'
 import { findWikilinks, isAttachment, type LinkIndex } from './links.ts'
 
@@ -34,8 +35,8 @@ export function inlineTags(lines: string[], start = 0): { line: number; tag: str
   let fence = ''
   for (let line = start; line < lines.length; line++) {
     const l = lines[line]!
-    const f = /^\s*(`{3,}|~{3,})/.exec(l)?.[1]
-    if (f && (!fence || l.trim().startsWith(fence))) { fence = fence ? '' : f; continue }
+    const f = fenceIn(l, fence)
+    if (f) { fence = fence ? '' : f; continue }
     if (fence || !l.includes('#')) continue
     for (const m of l.replace(/`[^`]*`/g, x => ' '.repeat(x.length)).matchAll(TAG)) out.push({ line, tag: m[0] })
   }

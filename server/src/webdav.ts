@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { XMLParser } from 'fast-xml-parser'
 
 export interface DavConfig {
@@ -232,4 +233,30 @@ export class WebDav {
   }
   /** A folder with all that is in it. */
   async removeFolder(path: string) { await this.request('DELETE', path) }
+  /**
+   * WebDAV can only delete a folder with all that is in it. Another device may put a note into it right after the look, so the
+   * folder first gets a name that nobody knows. Whatever came in until then goes back.
+   */
+  async removeEmptyFolder(path: string) {
+    const full = () => new DavError(409, 'The folder is not empty')
+    if ((await this.list(path)).length) throw full()
+    const aside = [...path.split('/').slice(0, -1), `.topaz-empty-${randomBytes(8).toString('hex')}`].join('/')
+    try { await this.move(path, aside) } catch (e) {
+      // Some servers allow no hidden folders.
+      if (e instanceof DavError && [403, 405, 501].includes(e.status)) return this.removeFolder(path)
+      throw e
+    }
+    let late: Entry[]
+    try { late = await this.list(aside) } catch (e) { await this.move(aside, path).catch(() => {}); throw e }
+    if (!late.length) return this.removeFolder(aside)
+    await this.mkdirs(path)
+    for (const { path: from } of late) {
+      const name = from.split('/').at(-1)!
+      for (let n = 1; ; n++) {
+        try { await this.move(from, `${path}/${n === 1 ? name : name.replace(/(\.[^.]*)?$/, end => ` ${n}${end}`)}`); break } catch (e) { if (!(e instanceof PreconditionFailed) || n > 20) throw e }
+      }
+    }
+    await this.removeFolder(aside)
+    throw full()
+  }
 }

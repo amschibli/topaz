@@ -2,6 +2,7 @@
  * Search by meaning. A model on the user's own server turns pieces of the notes into rows of numbers, which are close to each
  * other if the pieces mean something similar. The rows stay on this device. What is searched for becomes such a row as well.
  */
+import { fenceIn } from '../../shared/fence.ts'
 import { redact } from './secrets.ts'
 import { nameOf } from './links.ts'
 import { smallDb, type SmallDb } from './smallDb.ts'
@@ -36,9 +37,8 @@ export function piecesOf(text: string): Piece[] {
     const end = text.indexOf('\n', at)
     const next = end < 0 ? text.length : end + 1
     const line = text.slice(at, next)
-    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1]
-    if (mark && !fence) fence = mark
-    else if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = ''
+    const mark = fenceIn(line, fence)
+    if (mark) fence = fence ? '' : mark
     const head = fence || mark ? null : /^(#{1,6})\s+(.*)/.exec(line)
     if (head) {
       heads.length = head[1]!.length - 1

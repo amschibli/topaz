@@ -104,3 +104,15 @@ describe('typing mistakes', () => {
     expect(performance.now() - start).toBeLessThan(2500)
   })
 })
+it('finds letters that a Mac or a PDF wrote as two characters', () => {
+  const two = (s: string) => s.normalize('NFD')
+  const notes = [{ path: two('Übung Prüfung.md'), text: two('Erste Zeile für uns\nDie Lösung für die Prüfung steht hier') }]
+  for (const q of ['Lösung', 'losung', two('Lösung')]) {
+    const hit = find(notes, q).hits[0]!
+    expect(notes[0]!.text.slice(hit.at!.from, hit.at!.to)).toBe(two('Lösung'))
+    expect(hit.snippet!.text).toBe(two('Die Lösung für die Prüfung steht hier'))
+    expect(hit.snippet!.marks.map(([a, b]) => hit.snippet!.text.slice(a, b))).toEqual([two('Lösung')])
+  }
+  expect(find(notes, 'Übung').total).toBe(1)
+  expect(find(notes, '"für die Prüfung"').total).toBe(1)
+})

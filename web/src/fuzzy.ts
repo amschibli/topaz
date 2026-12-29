@@ -10,6 +10,22 @@ export function fold(s: string): string {
   })
 }
 
+const composed = (s: string) => (/[\u0300-\u036f]/.test(s) ? s.normalize('NFC') : s)
+/** For comparing. Macs, and texts copied from a PDF, may have "ü" as two characters, so positions in the text need `placeIn`. */
+export const flat = (s: string) => fold(composed(s))
+/** Where a position of the flat text is in the text itself. */
+export function placeIn(text: string, at: number): number {
+  const whole = composed(text)
+  if (whole.length === text.length) return at
+  let [flatAt, i] = [0, 0]
+  for (const m of text.matchAll(/[^\u0300-\u036f][\u0300-\u036f]*|[\u0300-\u036f]+/g)) {
+    if (flatAt >= at) break
+    flatAt += composed(m[0]).length
+    i = m.index + m[0].length
+  }
+  return i
+}
+
 // ---- Words ----
 
 /** How many letters are wrong, missing, too many or swapped. If the word goes on after what was typed, that counts as a half. */
@@ -234,12 +250,13 @@ function oneName(words: { text: string; asked: Asked | null }[], name: string): 
 
 /** Finds things by name. All words must be in it: as they are, or else with letters left out ("srvbck") or typing mistakes. Exact ones come first. */
 export function byName<T>(list: Iterable<T>, query: string, nameOf: (item: T) => string): Found<T>[] {
-  const words = fold(query).split(/\s+/).filter(Boolean).map(text => ({ text, asked: asked(text) }))
+  const words = flat(query).split(/\s+/).filter(Boolean).map(text => ({ text, asked: asked(text) }))
   if (!words.length) return [...list].map(item => ({ item, marks: [], exact: true, score: 0 }))
   const found: Found<T>[] = []
   for (const item of list) {
-    const f = oneName(words, fold(nameOf(item)))
-    if (f) found.push({ item, ...f })
+    const name = nameOf(item)
+    const f = oneName(words, flat(name))
+    if (f) found.push({ item, ...f, marks: f.marks.map(([a, b]) => [placeIn(name, a), placeIn(name, b)]) })
   }
   return found.sort((a, b) => Number(b.exact) - Number(a.exact) || b.score - a.score)
 }

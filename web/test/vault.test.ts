@@ -37,7 +37,7 @@ const remote = {
   removeFile: (p: string, e: string) => asApi(() => dav.remove(p, e)),
   createFolder: (p: string) => asApi(() => dav.mkdirs(p)),
   moveFolder: (a: string, b: string) => asApi(async () => { await dav.list(a); await dav.move(a, b) }),
-  removeFolder: (p: string) => asApi(async () => { if ((await dav.list(p)).length) throw new DavError(409, 'The folder is not empty'); await dav.removeFolder(p) }),
+  removeFolder: (p: string) => asApi(() => dav.removeEmptyFolder(p)),
   attach: (p: string, f: Blob) => asApi(async () => {
     if (p.includes('/')) await dav.mkdirs(p.split('/').slice(0, -1).join('/'))
     return { path: await addAttachment(dav, p, Buffer.from(await f.arrayBuffer())) }
@@ -504,6 +504,33 @@ it('follows a note that is moved or deleted while it is being saved', async () =
   expect([...v.notes.keys()].sort()).toEqual(['Moved.md', PATH, 'Sub/Other.md'].sort())
 })
 
+it('keeps what came from elsewhere into a note that is deleted while it is being saved', async () => {
+  const v = await device()
+  await v.sync()
+  mock.put(PATH, BASE.replace('one', 'ONE'))
+  change(v, 'five', 'FIVE')
+  afterSave = () => { afterSave = undefined; v.remove(PATH) }
+  await v.sync()
+  await v.sync()
+  expect(mock.text(PATH)).toBe(BASE.replace('one', 'ONE').replace('five', 'FIVE'))
+  expect(v.notes.get(PATH)!.text).toBe(mock.text(PATH))
+  expect(notices).toContainEqual({ kind: 'kept', path: PATH })
+})
+it('keeps a note that comes into a folder while that is being deleted because it is empty', async () => {
+  mock.put('Old/x.md', 'x')
+  const v = await device()
+  await v.sync()
+  v.removeFolder('Old')
+  let looked = 0
+  mock.before = (method, path) => { if (method === 'MOVE' && path === 'Old' && !looked++) mock.put('Old/new.md', 'new'); return undefined }
+  await v.sync()
+  await v.sync()
+  mock.before = undefined
+  expect(looked).toBe(1)
+  expect(mock.text('Old/new.md')).toBe('new')
+  expect(v.notes.get('Old/new.md')?.text).toBe('new')
+  expect([...mock.folders].filter(f => f.includes('.topaz'))).toEqual([])
+})
 it('tells other windows what was moved and deleted', async () => {
   mock.put('x.png', 'x')
   const [a, b] = [await device(), await device()]

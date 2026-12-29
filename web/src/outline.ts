@@ -1,3 +1,4 @@
+import { fenceIn } from '../../shared/fence.ts'
 import { frontmatterLines } from './meta.ts'
 
 export interface Heading { level: number; title: string; /** Position in the text. */ at: number }
@@ -8,8 +9,8 @@ export function outlineOf(text: string): Heading[] {
   let fence = ''
   let at = 0
   lines.forEach((line, i) => {
-    const f = /^\s*(`{3,}|~{3,})/.exec(line)?.[1]
-    if (f && (!fence || f.startsWith(fence))) fence = fence ? '' : f
+    const f = fenceIn(line, fence)
+    if (f) fence = fence ? '' : f
     const m = !fence && i >= skip && /^(#{1,6})\s+(.*\S)/.exec(line)
     if (m) out.push({ level: m[1]!.length, title: m[2]!.replace(/\s#+$/, '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, '$1').replace(/(\*\*|__|==|`)(.+?)\1/g, '$2'), at })
     at += line.length + 1
