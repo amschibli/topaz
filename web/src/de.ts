@@ -2568,6 +2568,10 @@ export const de: Record<string, string> = {
   'Claude Code was not found. Install it as described on code.claude.com and enter “claude auth login” once in a terminal. Then open these settings again.': 'Claude Code wurde nicht gefunden. Installiere es, wie auf code.claude.com beschrieben, und gib einmal in einem Terminal «claude auth login» ein. Öffne diese Einstellungen danach neu.',
   '“default” is the one that Claude Code chooses itself.': '«default» ist das Modell, das Claude Code selbst wählt.',
   'Topaz no longer uses Claude Code. You are still signed in there.': 'Topaz verwendet Claude Code nicht mehr. Dort bist du weiterhin angemeldet.',
+  Document: 'Dokument',
+  'Document “{0}”': 'Dokument «{0}»',
+  'These notes no longer exist.': 'Diese Notizen gibt es nicht mehr.',
+  'The Word file is saved.': 'Die Word-Datei ist gespeichert.',
 }
 
 /** Messages of the server, which only knows English. */
@@ -2696,6 +2700,7 @@ export const deServer: Record<string, string> = {
   'Claude Code is not signed in. Open a terminal where Topaz runs, enter “claude auth login” and follow the instructions': 'Claude Code ist nicht angemeldet. Öffne ein Terminal dort, wo Topaz läuft, gib «claude auth login» ein und folge den Anweisungen',
   'This Claude Code is too old for Topaz. Update it with “claude update”': 'Dieses Claude Code ist zu alt für Topaz. Aktualisiere es mit «claude update»',
   'Claude Code is still busy with other questions. Try again in a moment': 'Claude Code ist noch mit anderen Fragen beschäftigt. Versuche es gleich nochmals',
+  'Claude Code did not get the tools of Topaz. Try again, or update it with “claude update”': 'Claude Code hat die Werkzeuge von Topaz nicht erhalten. Versuche es nochmals, oder aktualisiere es mit «claude update»',
   'Claude Code took too long to answer': 'Claude Code hat zu lange nicht geantwortet',
   'Claude Code is not turned on for this account': 'Claude Code ist für dieses Konto nicht eingeschaltet',
   '{0} did not accept the API key': '{0} hat den API-Schlüssel nicht angenommen',

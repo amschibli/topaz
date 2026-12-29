@@ -8,7 +8,7 @@ import { readingHtml } from '../Reading.tsx'
 import { enrich } from '../rich.ts'
 import type { Vault } from '../vault.ts'
 
-type Notes = Pick<Vault, 'links' | 'findFile' | 'fileUrl' | 'notes'>
+export type Notes = Pick<Vault, 'links' | 'findFile' | 'fileUrl' | 'notes'>
 export interface Plan { title: string; paths: string[]; titlePage: boolean; contents: boolean; /** Those of flashcards. They mean nothing on paper. */ tags: string[] }
 
 /** Without the tags of decks, which would only be in the way. Code stays as it is. */

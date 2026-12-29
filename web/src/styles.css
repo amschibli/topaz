@@ -355,6 +355,10 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; backgr
 .change .gap { color: var(--muted); }
 .change .actions { align-items: center; flex-wrap: wrap; }
 .change .actions button { white-space: nowrap; }
+.paper ul { margin: 0 0 8px; padding-left: 20px; }
+.paper li button { padding: 0 2px; min-height: 0; border: 0; background: none; color: var(--accent); text-align: left; }
+.paper details { margin: 0 0 8px; }
+.paper details .md { max-height: 45vh; overflow: auto; margin: 6px 0 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
 .tool-use details { margin: 0 0 8px; }
 .tool-use summary { color: var(--muted); font-size: 0.867rem; }
 .tool-use details pre { margin-top: 6px; }

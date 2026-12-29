@@ -10,3 +10,6 @@ export function pathProblem(path: string): string | null {
   if (path.split('/').some(s => s.trim() === '' || s.startsWith('.'))) return t`Names cannot be empty or start with a dot`
   return null
 }
+
+/** A title without what no file name may have. */
+export const fileName = (title: string) => title.replace(/[\\/:*?"<>|]+/g, '-')

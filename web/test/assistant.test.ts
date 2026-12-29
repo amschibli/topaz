@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { diffLines } from '../src/ai/diff.ts'
 import { aboutCards, addCards, cardsTogether, lostCards, newCards, readCards } from '../src/ai/cards.ts'
+import { readPaper, sourceOf } from '../src/ai/document.ts'
 import { applyEdits, listPlaces, lostSchedules, rank, readNote, readProposal, searchNotes } from '../src/ai/tools.ts'
 import { parseNote } from '../src/cards/parse.ts'
 import { DEFAULTS } from '../src/cards/settings.ts'
@@ -16,6 +17,21 @@ const vault = vaultOf({
   'Biology/Leaf.md': '#bio\nLeaves use light.\nChlorophyll::green pigment\n<!--SR:!2027-01-01,3,250-->\n',
   'Garden.md': 'Water the plants. See [[Leaf]].\nThe light is good.',
   'Win.md': 'one\r\ntwo\r\nthree\r\n', 'Empty.md': '', 'Long.md': 'x'.repeat(70_000),
+})
+
+describe('documents', () => {
+  it('are a text of the AI, or notes that are there', () => {
+    expect(readPaper(vault, { title: ' My  text ', content: '\n## A\n' })).toEqual({ title: 'My text', content: '## A' })
+    expect(readPaper(vault, { title: 'Both', paths: ['Leaf', 'Biology/Leaf.md', 'Garden.md'] })).toEqual({ title: 'Both', paths: ['Biology/Leaf.md', 'Garden.md'] })
+    for (const input of [{ content: 'x' }, { title: 'x' }, { title: 'x', content: 'x', paths: ['Garden.md'] }, { title: 'x', paths: ['Nothing.md'] }, { title: 'x', content: 'key [secret hidden]' }]) expect(() => readPaper(vault, input), JSON.stringify(input)).toThrow()
+  })
+  it('take a text like a note, without putting it among the notes', () => {
+    const from = sourceOf(vault, { title: 'Why / how?', content: 'So.' })
+    expect(from.paths).toEqual(['Why - how-.md'])
+    expect(from.vault.notes.get(from.paths[0]!)!.text).toBe('So.')
+    expect(from.vault.notes.get('Garden.md')).toBe(vault.notes.get('Garden.md'))
+    expect(vault.notes.has(from.paths[0])).toBe(false)
+  })
 })
 
 describe('what the AI can look up', () => {

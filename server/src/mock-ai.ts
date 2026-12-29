@@ -21,7 +21,7 @@ function conversationProblem(messages: any[]): string {
   return open.length ? `tool call ${open[0]} has no result` : ''
 }
 
-/** Which tool the mock AI uses: "search x", "read x", "use tool {"a": 1}", "replace "x" with "y" in z", "create x: text", "cards question = answer in x", or "in x & y" for two at once. */
+/** Which tool the mock AI uses: "search x", "read x", "use tool {"a": 1}", "replace "x" with "y" in z", "create x: text", "document x: text" or "document x: a.md & b.md", "cards question = answer in x", or "in x & y" for two at once. */
 function toolsFor(question: string): { name: string; input: object }[] {
   const cards = /^cards (.+) = (.+) in (.+)/i.exec(question.split('\n')[0]!)
   if (cards) return cards[3]!.split(' & ').map(path => ({ name: 'propose_cards', input: { path, topic: 'From the chat', cards: [{ front: cards[1], back: cards[2] }] } }))
@@ -38,6 +38,8 @@ function toolFor(question: string): { name: string; input: object } | null {
   if (m) return { name: 'propose_edit', input: { path: m[3], summary: 'as you asked', edits: [{ old_text: m[1], new_text: m[2] }] } }
   m = /^use (\S+) (\{.*\})/i.exec(line)
   if (m) return { name: m[1]!, input: JSON.parse(m[2]!) }
+  m = /^document (.+?): (.+)/i.exec(line)
+  if (m) return { name: 'make_document', input: { title: m[1], ...(m[2]!.endsWith('.md') ? { paths: m[2]!.split(' & ') } : { content: m[2]!.replaceAll('\\n', '\n') }) } }
   m = /^create (.+?): (.+)/i.exec(line)
   return m && { name: 'propose_note', input: { path: m[1], content: `# ${m[2]}\n` } }
 }

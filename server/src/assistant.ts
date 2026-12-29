@@ -1,9 +1,8 @@
 /** The AI that searches the notes and proposes changes. The browser runs its tools on its own copy of the vault. */
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
-import { randomUUID } from 'node:crypto'
 import { AiError, checkStop, claude, claudeParams, explain, GOOD_CARDS, openai, readStyle, reasoning, withStyle, type AiConfig } from './ai.ts'
-import { aboutConversation, aboutTools, Answer, askClaudeCode, isSaid, saidText, signOf, type Block as Piece } from './claudeCode.ts'
+import { aboutConversation, askClaudeCode, isSaid, signOf, type Block as Piece, type Said } from './claudeCode.ts'
 
 export type Turn =
   | { role: 'user'; text: string; open?: string; selection?: string; day?: string }
@@ -70,6 +69,16 @@ const TOOLS = [
     schema: { path: text('Path with folder, ending in .md'), content: text('The whole note in Markdown') },
     required: ['path', 'content'],
   },
+  {
+    name: 'make_document',
+    description: 'Makes a document that the user can save as a Word file or PDF with one click. Use it when they want a file, a Word document, a PDF, or something to print or hand in. Give either content, for a text you write, or paths, to put notes together as they are. It changes no notes.',
+    schema: {
+      title: text('Title of the document, which is also the name of the file'),
+      content: text('The whole document in Markdown, with ## for its parts. Do not begin with the title, since it is put above. Tables, lists, formulas and pictures of the notes are possible.'),
+      paths: { type: 'array', items: { type: 'string' }, description: 'Notes in the order of the document, each as a chapter' },
+    },
+    required: ['title'],
+  },
 ].map(t => ({ name: t.name, description: t.description, schema: { type: 'object' as const, properties: t.schema, required: t.required, additionalProperties: false } }))
 
 /** Tools from servers of the user have these two signs in their name, which no tool above has. */
@@ -100,7 +109,8 @@ Changing notes:
 - Change only what was asked for. Keep the user's wording, language and formatting elsewhere.
 - Keep comments like <!--SR:!2026-01-01,3,250--> exactly where they are: they hold the schedules of flashcards.
 - If the user rejects a change, do not propose the same one again. Ask what they would like instead.
-- Do not repeat the content of a change in your answer, since the user has just seen it.
+- For a Word file, a PDF or something to print or hand in, use make_document right away, without a note for it. You cannot make other kinds of files, or change files that exist: say so if it matters.
+- Do not repeat the content of a change or document in your answer, since the user has just seen it.
 - Say that something was done only if the result of the tool says so. If a tool reports a problem, correct it yourself and try again before you bother the user.
 
 Flashcards:
@@ -199,7 +209,7 @@ function forClaudeCode(turns: Turn[], sign: string): Piece[] {
   const wrap = (tag: string, text: string, more = '') => `<${tag}-${sign}${more}>\n${text}\n</${tag}-${sign}>`
   const names = new Map(turns.flatMap(t => (t.role === 'assistant' && isSaid(t.raw) ? t.raw.calls.map(x => [x.id, x.name] as const) : [])))
   return turns.map(t => ({ type: 'text', text: t.role === 'user' ? wrap('user', userText(t))
-    : t.role === 'assistant' ? wrap('you', isSaid(t.raw) ? saidText(t.raw) : '')
+    : t.role === 'assistant' ? isSaid(t.raw) ? [...(t.raw.text.trim() ? [wrap('you', t.raw.text.trim())] : []), ...t.raw.calls.map(x => wrap('used', JSON.stringify(x.input), ` tool="${x.name}"`))].join('\n') || '(no answer)' : ''
     : t.results.map(r => wrap('results', r.text || '(empty)', ` tool="${names.get(r.id) ?? ''}"${r.failed ? ' failed="yes"' : ''}`)).join('\n') }))
 }
 
@@ -215,16 +225,14 @@ export async function* respond(c: AiConfig, turns: Turn[], signal: AbortSignal, 
   try {
     if (service === 'claude-code') {
       const sign = signOf(JSON.stringify(turns[0]))
-      const said = new Answer()
-      for await (const piece of askClaudeCode(c, system + aboutConversation(sign) + aboutTools(tools), forClaudeCode(turns, sign), signal, style.effort)) {
-        const show = said.add(piece)
-        if (show) yield { text: show }
+      const raw: Said = { text: '', calls: [] }
+      for await (const piece of askClaudeCode(c, system + aboutConversation(sign), forClaudeCode(turns, sign), signal, style.effort, tools)) {
+        if (typeof piece !== 'string') { raw.calls = piece; continue }
+        raw.text += piece
+        yield { text: piece }
       }
       if (signal.aborted) return
-      const end = said.finish()
-      if (end.show) yield { text: end.show }
-      const calls = end.calls.map(x => ({ id: randomUUID(), ...x }))
-      yield { answer: { role: 'assistant', service, raw: { text: said.text, calls } }, calls }
+      yield { answer: { role: 'assistant', service, raw }, calls: raw.calls }
       return
     }
     if (service === 'anthropic') {

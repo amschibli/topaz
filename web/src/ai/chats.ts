@@ -1,5 +1,6 @@
 import type { AiStyle, AiTool, Turn } from '../api.ts'
 import { smallDb } from '../smallDb.ts'
+import type { Paper } from './document.ts'
 import type { Proposal } from './tools.ts'
 
 export type Status = 'open' | 'applied' | 'rejected' | 'undone'
@@ -8,6 +9,7 @@ export type Item =
   | { kind: 'mine'; text: string }
   | { kind: 'answer'; text: string; /** The note it was saved in. */ saved?: string }
   | { kind: 'step'; text: string; path?: string }
+  | { kind: 'paper'; paper: Paper; /** The note it was saved in. */ saved?: string }
   | { kind: 'tool'; id: string; title: string; server: string; host: string; input: string; status: 'open' | 'running' | 'done' | 'failed' | 'rejected'; result?: string }
   | { kind: 'proposal'; id: string; proposal: Proposal; before: string; after: string; status: Status; /** How many flashcards it adds, and to which deck. */ cards?: number; deck?: string; /** The user had approved it together with those before it. */ together?: boolean }
 export interface Chat { id: string; /** When something was last said. */ at: number; items: Item[]; turns: Turn[]; style: AiStyle; /** The tools of the user that it began with. Older chats have none. */ own?: AiTool[] }

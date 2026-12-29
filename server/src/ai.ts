@@ -108,7 +108,7 @@ export function claudeParams(c: AiConfig, system: string, messages: Anthropic.Be
 /** A whole answer of Claude Code. */
 async function wholeAnswer(c: AiConfig, system: string, content: Block[], signal: AbortSignal, effort: AiStyle['effort']): Promise<string> {
   let text = ''
-  for await (const piece of askClaudeCode(c, system, content, signal, effort)) text += piece
+  for await (const piece of askClaudeCode(c, system, content, signal, effort)) if (typeof piece === 'string') text += piece
   return text
 }
 
@@ -118,10 +118,11 @@ export async function* chat(c: AiConfig, system: string, messages: ChatMessage[]
   try {
     if (c.provider === 'claude-code') {
       const sign = signOf(messages[0]!.content)
-      yield* askClaudeCode(c, system + aboutConversation(sign), messages.map(m => {
+      const pieces = askClaudeCode(c, system + aboutConversation(sign), messages.map(m => {
         const tag = `${m.role === 'user' ? 'user' : 'you'}-${sign}`
         return { type: 'text', text: `<${tag}>\n${m.content}\n</${tag}>` }
       }), signal, style.effort)
+      for await (const piece of pieces) if (typeof piece === 'string') yield piece
       return
     }
     if (c.provider === 'anthropic') {

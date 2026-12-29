@@ -12,6 +12,8 @@ import { settings } from '../settings/store.ts'
 import { when } from '../when.ts'
 import { allChats, drafts, forgetChat, keepChat, newId, settled, titleOf, type Chat, type Item, type Status } from './chats.ts'
 import { diffLines } from './diff.ts'
+import { readPaper } from './document.ts'
+import { PaperCard } from './PaperCard.tsx'
 import { explainMyself, testMe, type Ask } from '../learn/prompts.ts'
 import type { FileTexts } from '../fileTexts.ts'
 import type { CardConfig } from '../cards/useCardSettings.ts'
@@ -213,6 +215,10 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
       show({ kind: 'step', text: t`Looked at your folders and tags` })
       return listPlaces(vault, call.input)
     }
+    if (call.name === 'make_document') {
+      show({ kind: 'paper', paper: readPaper(vault, call.input) })
+      return 'The user now sees the document in the chat, with buttons to save it as a Word file or a PDF. No file is there until they choose one.'
+    }
     const s = cards.settings
     let proposal: Proposal
     let skipped = 0
@@ -358,9 +364,9 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
   /** Below the last answer to a question that gave several notes flashcards. */
   const together = (i: number) => cardsTogether(items.slice(items.slice(0, i).findLastIndex(x => x.kind === 'mine') + 1, i))
   const learn = (deck: string) => { if (matchMedia('(max-width: 720px)').matches) onClose(); location.hash = '#review/' + encodeURIComponent(deck) }
-  const save = (item: Extract<Item, { kind: 'answer' }>, i: number) => {
-    const question = items.slice(0, i).findLast(x => x.kind === 'mine')?.text ?? ''
-    onSave(question, dollarMath(item.text), path => { setItems(list => list.map(x => (x === item ? { ...x, saved: path } : x))); keep() })
+  const save = (item: Extract<Item, { kind: 'answer' | 'paper' }>, i: number) => {
+    const question = item.kind === 'paper' ? item.paper.title : items.slice(0, i).findLast(x => x.kind === 'mine')?.text ?? ''
+    onSave(question, dollarMath(item.kind === 'paper' ? item.paper.content! : item.text), path => { setItems(list => list.map(x => (x === item ? { ...x, saved: path } : x))); keep() })
   }
 
   const waiting = items.some(i => (i.kind === 'proposal' && i.status === 'open') || (i.kind === 'tool' && (i.status === 'open' || i.status === 'running')))
@@ -430,6 +436,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
           if (item.kind === 'step') {
             return <p key={i} className="step">{item.text}{item.path && <> <button onClick={() => onOpen(item.path!)}>{nameOf(item.path)}</button></>}</p>
           }
+          if (item.kind === 'paper') return <PaperCard key={i} paper={item.paper} vault={vault} tags={cards.settings?.flashcardTags ?? []} links={links} saved={item.saved} onSave={() => save(item, i)} onOpen={onOpen} />
           if (item.kind === 'tool') return <ToolUse key={i} item={item} onDecide={a => allow.current?.(a)} />
           return <Change key={i} item={item} onDecide={ok => decide.current?.(ok)} onUndo={() => undo(item)} onOpen={onOpen} onDeck={learn} />
         })}

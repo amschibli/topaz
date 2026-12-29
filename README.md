@@ -742,6 +742,10 @@ every change line by line, and nothing is written until you approve it. It sends
 selected in it, and whatever the AI looks up; the chat shows each search and each note it read. The search runs in your browser. It goes
 by words, and also by meaning if that is set up (below). The chat needs a model that can use tools.
 
+**Word files and PDFs from the chat:** ask for one, such as "make a Word document about photosynthesis from my notes". The document appears in the chat with a preview and two buttons:
+**Word file** saves it, **PDF file** opens the print window, where you choose "Save as PDF". The AI writes a text for it, or puts whole notes together as they are. Your notes do not change;
+**Save in a note** keeps the text there, too. The AI cannot change Word and PDF files that exist, or make other kinds of files.
+
 **Flashcards from the chat:** ask for them in your own words, such as "make 5 flashcards from this note". The AI only gives the questions and answers; Topaz writes them
 into the note, with the tag they need, so they are in **Flashcards** as soon as you approve. It can also make cards that are asked both ways or have gaps, and leaves out
 questions that the note has already. The change says how many cards are new, and **Learn these flashcards** opens their deck.
@@ -769,7 +773,7 @@ Everything works as with the other services, except for turning speech into text
 You see and approve every change as usual. The answers count towards the limits of your subscription, and take a little longer because the program starts for each.
 
 - **Your sign-in stays in Claude Code.** Topaz starts the installed program and never sees, asks for or stores the sign-in.
-- **It only answers.** Topaz starts it without tools, without your settings for programming and without access to files. A text like `@/some/file` in a note does not put that file into the question.
+- **It only answers.** Topaz starts it without tools for your computer, without your settings for programming and without access to files. A text like `@/some/file` in a note does not put that file into the question.
 - **Only for yourself.** Anthropic does not allow others to use your subscription, so the server allows it for one account.
 - Topaz needs a current version. If Anthropic changes how the program is used, it can stop working until Topaz is updated. The code is in `server/src/claudeCode.ts`.
 

@@ -23,7 +23,7 @@ export class ToolError extends Error {}
 
 const string = (input: Record<string, unknown>, key: string) => (typeof input[key] === 'string' ? input[key] : '')
 
-function findNote(vault: Notes, path: string): string {
+export function findNote(vault: Notes, path: string): string {
   const clean = path.trim().replace(/^\/+/, '')
   const found = vault.notes.has(clean) ? clean : clean && vault.links.resolve(clean, '')
   if (!found) throw new ToolError(`There is no note “${path}”. Use search_notes to find its path.`)

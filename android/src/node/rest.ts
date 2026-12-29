@@ -11,7 +11,7 @@ const missing = (): never => { throw new Error('This is not possible in the app'
 export const lookup = async () => missing()
 
 // Claude Code, which is a program on a computer. The app never offers it.
-export { missing as spawn, missing as createInterface }
+export { missing as spawn, missing as createInterface, missing as createServer }
 // @simplewebauthn/server: the app has no login.
 export { missing as generateAuthenticationOptions, missing as generateRegistrationOptions, missing as verifyAuthenticationResponse, missing as verifyRegistrationResponse }
 // web-push: reminders come from the app itself.

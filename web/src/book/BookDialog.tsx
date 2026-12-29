@@ -1,12 +1,10 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { phoneApp } from '../desktop.ts'
-import { locale, notesText, t } from '../i18n.ts'
+import { notesText, t } from '../i18n.ts'
 import { folderOf, nameOf } from '../links.ts'
 import type { Vault } from '../vault.ts'
-import { fillBook, finish } from './book.ts'
-import { picturesOf } from './pictures.ts'
-import { wordFile } from './word.ts'
+import { saveBook } from './save.ts'
 import { problemOf } from '../problem.ts'
 
 /** Which notes go into the document, in what order, and as what kind of file. */
@@ -30,41 +28,12 @@ export function BookDialog({ vault, start, tags, onDone, onClose }: { vault: Vau
     setBusy(true)
     setError('')
     const name = title.trim() || start.title
-    const root = document.createElement('div')
-    // Some browsers never say when printing is over.
-    document.querySelector('body > .book')?.remove()
-    // Before the browser draws, or its pictures would have no size.
-    document.body.append(root)
-    let printing = false
     try {
-      fillBook(root, vault, { title: name, paths: chosen, titlePage, contents, tags })
-      await finish(root, kind === 'word')
-      if (gone.current) return
-      if (kind === 'word') {
-        const { pictures, failed } = await picturesOf(root)
-        const url = URL.createObjectURL(new Blob([wordFile(root, name, pictures, locale) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `${name.replace(/[\\/:*?"<>|]+/g, '-')}.docx`
-        a.click()
-        setTimeout(() => URL.revokeObjectURL(url), 60_000)
-        onDone(t`The Word file has ${notesText(chosen.length)}.` + (contents ? ' ' + t`For page numbers in the contents, right-click them in Word and choose “Update field”.` : '') + (failed ? ' ' + t`Pictures that could not be loaded: ${failed}.` : ''))
-        ref.current!.close()
-        return
-      }
-      printing = true
-      // The browser suggests the title of the page as the name of the file.
-      const before = document.title
-      const over = () => { document.title = before; document.body.classList.remove('printing-book'); root.remove() }
-      addEventListener('afterprint', over, { once: true })
-      document.title = name
-      document.body.classList.add('printing-book')
+      const done = await saveBook(vault, { title: name, paths: chosen, titlePage, contents, tags }, kind, { gone: () => gone.current, beforePrint: () => ref.current!.close() })
+      if (!done || kind === 'pdf') return
+      onDone(t`The Word file has ${notesText(chosen.length)}.` + (contents ? ' ' + t`For page numbers in the contents, right-click them in Word and choose “Update field”.` : '') + (done.failed ? ' ' + t`Pictures that could not be loaded: ${done.failed}.` : ''))
       ref.current!.close()
-      print()
-    } catch (e) { setError(problemOf(e)) } finally {
-      if (!printing) root.remove()
-      setBusy(false)
-    }
+    } catch (e) { setError(problemOf(e)) } finally { setBusy(false) }
   }
   return (
     <dialog ref={ref} className="reshape" aria-label={t`Export as one document`} onClose={onClose}>

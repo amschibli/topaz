@@ -26,7 +26,7 @@ describe.each([0, 1, 2])('provider %i', i => {
     const first = await ask(c, turns)
     expect(first.calls).toMatchObject([{ name: 'search_notes', input: { query: 'leaf' } }])
     expect(JSON.stringify(mock.requests.at(-1)!.body.messages)).toMatch(/A\.md.*some text/)
-    expect(mock.requests.at(-1)!.body.tools).toHaveLength(6)
+    expect(mock.requests.at(-1)!.body.tools).toHaveLength(7)
     turns.push(first.answer, { role: 'tools', results: [{ id: first.calls[0]!.id, text: 'B.md\n  leaf' }] })
     const second = await ask(c, turns)
     expect(second.calls).toEqual([])
@@ -47,7 +47,7 @@ describe.each([0, 1, 2])('provider %i', i => {
     // Nothing is different for chats without them.
     await ask(configs()[i]!, [{ role: 'user', text: 'hello' }])
     const plain = mock.requests.at(-1)!.body
-    expect(plain.tools).toHaveLength(6)
+    expect(plain.tools).toHaveLength(7)
     expect(JSON.stringify(i ? plain.messages[0] : plain.system)).not.toContain('__')
   })
   it('makes flashcards for several notes in one answer', async () => {
