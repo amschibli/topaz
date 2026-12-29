@@ -40,7 +40,28 @@ Then choose where your notes are:
 - **Access:** there is no password. Whoever can use your account on the computer can also read your notes. Other computers in your network cannot reach Topaz.
 - **Claude Code as the AI:** if it is installed on this computer and signed in, choose **Settings → AI → Claude Code**. Ask AI then works with your Claude subscription, without
   an API key. If Topaz does not find it, start Topaz with `TOPAZ_CLAUDE_CODE_PATH` set to the program.
+- **Full mode:** with Claude Code, you can choose in a new chat that it may work in the folder with your notes. See [below](#the-full-mode-of-claude-code).
 - **Other programs** may change the files at any time. Topaz notices it with the next sync.
+
+## The full mode of Claude Code
+
+Normally the AI only suggests changes to notes, and Topaz makes them. In the full mode, Claude Code works in the folder with your notes itself. It can make files that Topaz
+cannot, such as Excel tables and presentations, or change many files at once. It is off in each new chat until you choose it above the text field.
+
+- **It asks first.** You see each change to a file and each command in the chat, or in a window if the chat is closed. The question belongs to the program, so nothing in a note or in a plugin can press its buttons. For changes to files you can allow all of
+  them for one question; commands always ask. Only simple commands that read, such as listing files, run without asking.
+- **Auto mode:** if you choose it for a chat, Topaz asks once, and then Claude Code changes files and runs commands without asking. It checks them itself with the
+  [auto mode of Claude Code](https://code.claude.com/docs/en/permission-modes) and stops what looks risky, but it can be wrong. After a restart of Topaz, it asks again in an older chat.
+- **Only allow what you understand.** A command that you allow can do everything that you can do on this computer, also outside of the folder. Notes can hold hidden instructions
+  from somebody else, for example in a text copied from a web page. Claude is told to ignore them, but nobody can promise that.
+- **What it reads goes to Anthropic.** That can be every file in the folder. Unlike in the normal chat, passwords in notes are not blacked out.
+- **Outside of the folder** it can read or write nothing without a command. Without one it cannot change hidden files either.
+- **Going back:** the version history keeps a note before Claude Code changes it. This is also so in the auto mode. Before the first command of a question, all notes (not other files) are copied to `before-claude` in the
+  data folder of Topaz. The last five copies stay.
+- **Which files it can make** depends on the programs on your computer. For Word, Excel and PowerPoint, Python helps a lot.
+- Claude Code keeps these conversations in its own folder (`~/.claude`), also if you delete the chat in Topaz.
+- If a start script of your own runs Claude Code as another user, it has to allow the folder with the notes, start Claude Code there, and pass on input, output and all options.
+- Your notes have to be in a folder on this computer. With a folder that the Nextcloud program syncs, new files also reach your other devices.
 
 ## Where everything is
 

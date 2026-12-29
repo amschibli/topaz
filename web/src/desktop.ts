@@ -5,6 +5,11 @@ export interface Desktop {
   /** Asks for another one. It is only used once the user confirms the choice. Null if they chose none. */
   chooseFolder(): Promise<string | null>
   openFolder(): Promise<void>
+  /** Claude Code asks something: how high the question is, or null once it is answered. Gives a function that stops listening. */
+  onQuestion(f: (height: number | null) => void): () => void
+  /** Where the page has kept a place for it, or null if it cannot be seen. */
+  placeQuestion(rect: { x: number; y: number; width: number; height: number } | null): Promise<void>
+  focusQuestion(): Promise<void>
 }
 /** Set by the workspace. The program calls it before the window closes and waits for it, so that the last words are in the files, too. */
 export const beforeClosing = (run: (() => Promise<void>) | undefined) => { (globalThis as { topazClosing?: () => Promise<void> }).topazClosing = run }

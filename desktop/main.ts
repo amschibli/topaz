@@ -2,12 +2,13 @@
  * Topaz as a program for Windows, macOS and Linux. It is the same server and the same page as everywhere else:
  * the server only listens on this computer, and the window logs in by itself.
  */
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, session, shell, systemPreferences, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, screen, session, shell, systemPreferences, WebContentsView, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { buildApp, COOKIE } from '../server/src/app.ts'
+import type { Approve } from '../server/src/fullMode.ts'
 import type { Notice } from '../server/src/reminders.ts'
 import { folderProblem } from './folder.ts'
 
@@ -51,7 +52,117 @@ async function start() {
     claudeCode: { user: USER, path: process.env.TOPAZ_CLAUDE_CODE_PATH || undefined },
     localFolder: () => { mkdirSync(folder(), { recursive: true }); return folder() },
     notify,
+    approve,
   })
+  type Rect = { x: number; y: number; width: number; height: number }
+  /** Puts the open question where the page has kept a place for it. */
+  let placeQuestion: ((r: Rect | null) => void) | null = null
+  let focusQuestion: (() => void) | null = null
+  // It belongs to the program and not to the page, also where it is shown within the chat. So nothing in a note can press its buttons.
+  async function approve({ kind, text, path, edit, about }: Parameters<Approve>[0], signal: AbortSignal): ReturnType<Approve> {
+    // The page only says whether it is dark. If it said the colours, it could make a text invisible.
+    const looks = window?.webContents.executeJavaScript('getComputedStyle(document.documentElement).colorScheme === "dark" || (getComputedStyle(document.documentElement).colorScheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)').catch(() => false)
+    const dark = await Promise.race([looks, new Promise(done => setTimeout(done, 500))]) === true
+    if (signal.aborted) return 'no'
+    const command = kind === 'command', auto = kind === 'auto'
+    const question = {
+      dark, lang: say('en', 'de'), text, edit,
+      title: auto ? say('Turn on the auto mode for this chat?', 'Auto-Modus für diesen Chat einschalten?') : command ? say('Claude Code wants to run a command', 'Claude Code möchte einen Befehl ausführen')
+        : edit ? say(`Claude Code wants to change “${path}”`, `Claude Code möchte «${path}» ändern`) : say(`Claude Code wants to write “${path}”`, `Claude Code möchte «${path}» schreiben`),
+      'about-label': about ? say('What Claude says it is for', 'Wofür, laut Claude') : '',
+      'about-text': auto ? say('Claude Code then changes files and runs commands without asking you. It checks them itself and stops what looks risky, but it can be wrong.', 'Claude Code ändert dann Dateien und führt Befehle aus, ohne dich zu fragen. Es prüft sie selbst und stoppt, was riskant aussieht. Dabei kann es sich irren.') : about,
+      note: auto ? say('Commands can also reach files outside of your notes. Topaz copies your notes before the first command, but not other files.', 'Befehle können auch Dateien ausserhalb deiner Notizen erreichen. Topaz kopiert vor dem ersten Befehl deine Notizen, aber keine anderen Dateien.')
+        : command ? say('A command can also change files outside of your notes. Only allow it if you understand it.', 'Ein Befehl kann auch Dateien ausserhalb deiner Notizen ändern. Erlaube ihn nur, wenn du ihn verstehst.') : '',
+      'files-label': kind === 'write' ? say('Allow all changes to files for this question', 'Für diese Frage alle Änderungen an Dateien erlauben') : '',
+      more: say('There is more below. Scroll to see all of it.', 'Es geht weiter unten weiter. Scrolle, um alles zu sehen.'),
+      no: auto ? say('No, ask me', 'Nein, frag mich') : say('Don’t allow', 'Nicht erlauben'), yes: auto ? say('Turn on', 'Einschalten') : say('Allow', 'Erlauben'),
+    }
+    type Answer = 'once' | 'files' | 'no'
+    const webPreferences = { preload: join(import.meta.dirname, 'ask.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false }
+    const show = (contents: WebContents, inside: boolean, onHeight: (h: number) => void) => new Promise<Answer>((done, fail) => {
+      contents.ipc.handle('question', () => ({ ...question, inside }))
+      contents.ipc.on('height', (_e, h: unknown) => { if (typeof h === 'number' && Number.isFinite(h)) onHeight(h) })
+      contents.ipc.on('answer', (_e, a: unknown) => done(a === 'once' || (a === 'files' && kind === 'write') ? a : 'no'))
+      contents.loadFile(join(import.meta.dirname, 'ask.html')).catch(fail)
+    })
+    /** Null if the chat cannot be seen. */
+    const inChat = async (window: BrowserWindow): Promise<Answer | null> => {
+      const view = new WebContentsView({ webPreferences }), page = window.webContents
+      view.setBackgroundColor(dark ? '#1b1e20' : '#ffffff')
+      view.setBorderRadius(12)
+      view.setVisible(false)
+      window.contentView.addChildView(view)
+      let end = () => {}
+      try {
+        const placed = new Promise<boolean>(done => {
+          let last = ''
+          placeQuestion = r => {
+            // The page may be zoomed.
+            const zoom = page.getZoomFactor(), [w = 0, h = 0] = window.getContentSize()
+            const at = r && { x: Math.round(r.x * zoom), y: Math.round(r.y * zoom), width: Math.round(r.width * zoom), height: Math.round(r.height * zoom) }
+            // Never so small, or so far outside, that somebody could not see what they allow.
+            const seen = !!at && at.width >= 240 && at.height >= 120 && at.x >= 0 && at.y >= 0 && at.x + at.width <= w + 1 && at.y + at.height <= h + 1
+            if (at && seen) {
+              view.webContents.setZoomFactor(zoom)
+              view.setBounds(at)
+              done(true)
+            }
+            view.setVisible(seen)
+            const now = JSON.stringify([seen, at?.x, at && at.y + at.height])
+            if (now !== last) view.webContents.send('moved')
+            last = now
+          }
+        })
+        focusQuestion = () => view.webContents.focus()
+        page.send('asks', 220)
+        if (!await Promise.race([placed, new Promise<boolean>(done => setTimeout(() => done(false), 1200))])) return null
+        return await Promise.race([
+          show(view.webContents, true, h => page.send('asks', Math.max(140, Math.min(h, 2000)))),
+          new Promise<Answer>(done => { end = () => done('no'); signal.addEventListener('abort', end); window.on('closed', end) }),
+        ])
+      } finally {
+        placeQuestion = focusQuestion = null
+        signal.removeEventListener('abort', end)
+        if (!window.isDestroyed()) {
+          window.removeListener('closed', end)
+          page.send('asks', null)
+          window.contentView.removeChildView(view)
+          page.focus()
+        }
+        view.webContents.close()
+      }
+    }
+    const answer = window && window.isVisible() && !window.isMinimized() ? await inChat(window) : null
+    if (answer || signal.aborted) return answer ?? 'no'
+
+    // The chat is closed or another one is open.
+    const area = (window ? screen.getDisplayMatching(window.getBounds()) : screen.getPrimaryDisplay()).workArea
+    const width = Math.max(360, Math.min(640, area.width - 40)), most = Math.max(360, area.height * 0.8)
+    const win = new BrowserWindow({
+      ...(window && { parent: window, modal: true }), show: false, useContentSize: true, width, height: 300, minimizable: false, maximizable: false, fullscreenable: false,
+      title: 'Topaz', autoHideMenuBar: true, backgroundColor: dark ? '#1b1e20' : '#ffffff', webPreferences,
+    })
+    win.removeMenu()
+    win.setMinimumSize(360, 220)
+    win.setContentSize(width, 300)
+    const stop = () => { if (!win.isDestroyed()) win.destroy() }
+    signal.addEventListener('abort', stop)
+    try {
+      return await Promise.race([
+        new Promise<Answer>(done => win.on('closed', () => done('no'))),
+        show(win.webContents, false, height => {
+          if (win.isVisible()) return
+          const high = Math.round(Math.min(Math.max(height, 180), most)), over = window?.getBounds() ?? area
+          win.setPosition(Math.max(area.x, Math.round(over.x + (over.width - width) / 2)), Math.max(area.y, Math.round(over.y + (over.height - high) / 2)))
+          win.setContentSize(width, high)
+          win.show()
+        }),
+      ])
+    } finally {
+      signal.removeEventListener('abort', stop)
+      stop()
+    }
+  }
   const user = store.firstUser() ?? await store.createUser(USER, randomBytes(32).toString('base64url'))
   const origin = `http://127.0.0.1:${await listen()}`
 
@@ -123,10 +234,15 @@ async function start() {
     })
   })
 
-  const handle = (name: string, run: () => unknown) => ipcMain.handle(name, event => {
+  const handle = (name: string, run: (arg: unknown) => unknown) => ipcMain.handle(name, (event, arg: unknown) => {
     if (event.senderFrame !== window?.webContents.mainFrame || !isOwn(event.senderFrame?.url ?? '')) throw new Error('Not allowed')
-    return run()
+    return run(arg)
   })
+  handle('place-question', arg => {
+    const r = arg as Rect | null
+    placeQuestion?.(r && [r.x, r.y, r.width, r.height].every(n => Number.isFinite(n)) ? r : null)
+  })
+  handle('focus-question', () => focusQuestion?.())
   const openFolder = async () => {
     const problem = await shell.openPath(store.localFolder(user.id) ?? folder())
     if (problem) dialog.showErrorBox('Topaz', problem)

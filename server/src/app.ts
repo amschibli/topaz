@@ -6,6 +6,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { AiError, chat, DEFAULT_MODEL, checkObjectives, draftCards, writeMinutes, writeSummary, improveCard, listModels, readPicture, readStyle, transcribe, tutorSystem, type AiConfig, type ChatMessage } from './ai.ts'
+import { askFull, type Approve } from './fullMode.ts'
 import { findClaudeCode, NO_ADDRESS, type ClaudeCodeOptions } from './claudeCode.ts'
 import { accountRoutes } from './accounts.ts'
 import { ApkgError, exportName, isExport, readApkg, writeApkg } from './apkg.ts'
@@ -15,7 +16,7 @@ import { CalDav, calendarHome, CalendarError, checkIcs, checkName } from './cald
 import { CalendarLinks, linkOf, type CalendarLink } from './calendarLinks.ts'
 import { failedOwn, OWN, OwnCalendar } from './ownCalendar.ts'
 import { findCalendars, loadAccount, loadCalendars, serverUrl, splitId, type Loaded } from './calendarAccounts.ts'
-import { checkOwnTools, checkTurns, respond } from './assistant.ts'
+import { checkOwnTools, checkTurns, forFull, respond, type Turn } from './assistant.ts'
 import { Access, accessRoutes, isTokenName, isZone } from './access.ts'
 import { Backups } from './backup.ts'
 import { clearFiles, deletedFileRoutes, discardFile, tooOld } from './deletedFiles.ts'
@@ -42,6 +43,8 @@ import { cleanEtag, DavError, PreconditionFailed, WebDav, type DavConfig } from 
 export interface AppOptions {
   /** Offers Claude Code as an AI, to one account. */
   claudeCode?: ClaudeCodeOptions
+  /** Desktop app: asks the user in a window of the program whether Claude Code may do something. Without it, there is no full mode. */
+  approve?: Approve
   dataDir: string
   /** Send the session cookie over HTTPS only. */
   secureCookie: boolean
@@ -857,6 +860,18 @@ export async function buildApp(opts: AppOptions) {
     if (!mayUseClaudeCode(user)) throw new HttpError(403, 'Claude Code is not turned on for this account')
     return { ...c, program: findClaudeCode(opts.claudeCode!.path) ?? undefined }
   }
+  /** Where Claude Code works in the full mode: only in a folder that the user chose on this computer. */
+  const fullFolder = (user: User): string | null => (opts.approve && mayUseClaudeCode(user) && isLocal(store.getVault(user.id)?.baseUrl ?? '') ? store.localFolder(user.id) : null)
+  async function* fullMode(req: FastifyRequest, ai: AiConfig, turns: Turn[], signal: AbortSignal) {
+    const folder = fullFolder(requireUser(req))
+    if (ai.provider !== 'claude-code' || turns.some(t => t.role === 'assistant' && t.service !== 'claude-full')) throw new AiError('The AI was changed in the settings. Start a new chat to use it')
+    if (!folder) throw new AiError('The full mode is only in the desktop app, with notes in a folder on this computer')
+    const { session, question } = forFull(turns)
+    const full = { auto: (req.body as Body | undefined)?.auto === true, program: ai.program, model: ai.model, effort: readStyle((req.body as Body | undefined)?.style).effort, folder, copies: join(opts.dataDir, 'before-claude'), session, approve: opts.approve! }
+    for await (const p of askFull({ ...full, onNote: (path, before) => quietly(req, () => store.addVersion(...vaultOf(req), path, before, '')) }, question, signal)) {
+      yield 'session' in p ? { answer: { role: 'assistant', service: 'claude-full', raw: p }, calls: [] } : p
+    }
+  }
   const requireAi = (req: FastifyRequest): AiConfig => {
     const user = requireUser(req)
     const ai = store.getAi(user.id)
@@ -900,6 +915,7 @@ export async function buildApp(opts: AppOptions) {
     return {
       locked: !!opts.lockAi, defaultModel: DEFAULT_MODEL,
       claudeCode: !mayUseClaudeCode(user) ? null : findClaudeCode(opts.claudeCode!.path) ? 'found' : 'missing',
+      full: fullFolder(user) !== null,
       saved: store.savedAis(id).map(shown), ai: ai && shown(ai),
     }
   })
@@ -951,6 +967,7 @@ export async function buildApp(opts: AppOptions) {
     const turns = checkTurns(req.body?.turns)
     const own = checkOwnTools(req.body?.tools)
     if (!turns || !own) throw new HttpError(400, 'The conversation is invalid')
+    if (req.body?.full === true || turns.some(t => t.role === 'assistant' && t.service === 'claude-full')) return ndjson(req, reply, fullMode(req, ai, turns, abortOnClose(reply)))
     return ndjson(req, reply, respond(ai, turns, abortOnClose(reply), readStyle(req.body?.style), own))
   })
   /** A piece of a recording as WAV. It goes to the service chosen for it, which may be another one than for questions. */

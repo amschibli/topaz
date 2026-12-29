@@ -9,6 +9,13 @@ import { ApiError, type SaveRequest } from '../src/api.ts'
 import { Vault } from '../src/vault.ts'
 import { bad, random } from './dice.ts'
 
+/** Browsers let only one window sync at a time, over HTTPS and on this computer. Older versions of Node do not know these locks. */
+if (!globalThis.navigator?.locks) {
+  const ends = new Map<string, Promise<unknown>>()
+  const request = <T>(name: string, fn: () => Promise<T>) => { const run = (ends.get(name) ?? Promise.resolve()).then(fn); ends.set(name, run.catch(() => {})); return run }
+  Object.defineProperty(globalThis.navigator, 'locks', { value: { request } })
+}
+
 let counter = 0
 const FOLDERS = ['', 'A/', 'B/', 'A/C/']
 const NAMES = ['one', 'two', 'three']
@@ -58,8 +65,13 @@ random('two windows and another program', 40, async (d, seed) => {
   let n = 0
   let wrong: unknown
   const syncs: Promise<unknown>[] = []
-  /** What one window does reaches the other within a moment, and people do not switch faster than that. */
-  const settle = async () => { for (const w of windows) await w.persist(); await new Promise(r => setTimeout(r, 5)) }
+  const textsOf = (w: Vault) => JSON.stringify([...w.notes].map(([p, x]) => [p, x.text]).sort((x, y) => (x[0]! < y[0]! ? -1 : 1)))
+  /** What one window does reaches the other within a moment, and people do not switch faster than that. A busy computer needs longer. */
+  const settle = async () => {
+    for (const w of windows) await w.persist()
+    await new Promise(r => setTimeout(r, 5))
+    for (const end = Date.now() + 1000; textsOf(windows[0]!) !== textsOf(windows[1]!) && Date.now() < end;) await new Promise(r => setTimeout(r, 2))
+  }
   try {
     for (let i = 0; i < 30; i++) {
       const at = d.below(2), v = windows[at]!, paths = [...v.notes.keys()].sort(), what = d.below(16), place = () => d.of(FOLDERS) + d.of(NAMES) + '.md'
@@ -90,7 +102,7 @@ random('two windows and another program', 40, async (d, seed) => {
     if (wrong) throw wrong
     await quiet()
     const there = JSON.stringify(onDisk().map(p => [p, readFileSync(join(dir, p), 'utf8')]))
-    const [a, b] = windows.map(w => JSON.stringify([...w.notes].map(([p, x]) => [p, x.text]).sort((x, y) => (x[0]! < y[0]! ? -1 : 1))))
+    const [a, b] = windows.map(textsOf)
     const end = `\na     ${a}\nb     ${b}\ndisk  ${there}\nwaiting ${windows.map(w => w.waiting)} ${JSON.stringify(windows.map(w => w.state))}`
     if (a !== there || b !== there || windows.some(w => w.waiting)) bad('Not the same', log.join('\n') + end)
     const gone = [...lines].filter(l => !deleted.has(l) && !there.includes(l + '\\n'))

@@ -2,12 +2,13 @@
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import { AiError, checkStop, claude, claudeParams, explain, GOOD_CARDS, openai, readStyle, reasoning, withStyle, type AiConfig } from './ai.ts'
+import { isSession } from './fullMode.ts'
 import { aboutConversation, askClaudeCode, isSaid, signOf, type Block as Piece, type Said } from './claudeCode.ts'
 
 export type Turn =
   | { role: 'user'; text: string; open?: string; selection?: string; day?: string }
   /** What the AI service answered, exactly as it must be sent back. */
-  | { role: 'assistant'; service: 'anthropic' | 'gemini' | 'openai' | 'claude-code'; raw: unknown }
+  | { role: 'assistant'; service: 'anthropic' | 'gemini' | 'openai' | 'claude-code' | 'claude-full'; raw: unknown }
   | { role: 'tools'; results: { id: string; text: string; failed?: boolean }[] }
 export interface ToolCall { id: string; name: string; input: Record<string, unknown> }
 export type Part = { text: string } | { answer: Extract<Turn, { role: 'assistant' }>; calls: ToolCall[] }
@@ -151,10 +152,17 @@ export function checkTurns(input: unknown): Turn[] | null {
   const isText = (v: unknown) => v === undefined || typeof v === 'string'
   const ok = input.every(t => {
     if (t?.role === 'user') return typeof t.text === 'string' && t.text !== '' && isText(t.open) && isText(t.selection) && isText(t.day)
-    if (t?.role === 'assistant') return (t.service === 'anthropic' && Array.isArray(t.raw)) || ((t.service === 'openai' || t.service === 'gemini') && t.raw?.role === 'assistant') || (t.service === 'claude-code' && isSaid(t.raw))
+    if (t?.role === 'assistant') return (t.service === 'anthropic' && Array.isArray(t.raw)) || ((t.service === 'openai' || t.service === 'gemini') && t.raw?.role === 'assistant') || (t.service === 'claude-code' && isSaid(t.raw)) || (t.service === 'claude-full' && isSession(t.raw?.session))
     return t?.role === 'tools' && Array.isArray(t.results) && t.results.every((r: any) => typeof r?.id === 'string' && typeof r.text === 'string')
   })
   return ok && input.at(-1).role !== 'assistant' ? input : null
+}
+
+/** For the full mode: Claude Code keeps the conversation itself, so it only gets what is new. */
+export function forFull(turns: Turn[]): { session: string | null; question: string } {
+  const at = turns.findLastIndex(t => t.role === 'assistant')
+  const last = turns[at] as Extract<Turn, { role: 'assistant' }> | undefined
+  return { session: last ? (last.raw as { session: string }).session : null, question: turns.slice(at + 1).flatMap(t => (t.role === 'user' ? [userText(t)] : [])).join('\n\n') }
 }
 
 function userText(t: Extract<Turn, { role: 'user' }>): string {

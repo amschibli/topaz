@@ -58,8 +58,9 @@ it('starts the program without tools, secrets or files of the computer', async (
   plan({ pieces: ['hi'] })
   expect(await talk({ ...c, model: '--dangerous' })).toBe('hi')
   const s = started()
-  expect(s.args[s.args.indexOf('--tools') + 1]).toBe('')
-  expect(s.args[s.args.indexOf('--setting-sources') + 1]).toBe('')
+  expect(s.args).toEqual(expect.arrayContaining(['--tools=', '--setting-sources=']))
+  // Some start scripts lose empty arguments.
+  expect(s.args).not.toContain('')
   expect(s.args).toEqual(expect.arrayContaining(['--disable-slash-commands', '--strict-mcp-config', '--no-session-persistence', '--model=--dangerous']))
   expect(JSON.parse(s.args[s.args.indexOf('--settings') + 1]!).permissions.deny).toEqual(['Read'])
   expect(s.env.CLAUDE_CODE_DISABLE_ATTACHMENTS).toBe('1')
@@ -107,6 +108,13 @@ it('ends the program when the user stops it, or when it says nothing more', asyn
   await vi.waitFor(() => expect(runs(pid)).toBe(false))
   limits.silence = 700
   await expect(talk()).rejects.toThrow(/too long/)
+  // A start script can run it as another user. Then it can only be asked to end.
+  limits.silence = 60_000
+  plan({ pieces: ['a'], hang: true, stubborn: true })
+  for await (const _ of chat(c, '', [{ role: 'user', content: 'x' }], never)) break
+  await vi.waitFor(() => expect(existsSync(join(home, 'interrupted'))).toBe(true))
+  await vi.waitFor(() => expect(runs(started().pid)).toBe(false))
+  plan({ pieces: ['a'], hang: true })
   // Closing the answer in the middle is enough, too.
   limits.silence = 60_000
   for await (const _ of chat(c, '', [{ role: 'user', content: 'x' }], never)) break

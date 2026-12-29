@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<!-- Where Claude Code asks: within the chat, or in a window if the chat is closed. It has no scripts of its own, and nothing from outside: ask.cjs puts the text in. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
+<title>Topaz</title>
+<style>
+  :root { --bg: #fff; --box: #f4f5f6; --line: #dcdfe3; --edge: #8b8f8d; --text: #191c1c; --muted: #5d6463; --accent: #2a50a8; --on-accent: #fff; --new: #1c6b3a; --new-bg: #e5f4ea; --old: #a8321f; --old-bg: #fbeae7; color-scheme: light; }
+  :root[data-dark] { --bg: #1b1e20; --box: #121415; --line: #303436; --edge: #6d7375; --text: #e4e8e7; --muted: #9ca4a2; --accent: #98b6f8; --on-accent: #10201c; --new: #9ad6ae; --new-bg: #16291d; --old: #f0a294; --old-bg: #321c18; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.5 "Atkinson Hyperlegible Next", system-ui, sans-serif; }
+  main { display: flex; flex-direction: column; gap: 14px; max-height: 100vh; padding: 22px 24px; }
+  header { display: flex; align-items: center; gap: 12px; }
+  header img { width: 32px; height: 32px; border-radius: 8px; }
+  h1 { margin: 0; font-size: 18px; line-height: 1.3; }
+  p { margin: 0; overflow-wrap: anywhere; }
+  .muted { color: var(--muted); font-size: 13px; }
+  [hidden] { display: none !important; }
+  #about span { display: block; }
+  /* The whole text is there. A long one scrolls. */
+  #text { flex: 0 1 auto; min-height: 60px; margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--box); font: 13px/1.55 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; tab-size: 4; }
+  #text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #text div { min-height: 1.55em; margin: 0 -14px; padding: 0 14px; }
+  #text .new { background: var(--new-bg); color: var(--new); }
+  #text .old { background: var(--old-bg); color: var(--old); }
+  label { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+  input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+  footer { display: flex; justify-content: flex-end; gap: 10px; }
+  button { padding: 8px 18px; border: 1px solid var(--edge); border-radius: 9px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+  #yes { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  /* Within the chat, which is narrow. */
+  :root[data-inside] body { border: 1px solid var(--accent); border-radius: 12px; }
+  :root[data-inside] main { gap: 10px; max-height: calc(100vh - 2px); padding: 13px 14px; }
+  :root[data-inside] header img { width: 20px; height: 20px; border-radius: 5px; }
+  :root[data-inside] header { gap: 8px; }
+  :root[data-inside] h1 { font-size: 15px; }
+  :root[data-inside] #about { font-size: 14px; }
+  :root[data-inside] .muted { font-size: 12px; }
+  :root[data-inside] #text { padding: 8px 11px; font-size: 12.5px; }
+  :root[data-inside] #text div { margin: 0 -11px; padding: 0 11px; }
+  :root[data-inside] label { font-size: 13px; }
+  :root[data-inside] button { flex: 1; padding: 6px 10px; font-size: 14px; }
+</style>
+<main>
+  <header><img src="icon.png" alt=""><h1 id="title"></h1></header>
+  <p id="about"><span class="muted" id="about-label"></span><span id="about-text"></span></p>
+  <pre id="text" tabindex="0"></pre>
+  <p class="muted" id="more" hidden></p>
+  <p class="muted" id="note"></p>
+  <label id="files-row" hidden><input type="checkbox" id="files"><span id="files-label"></span></label>
+  <footer><button id="no"></button><button id="yes"></button></footer>
+</main>
+</html>

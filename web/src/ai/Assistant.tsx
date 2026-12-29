@@ -1,7 +1,7 @@
 import { notesText, t } from '../i18n.ts'
 import { X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, type AiTool, type ToolCall, type Turn } from '../api.ts'
+import { api, type AiTool, type FullStep, type ToolCall, type Turn } from '../api.ts'
 import { toClipboard } from '../clipboard.ts'
 import { dollarMath, render } from '../cards/markdown.ts'
 import { today } from '../cards/schedule.ts'
@@ -19,6 +19,8 @@ import type { FileTexts } from '../fileTexts.ts'
 import type { CardConfig } from '../cards/useCardSettings.ts'
 import { aboutCards, addCards, cardsTogether, lostCards, newCards, readCards } from './cards.ts'
 import { applyEdits, listPlaces, lostSchedules, readNote, readProposal, notesFor, searchNotes, ToolError, type Proposal } from './tools.ts'
+import { useProgramAsks } from './programAsks.ts'
+import { desktop } from '../desktop.ts'
 import type { Meaning } from '../meaning.ts'
 import { hostOf, inputText, MCP_CHANGED, reason, toolNamed, toolsFor, type McpServer } from '../own/mcp.ts'
 import { AiChoice } from './AiChoice.tsx'
@@ -68,6 +70,8 @@ interface Props {
 /** "asks" waits for the user. */
 export type ChatState = 'asks' | 'works' | 'done'
 
+/** Earlier chats that a new one shows at first. */
+const SHOWN = 3
 /** So many steps without a new flashcard. A whole folder takes more, but not without end. */
 const MAX_STEPS = 30
 const MAX_ALL = 400
@@ -112,6 +116,9 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
   const [without, setWithout] = useState<ReadonlySet<number>>(new Set())
   /** What this chat began with. It stays so, because Claude ties its thoughts to the exact list. */
   const own = useRef<AiTool[]>([])
+  /** The full mode of Claude Code: chosen for the next new chat, and whether this one has it. */
+  const [wantsFull, setWantsFull] = useState<'' | 'ask' | 'auto'>('')
+  const full = useRef<'' | 'ask' | 'auto'>('')
   const looked = useRef<Promise<void> | null>(null)
   const lookAtTools = () => (looked.current = api.mcpServers().then(list => { known.current = list; setServers(list) }, () => { /* offline: there is no AI either */ }))
   useEffect(() => {
@@ -130,7 +137,8 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
   // ---- Earlier chats ----
   const look = async () => { const list = await allChats(dbName).catch(() => []); setEarlier(list); return list }
   const resume = (c: Chat) => {
-    const { id: which, turns: said, style: how, items: seen, own: tools } = settled(c)
+    const { id: which, turns: said, style: how, items: seen, own: tools, full: whole, auto } = settled(c)
+    full.current = whole ? auto ? 'auto' : 'ask' : ''
     own.current = tools ?? []
     id.current = which
     turns.current = said
@@ -144,7 +152,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     if (!settings.get().aiKeepChats || !turns.current.length) return
     onChat(id.current)
     // Without space on the device, the chat still goes on.
-    keepChat(dbName, settled({ id: id.current, at: Date.now(), items: all.current, turns: turns.current, style: style.current, own: own.current })).catch(() => {})
+    keepChat(dbName, settled({ id: id.current, at: Date.now(), items: all.current, turns: turns.current, style: style.current, own: own.current, ...(full.current && { full: true, auto: full.current === 'auto' }) })).catch(() => {})
   }
   const chosen = useRef(start)
   useEffect(() => {
@@ -276,6 +284,14 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     return `The user approved this change, and it was made.${said}${skipped ? ` ${skipped} of the cards were left out, because the note asks them already.` : ''}${proposal.kind === 'cards' ? ' If the user wants cards for more notes, go on with those right away, without asking.' : ''}`
   }
 
+  /** What Claude Code did itself, in words. */
+  function showStep({ tool, detail, path, ok }: FullStep) {
+    const command = tool === 'Bash'
+    const text = !ok ? command ? t`Did not work or was not allowed:` : t`Did not work or was not allowed: ${detail || tool}`
+      : tool === 'Read' ? (path ? t`Read` : t`Read ${detail}`) : tool === 'Glob' || tool === 'Grep' ? t`Looked for ${detail}`
+      : command ? t`Ran:` : path ? t`Wrote` : t`Wrote ${detail}`
+    show({ kind: 'step', text, ...(command ? { code: detail } : ok && path && { path }) })
+  }
   async function run(first = false) {
     const stop = new AbortController()
     running.current = stop
@@ -291,10 +307,15 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
       for (let step = 0, all = 0; ; step++, all++) {
         if (step === MAX_STEPS || all === MAX_ALL) throw new Error(t`The AI took too many steps without finishing. Ask again, or be more specific`)
         let got = ''
+        const said = () => { if (got.trim()) show({ kind: 'answer', text: got }) }
         setPartial('')
-        const { answer, calls } = await api.assistant(turns.current, style.current, own.current, t => { got += t; setPartial(got) }, stop.signal).finally(() => {
+        // It works with the files themselves, so they have to be up to date, and what it changed has to come back.
+        if (full.current) await vault.sync().catch(() => {})
+        const { answer, calls } = await api.assistant(turns.current, style.current, own.current, t => { got += t; setPartial(got) }, stop.signal,
+          full.current ? s => { said(); got = ''; setPartial(''); showStep(s) } : undefined, full.current === 'auto').finally(() => {
           setPartial(null)
-          if (got.trim()) show({ kind: 'answer', text: got })
+          said()
+          if (full.current) void vault.sync(true, true).catch(() => {})
         })
         turns.current = [...turns.current, answer]
         if (!calls.length) {
@@ -317,11 +338,12 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     // Another chat may have started in the meantime.
     if (running.current === stop) { running.current = null; setBusy(false); keep() }
   }
+  const canFull = !!status?.full && status.ai?.provider === 'claude-code'
   function send(text: string, label?: string) {
     text = text.trim()
     if (!text || running.current) return
     const first = !turns.current.length
-    if (first) style.current = aiStyle()
+    if (first) { style.current = aiStyle(); full.current = canFull ? wantsFull : '' }
     allCards.current = false
     turns.current = [...turns.current, { role: 'user', text, day: today(), ...context() }]
     show({ kind: 'mine', text: label ?? text })
@@ -334,6 +356,8 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     running.current = null
     turns.current = []
     own.current = []
+    full.current = ''
+    setWantsFull('')
     warned.current.clear()
     allCards.current = false
     id.current = newId()
@@ -370,7 +394,9 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
   }
 
   const waiting = items.some(i => (i.kind === 'proposal' && i.status === 'open') || (i.kind === 'tool' && (i.status === 'open' || i.status === 'running')))
-  const state = items.some(i => (i.kind === 'proposal' || i.kind === 'tool') && i.status === 'open') ? 'asks' : busy ? 'works' : 'done'
+  /** Claude Code asks in the full mode. */
+  const program = useProgramAsks(busy && !!full.current)
+  const state = program.asks || items.some(i => (i.kind === 'proposal' || i.kind === 'tool') && i.status === 'open') ? 'asks' : busy ? 'works' : 'done'
   const title = titleOf({ items })
   useEffect(() => onState(state, title), [state, title])
   const last = useRef({ hidden, state })
@@ -408,15 +434,15 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
         {ready !== null && !items.length && earlier.length > 0 && (
           <section className="earlier" aria-label={t`Earlier chats`}>
             <h3>{t`Earlier chats`}</h3>
-            <ul>{earlier.slice(0, allEarlier ? undefined : 5).map(c => (
+            <ul>{earlier.slice(0, allEarlier ? undefined : SHOWN).map(c => (
               <li key={c.id}>
-                <button onClick={() => resume(c)}><span>{titleOf(c)}</span><small className="muted">{when(c.at)}</small></button>
+                <button title={titleOf(c)} onClick={() => resume(c)}><span>{titleOf(c)}</span><small className="muted">{when(c.at)}</small></button>
                 <button className="icon" aria-label={t`Delete the chat “${titleOf(c)}”`} title={t`Delete`} onClick={() => void forgetChat(dbName, c.id).then(look)}><X /></button>
               </li>
             ))}</ul>
             <div className="earlier-actions">
-              {earlier.length > 5 && !allEarlier && <button onClick={() => setAllEarlier(true)}>{t`Show all ${earlier.length}`}</button>}
-              {earlier.length > 1 && <button onClick={() => { if (confirm(t`Delete all ${earlier.length} chats on this device?`)) void Promise.all(earlier.map(c => forgetChat(dbName, c.id))).then(look) }}>{t`Delete all`}</button>}
+              {earlier.length > SHOWN && !allEarlier && <button onClick={() => setAllEarlier(true)}>{t`Show all ${earlier.length}`}</button>}
+              {earlier.length > 1 && (allEarlier || earlier.length <= SHOWN) && <button onClick={() => { if (confirm(t`Delete all ${earlier.length} chats on this device?`)) void Promise.all(earlier.map(c => forgetChat(dbName, c.id))).then(look) }}>{t`Delete all`}</button>}
             </div>
           </section>
         )}
@@ -434,18 +460,30 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
             )
           }
           if (item.kind === 'step') {
-            return <p key={i} className="step">{item.text}{item.path && <> <button onClick={() => onOpen(item.path!)}>{nameOf(item.path)}</button></>}</p>
+            return <p key={i} className="step">{item.text}{item.code && <code title={item.code}>{item.code}</code>}{item.path && <> <button onClick={() => onOpen(item.path!)}>{nameOf(item.path)}</button></>}</p>
           }
           if (item.kind === 'paper') return <PaperCard key={i} paper={item.paper} vault={vault} tags={cards.settings?.flashcardTags ?? []} links={links} saved={item.saved} onSave={() => save(item, i)} onOpen={onOpen} />
           if (item.kind === 'tool') return <ToolUse key={i} item={item} onDecide={a => allow.current?.(a)} />
           return <Change key={i} item={item} onDecide={ok => decide.current?.(ok)} onUndo={() => undo(item)} onOpen={onOpen} onDeck={learn} />
         })}
         {partial && <Html className="md" html={render(dollarMath(partial), links)} growing />}
-        {busy && !partial && !waiting && <p className="muted" role="status">{t`Thinking…`}</p>}
+        {busy && !partial && !waiting && !program.asks && <p className="muted" role="status">{t`Thinking…`}</p>}
         {(error || problem) && <p className="error" role="alert">{error || problem}</p>}
         {retry && <button onClick={() => void run()}>{t`Try again`}</button>}
       </div>
-      {!hidden && tabs}
+      {program.asks && <div ref={program.place} className="program-asks" style={{ height: program.height! }} tabIndex={0} role="group" aria-label={t`Claude Code asks you something`} onFocus={() => void desktop!.focusQuestion()} />}
+      {!hidden && (
+        <div className="chat-bar">
+          {tabs}
+          {items.length ? full.current && <small className="muted">{full.current === 'auto' ? t`Folder: auto mode` : t`Folder: ask me`}</small> : canFull && (
+            <select aria-label={t`What Claude Code may do`} value={wantsFull} onChange={e => setWantsFull(e.target.value as typeof wantsFull)}>
+              <option value="">{t`Only answer`}</option>
+              <option value="ask">{t`Folder: ask me`}</option>
+              <option value="auto">{t`Folder: auto mode`}</option>
+            </select>
+          )}
+        </div>
+      )}
       <form onSubmit={e => { e.preventDefault(); send(draft) }}>
         <textarea ref={input} value={draft} rows={2} aria-label={t`Message to the AI`} placeholder={openName ? t`Ask about “${openName}” or all notes` : t`Ask about your notes`}
           onChange={e => setDraft(e.target.value)}
@@ -455,7 +493,12 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
         {busy ? <button type="button" onClick={() => running.current?.abort()}>{t`Stop`}</button>
           : <button className="primary" disabled={!draft.trim() || !ready}>{t`Ask`}</button>}
       </form>
-      <small className="muted">{t`Sends your message, selected text, and what the AI looks up in your notes. AI can be wrong.`}{using.length > 0 && ' ' + t`It can use: ${using.map(s => s.name).join(', ')}.`}</small>
+      {!items.length && (
+        <small className="muted">{!wantsFull ? t`The AI sees your question, selected text and notes that match. It can be wrong.`
+          : t`Claude Code can read everything in the folder with your notes, also passwords.` + ' ' + (wantsFull === 'ask' ? t`You see each change and each command first.`
+            : t`It changes files and runs commands without asking you. A mistake can also reach other files on your computer.`)}
+          {using.length > 0 && ' ' + t`It can use: ${using.map(s => s.name).join(', ')}.`}</small>
+      )}
     </section>
   )
 }

@@ -1,6 +1,7 @@
 /** Paths on Android always have "/". */
 export const sep = '/'
 export const delimiter = ':'
+export const relative = (from: string, to: string) => (to.startsWith(from + '/') ? to.slice(from.length + 1) : to === from ? '' : '../' + basename(to))
 export function normalize(path: string): string {
   const out: string[] = []
   for (const p of path.split('/')) {

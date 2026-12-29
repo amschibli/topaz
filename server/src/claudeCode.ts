@@ -5,10 +5,8 @@
  */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -25,7 +23,7 @@ export type Block = { type: 'text'; text: string } | { type: 'image'; source: { 
 export const MODELS = ['default', 'sonnet', 'opus', 'haiku', 'fable']
 /** Saved as the address. An older Topaz does not know Claude Code, and must not send notes to another service instead. */
 export const NO_ADDRESS = 'claude-code://local'
-const NOT_FOUND = 'Claude Code was not found where Topaz runs. Install it there first'
+export const NOT_FOUND = 'Claude Code was not found where Topaz runs. Install it there first'
 
 /** A program that was started from a menu often does not know the folders that a terminal knows. */
 export function findClaudeCode(path?: string): string | null {
@@ -56,10 +54,11 @@ function environment(program: string): NodeJS.ProcessEnv {
     CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', DISABLE_AUTOUPDATER: '1',
   }
 }
-/** No tools of its own, and nothing of what the user has set up for programming. An older version that does not know one of these refuses to start. */
+/** No tools of its own, and nothing of what the user has set up for programming. An older version that does not know one of these refuses to start.
+ * Empty values belong to their names in one piece, because some start scripts lose empty arguments. */
 const LOCKED = [
   '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-  '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
+  '--tools=', '--strict-mcp-config', '--setting-sources=', '--disable-slash-commands', '--no-session-persistence', '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
   // Twice more against files of the computer.
   '--settings', JSON.stringify({ permissions: { deny: ['Read'], blockReadsOutsideWorkingDirectories: true } }),
 ]
@@ -69,21 +68,29 @@ let running = 0
 /** Tests make it shorter. */
 export const limits = { silence: 300_000 }
 
-function start(program: string, args: string[], cwd: string) {
+export function start(program: string, args: string[], cwd: string) {
   const child = spawn(program, args, { cwd, env: environment(program), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
   const state = { errors: '', failed: null as NodeJS.ErrnoException | null }
   child.stderr.setEncoding('utf8').on('data', (s: string) => { state.errors = (state.errors + s).slice(-4000) })
   // It can end before it has read everything.
   child.stdin.on('error', () => {})
   const closed = new Promise<number | null>(done => {
-    child.on('error', e => { state.failed = e; done(null) })
+    // Not when it could only not be ended.
+    child.on('error', (e: NodeJS.ErrnoException) => { if (e.syscall !== 'kill') { state.failed = e; done(null) } })
     child.on('close', done)
   })
-  const stop = () => { child.kill(); setTimeout(() => child.kill('SIGKILL'), 2000).unref() }
-  return { child, state, closed, stop }
+  const send = (o: object) => { if (child.stdin.writable) child.stdin.write(JSON.stringify(o) + '\n') }
+  const stop = () => {
+    // Asked first: a program that a start script runs as another user cannot be ended from here.
+    send({ type: 'control_request', request_id: 'stop', request: { subtype: 'interrupt' } })
+    child.stdin.end()
+    child.kill()
+    setTimeout(() => child.kill('SIGKILL'), 2000).unref()
+  }
+  return { child, state, closed, send, stop }
 }
 
-function problem(kind: string, said: string, model: string): AiError {
+export function problem(kind: string, said: string, model: string): AiError {
   if (kind === 'authentication_failed' || /not logged in|\/login/i.test(said)) return new AiError('Claude Code is not signed in. Open a terminal where Topaz runs, enter “claude auth login” and follow the instructions')
   if (kind === 'model_not_found') return new AiError(`Claude Code does not know the model “${model}”`)
   if (kind === 'rate_limit') return new AiError('Claude Code is receiving too many requests, or your quota is used up. Try again later')
@@ -95,27 +102,46 @@ export interface Tool { name: string; description: string; schema: unknown }
 export interface Call { id: string; name: string; input: Record<string, unknown> }
 
 const PREFIX = 'mcp__topaz__'
-/** Tells Claude Code over MCP which tools there are. Only the program that was started knows the address and the key. */
-async function offer(tools: Tool[]) {
-  const key = randomBytes(24).toString('base64url')
-  const server = createServer(async (req, res) => {
-    if (req.headers.authorization !== `Bearer ${key}`) return res.writeHead(401).end()
-    if (req.method !== 'POST') return res.writeHead(405).end()
-    let m: { id?: unknown; method?: string; params?: { protocolVersion?: unknown } } = {}
-    try {
-      let body = ''
-      for await (const part of req.setEncoding('utf8')) body += part
-      m = JSON.parse(body)
-    } catch { return res.writeHead(400).end() }
-    if (m.id === undefined) return res.writeHead(202).end()
-    const answer = m.method === 'initialize' ? { result: { protocolVersion: m.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'topaz', version: '1' } } }
+/** For `talk` with tools. */
+export const OUR_TOOLS = ['--mcp-config', JSON.stringify({ mcpServers: { topaz: { type: 'sdk', name: 'topaz' } } })]
+type Running = ReturnType<typeof start>
+/**
+ * Asks over the input and output of the program, as the Agent SDK of Anthropic does. So there are no files with parts of notes, no address and no key,
+ * and it also works if a start script runs Claude Code as another user. Gives what the program says, and answers its questions about tools.
+ */
+export async function* talk(p: Running, o: { system: string; content: string | Block[]; tools?: Tool[]; use?: (name: string, input: any) => Promise<object>; before?: (name: string, input: any) => Promise<string | null> }): AsyncGenerator<any> {
+  const { tools = [], use, before } = o
+  p.send({ type: 'control_request', request_id: 'start', request: { subtype: 'initialize', hooks: before ? { PreToolUse: [{ matcher: 'Write|Edit|Bash', hookCallbackIds: ['before'], timeout: 600 }] } : null, systemPrompt: [o.system], ...(tools.length && { sdkMcpServers: ['topaz'] }) } })
+  // As it is: "@/some/file" in a note stays text.
+  p.send({ type: 'user', client_composed: true, message: { role: 'user', content: o.content } })
+  const answer = async (r: any): Promise<object> => {
+    if (r?.subtype === 'can_use_tool' && use) return use(String(r.tool_name), r.input ?? {})
+    // Before each change and command, also when Claude Code decides by itself. A text says why it must not happen.
+    if (r?.subtype === 'hook_callback' && before) {
+      const why = await before(String(r.input?.tool_name), r.input?.tool_input ?? {}).catch((e: Error) => `This could not be prepared: ${e.message}`)
+      return why === null ? {} : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: why } }
+    }
+    if (r?.subtype !== 'mcp_message') throw new Error('Not here')
+    const m = r.message ?? {}
+    return { mcp_response: { jsonrpc: '2.0', ...(m.id !== undefined && { id: m.id }), ...(m.id === undefined ? { result: {} }
+      : m.method === 'initialize' ? { result: { protocolVersion: m.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'topaz', version: '1' } } }
       : m.method === 'tools/list' ? { result: { tools: tools.map(t => ({ name: t.name, description: t.description, inputSchema: t.schema })) } }
-      : { error: { code: -32601, message: 'Not here' } }
-    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id: m.id, ...answer }))
-  })
-  await new Promise<void>((done, fail) => server.once('error', fail).listen(0, '127.0.0.1', done))
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
-  return { config: { mcpServers: { topaz: { type: 'http', url, headers: { Authorization: `Bearer ${key}` } } } }, close: () => { server.close(); server.closeAllConnections() } }
+      : { error: { code: -32601, message: 'Not here' } }) } }
+  }
+  for await (const line of createInterface({ input: p.child.stdout, crlfDelay: Infinity })) {
+    let e: any
+    try { e = JSON.parse(line) } catch { continue }
+    if (e?.type === 'control_request') {
+      const reply = (r: object) => p.send({ type: 'control_response', response: { request_id: e.request_id, ...r } })
+      void answer(e.request).then(response => reply({ subtype: 'success', response }), (x: Error) => reply({ subtype: 'error', error: x.message }))
+    } else if (e?.type === 'control_response' && e.response?.request_id === 'start' && e.response.subtype === 'error') {
+      yield { type: 'result', is_error: true, result: e.response.error }
+      p.stop()
+    }
+    // It waits for another question otherwise.
+    if (e?.type === 'result') p.child.stdin.end()
+    yield e
+  }
 }
 
 /** One answer, piece by piece. Ends quietly if it is stopped. With `tools`, the last thing can be the calls that Claude wants to make. */
@@ -126,35 +152,24 @@ export async function* askClaudeCode(c: { program?: string; model: string }, sys
   running++
   let dir = ''
   let stop = () => {}
-  let offered: Awaited<ReturnType<typeof offer>> | undefined
   let timer: NodeJS.Timeout | undefined
   try {
-    // The instructions can hold a note. As an argument, every program on the computer could see them.
+    // An empty folder.
     dir = mkdtempSync(join(tmpdir(), 'topaz-ai-'))
-    const file = join(dir, 'instructions.txt')
-    writeFileSync(file, system, { mode: 0o600 })
-    const mcp = join(dir, 'tools.json')
-    if (tools.length) {
-      offered = await offer(tools)
-      writeFileSync(mcp, JSON.stringify(offered.config), { mode: 0o600 })
-    }
-    const p = start(c.program, [...LOCKED, '--system-prompt-file', file, ...(offered ? ['--mcp-config', mcp] : []), '--effort', effort, ...(c.model && c.model !== 'default' ? [`--model=${c.model}`] : [])], dir)
+    const p = start(c.program, [...LOCKED, ...(tools.length ? OUR_TOOLS : []), '--effort', effort, ...(c.model && c.model !== 'default' ? [`--model=${c.model}`] : [])], dir)
     stop = p.stop
     signal.addEventListener('abort', stop)
     let silent = false
     const wait = () => { clearTimeout(timer); timer = setTimeout(() => { silent = true; p.stop() }, limits.silence) }
     wait()
-    p.child.stdin.end(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n')
 
     let kind = ''
     let missing = false
     let calls: Call[] | null = null
     const wanted = new Map<number, { id: string; name: string; json: string }>()
     let result: { is_error?: boolean; result?: unknown; errors?: unknown; stop_reason?: string | null } | undefined
-    for await (const line of createInterface({ input: p.child.stdout, crlfDelay: Infinity })) {
+    for await (const e of talk(p, { system, content, tools })) {
       wait()
-      let e: any
-      try { e = JSON.parse(line) } catch { continue }
       const event = e?.type === 'stream_event' ? e.event : null
       if (event?.type === 'content_block_delta' && event.delta?.type === 'text_delta') yield event.delta.text
       else if (event?.type === 'content_block_start' && event.content_block?.type === 'tool_use') wanted.set(event.index, { id: event.content_block.id, name: event.content_block.name, json: '' })
@@ -183,7 +198,6 @@ export async function* askClaudeCode(c: { program?: string; model: string }, sys
     signal.removeEventListener('abort', stop)
     // Also when nobody wants the rest of the answer.
     stop()
-    offered?.close()
     // Windows does not delete it as long as the program ends.
     if (dir) void rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => {})
   }

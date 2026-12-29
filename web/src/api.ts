@@ -71,6 +71,8 @@ export interface AiStatus {
   defaultModel: string
   /** Null if this account may not use it. */
   claudeCode: 'found' | 'missing' | null
+  /** Whether Claude Code may work in the folder with the notes, if the user wants it. Only in the desktop app. */
+  full: boolean
   /** The one in use. */
   ai: SavedAi | null
   saved: SavedAi[]
@@ -120,9 +122,11 @@ export type Turn =
 export interface AiTool { name: string; description: string; schema: Record<string, unknown> }
 export interface ToolCall { id: string; name: string; input: Record<string, unknown> }
 interface Answer { answer: Turn; calls: ToolCall[] }
-async function assistant(turns: Turn[], style: AiStyle, tools: AiTool[], onText: (t: string) => void, signal: AbortSignal): Promise<Answer> {
+/** What Claude Code did in the full mode. */
+export interface FullStep { tool: string; detail: string; path?: string; ok: boolean }
+async function assistant(turns: Turn[], style: AiStyle, tools: AiTool[], onText: (t: string) => void, signal: AbortSignal, full?: (s: FullStep) => void, auto = false): Promise<Answer> {
   let answer: Answer | undefined
-  await stream<{ text: string } | Answer>('/ai/assistant', { turns, style, tools }, m => { if ('answer' in m) answer = m; else onText(m.text) }, signal)
+  await stream<{ text: string } | { step: FullStep } | Answer>('/ai/assistant', { turns, style, tools, ...(full && { full: true, auto }) }, m => { if ('answer' in m) answer = m; else if ('step' in m) full?.(m.step); else onText(m.text) }, signal)
   if (!answer) throw new ApiError(0, t`The connection broke off`)
   return answer
 }

@@ -129,13 +129,80 @@ const steps = {
     await page.locator('.assistant .md', { hasText: 'Hello from the stand-in.' }).waitFor()
     await page.getByRole('button', { name: 'Close chat' }).click()
   },
+  async 'lets Claude Code work in the folder, after it has asked'() {
+    if (process.platform === 'win32') return
+    await page.keyboard.press('Alt+a')
+    const chat = page.locator('.assistant')
+    await chat.getByRole('button', { name: 'New chat' }).click()
+    const picture = async (of, name) => { if (process.env.PICTURE) await of.screenshot({ path: `${process.env.PICTURE}.${name}.png` }) }
+    // The question belongs to the program. The page has no way to answer it.
+    const asks = title => until(title, async () => { for (const p of browser.contexts()[0].pages()) if (p.url().endsWith('ask.html') && await p.getByRole('heading', { name: title }).count()) return p })
+    const ask = async text => {
+      await page.getByLabel('Message to the AI').fill(text)
+      await chat.getByRole('button', { name: 'Ask', exact: true }).click()
+    }
+    await chat.getByLabel('What Claude Code may do').selectOption('ask')
+    await picture(page, 'full')
+    await ask('Write a file')
+    const first = await asks('Claude Code wants to write “By Claude.md”')
+    await first.getByText('MADEBYCLAUDE').waitFor()
+    await picture(first, 'write')
+    // It is within the chat, and not in a window of its own.
+    const place = await chat.locator('.program-asks').boundingBox()
+    const size = await until('The place in the chat', async () => { const s = await first.evaluate(() => [innerWidth, innerHeight]); return Math.abs(s[0] - place.width) < 2 && s })
+    if (Math.abs(size[1] - (await chat.locator('.program-asks').boundingBox()).height) > 2) throw new Error('It does not fill its place')
+    // Somebody who is typing must not allow anything.
+    await first.keyboard.press('Enter')
+    await sleep(700)
+    if (existsSync(join(notes, 'By Claude.md'))) throw new Error('Enter allowed it')
+    await first.getByRole('button', { name: 'Allow', exact: true }).click()
+    const second = await asks('Claude Code wants to run a command')
+    // It waits while the chat is closed, and is there again afterwards.
+    await page.getByRole('button', { name: 'Close chat' }).click()
+    await sleep(500)
+    await page.keyboard.press('Alt+a')
+    await chat.locator('.program-asks').waitFor()
+    await picture(page, 'place')
+    same(disk('By Claude.md'), 'MADEBYCLAUDE', 'the file')
+    await second.getByText('echo not this').waitFor()
+    await picture(second, 'command')
+    await second.getByRole('button', { name: 'Don’t allow' }).click()
+    await chat.getByText('Hello from the stand-in.').waitFor()
+    await chat.locator('.step', { hasText: 'Did not work or was not allowed:' }).locator('code', { hasText: 'echo not this' }).waitFor()
+    await picture(page, 'steps')
+    // The auto mode is asked about once.
+    await chat.getByRole('button', { name: 'New chat' }).click()
+    await chat.getByLabel('What Claude Code may do').selectOption('auto')
+    await ask('Again')
+    const third = await asks('Turn on the auto mode for this chat?')
+    await picture(third, 'auto')
+    await third.getByRole('button', { name: 'Turn on' }).click()
+    await chat.getByText('Hello from the stand-in.').waitFor()
+    await chat.locator('.step', { hasText: 'Ran:' }).locator('code', { hasText: 'echo not this' }).waitFor()
+    if (!readdirSync(join(dir, 'data/topaz/before-claude')).length) throw new Error('The notes were not copied')
+    // With the chat closed, nobody could see the question there. So it has a window.
+    await chat.getByRole('button', { name: 'New chat' }).click()
+    await chat.getByLabel('What Claude Code may do').selectOption('ask')
+    await ask('Later')
+    await page.getByRole('button', { name: 'Close chat' }).click()
+    const fourth = await asks('Claude Code wants to write “By Claude.md”')
+    await until('The window', () => fourth.evaluate(() => !('inside' in document.documentElement.dataset) && innerWidth >= 360 && innerHeight >= 180))
+    await fourth.getByRole('button', { name: 'Don’t allow' }).click()
+    await (await asks('Claude Code wants to run a command')).getByRole('button', { name: 'Don’t allow' }).click()
+    await page.keyboard.press('Alt+a')
+    await chat.getByText('Hello from the stand-in.').waitFor()
+    // It is among the notes at once.
+    await page.getByRole('button', { name: 'Close chat' }).click()
+    await until('The new note', async () => (await call('GET', '/api/tree')).body.some(e => e.path === 'By Claude.md'))
+    rmSync(join(notes, 'By Claude.md'))
+  },
   async 'reminders need no push service, and sharing is not offered'() {
     same((await call('GET', '/api/reminders')).body, { publicKey: '', devices: 1, on: true }, 'the state')
     same((await call('POST', '/api/reminders/test', { tag: 'test', title: 'Topaz', body: 'made-up', url: '#learn' })).status, 200, 'a test')
     same(await page.getByText('Share by link').count(), 0, 'sharing')
   },
   async 'the page cannot reach the computer, and others cannot reach the notes'() {
-    same(await page.evaluate(() => [typeof require, typeof process, Object.keys(window.topazDesktop).sort().join()]), ['undefined', 'undefined', 'chooseFolder,folder,openFolder'], 'the page')
+    same(await page.evaluate(() => [typeof require, typeof process, Object.keys(window.topazDesktop).sort().join()]), ['undefined', 'undefined', 'chooseFolder,focusQuestion,folder,onQuestion,openFolder,placeQuestion'], 'the page')
     const origin = new URL(page.url()).origin
     same((await fetch(origin + '/api/tree')).status, 401, 'without the login')
     const before = page.url()

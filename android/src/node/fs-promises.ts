@@ -14,6 +14,8 @@ export async function readdir(path: string, _options: { withFileTypes: true }) {
 }
 export const mkdir = (path: string) => theDisk().mkdir(normalize(path))
 export const rename = (from: string, to: string) => theDisk().rename(normalize(from), normalize(to))
+/** Only for the full mode of Claude Code, which the app never offers. */
+export const cp = async () => { throw new Error('This is not possible in the app') }
 export const unlink = (path: string) => theDisk().unlink(normalize(path))
 export const rmdir = (path: string) => theDisk().rmdir(normalize(path))
 export async function rm(path: string, options?: { force?: boolean }) {

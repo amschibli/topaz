@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config'
 import { replaceNode } from './replace.mjs'
 
 /** What only a server in a network has. The app cannot do these things yet, or never will. */
-const NOT_HERE = ['claudeCode', 'backup', 'calendarLinks', 'deploy', 'mail', 'passkeys', 'proxy', 'reminders', 'restore', 'update', 'security', 'desktop', 'age', 'offsite']
+const NOT_HERE = ['claudeCode', 'fullMode', 'backup', 'calendarLinks', 'deploy', 'mail', 'passkeys', 'proxy', 'reminders', 'restore', 'update', 'security', 'desktop', 'age', 'offsite']
 /** Single tests that look into the database file with Node, or need a network. What they check is in android/test, too, where it matters. */
 const WITH_NODE = [
   'limits login attempts', 'tells the other devices at once', 'knows devices that logged in before there was a list', 'keeps them encrypted and only hands out what is new',

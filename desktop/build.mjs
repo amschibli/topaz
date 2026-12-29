@@ -8,5 +8,5 @@ await build({
   ssr: { noExternal: true, external: ['electron'], target: 'node' },
   build: { ssr: 'main.ts', outDir: 'dist', emptyOutDir: true, target: 'node24', minify: false, rolldownOptions: { output: { entryFileNames: 'main.mjs', codeSplitting: false } } },
 })
-copyFileSync(here + '/preload.cjs', here + '/dist/preload.cjs')
+for (const f of ['preload.cjs', 'ask.cjs', 'ask.html']) copyFileSync(here + '/' + f, here + '/dist/' + f)
 copyFileSync(here + '/../web/public/app-512.png', here + '/dist/icon.png')

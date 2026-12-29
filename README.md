@@ -773,7 +773,9 @@ Everything works as with the other services, except for turning speech into text
 You see and approve every change as usual. The answers count towards the limits of your subscription, and take a little longer because the program starts for each.
 
 - **Your sign-in stays in Claude Code.** Topaz starts the installed program and never sees, asks for or stores the sign-in.
-- **It only answers.** Topaz starts it without tools for your computer, without your settings for programming and without access to files. A text like `@/some/file` in a note does not put that file into the question.
+- **Otherwise it only answers.** Topaz starts it without tools for your computer, without your settings for programming and without access to files. A text like `@/some/file` in a note does not put that file into the question.
+- **Full mode, only in the desktop app:** if you choose it for a chat, Claude Code may work in the folder with your notes, and make Excel and PowerPoint files, for example. It asks you before each
+  change and each command, or decides itself in the auto mode. Please read [docs/desktop.md](docs/desktop.md#the-full-mode-of-claude-code) first. The code is in `server/src/fullMode.ts`.
 - **Only for yourself.** Anthropic does not allow others to use your subscription, so the server allows it for one account.
 - Topaz needs a current version. If Anthropic changes how the program is used, it can stop working until Topaz is updated. The code is in `server/src/claudeCode.ts`.
 
