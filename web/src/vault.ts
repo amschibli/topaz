@@ -45,6 +45,8 @@ export interface Remote {
   move(from: string, to: string): Promise<unknown>
   remove(path: string, etag: string): Promise<unknown>
   removeFile(path: string, etag: string): Promise<unknown>
+  /** The last text of a note that was deleted before it was saved, so that it is among the deleted ones. */
+  keepDeleted?(path: string, text: string): Promise<unknown>
   createFolder(path: string): Promise<unknown>
   moveFolder(from: string, to: string): Promise<unknown>
   /** Only if it is empty. */
@@ -252,7 +254,8 @@ export class Vault {
   }
   /** Notes and other changes that are only on this device. */
   get waiting(): number {
-    let n = this.#plan.size
+    // A deleted note and its last text are one change.
+    let n = this.#plan.size - this.#planned('last').filter(([path]) => this.#plan.has('gone ' + path)).length
     for (const note of this.notes.values()) if (isWaiting(note)) n++
     return n
   }
@@ -286,6 +289,8 @@ export class Vault {
   /** Creates a note at once, also offline. */
   create(path: string, text = '') {
     this.#checkNew(path)
+    // It is back, so nothing of it was deleted.
+    if (this.#plan.has('last ' + path)) this.#note('last', path, null)
     this.times.set(path, Date.now())
     this.#set({ path, text, base: null })
     this.#listChanged()
@@ -367,8 +372,10 @@ export class Vault {
     const list = typeof paths === 'string' ? [paths] : [...paths]
     if (list.some(p => this.files.get(p) === null && !this.#plan.has('up ' + p))) throw new Error(t`This file is not ready yet. Try again in a moment`)
     for (const path of list) {
-      const base = this.notes.get(path)?.base
-      if (this.notes.has(path)) {
+      const note = this.notes.get(path)
+      const base = note?.base
+      if (note) {
+        if (isDirty(note) && note.text.trim()) this.#note('last', path, note.text)
         if (base) this.#note('gone', base.at ?? path, base.etag)
         if (this.#sending?.path === path) this.#sending.path = null
         this.#delete(path)
@@ -419,13 +426,13 @@ export class Vault {
     else this.#note('old', path, '')
   }
 
-  #note(kind: 'gone' | 'file' | 'up' | 'new' | 'old', path: string, value: string | null) {
+  #note(kind: 'gone' | 'last' | 'file' | 'up' | 'new' | 'old', path: string, value: string | null) {
     const key = kind + ' ' + path
     applyPlan(this.#plan, new Map([[key, value]]))
     this.#planChanges.set(key, value)
     this.#touch(null)
   }
-  #planned(kind: 'gone' | 'file' | 'up' | 'new' | 'old'): [path: string, value: string][] {
+  #planned(kind: 'gone' | 'last' | 'file' | 'up' | 'new' | 'old'): [path: string, value: string][] {
     return [...this.#plan].filter(([k]) => k.startsWith(kind + ' ')).map(([k, v]) => [k.slice(kind.length + 1), v])
   }
 
@@ -573,6 +580,12 @@ export class Vault {
         return status === 409 || status === 404 || undefined
       })
       if (settled && this.#plan.get('gone ' + path) === etag) this.#note('gone', path, null)
+    }
+
+    // After the deletion, so that this is the newest text. A server that does not want it must not hold up the rest.
+    for (const [path, text] of this.#planned('last')) {
+      const settled = await step(path, async () => this.#remote.keepDeleted?.(path, text), status => (status < 500 && status !== 429) || undefined)
+      if (settled && this.#plan.get('last ' + path) === text) this.#note('last', path, null)
     }
 
     // A whole folder moves in one step if nothing of it stays behind. If the server does not want that, its files go one by one.

@@ -19,7 +19,6 @@ export const TEXTS = [
   ['https://topaz-notes.app/preview.png', 'https://topaz-notes.app/preview-de.png'],
   ['The golden gem of Topaz next to the words: Your notes, with the flashcards already in them', 'Der goldene Edelstein von Topaz, daneben steht: Notizen schreiben und gleich damit lernen'],
   ['<link rel="canonical" href="https://topaz-notes.app/">', '<link rel="canonical" href="https://topaz-notes.app/de/">'],
-  ['Marketing website for Topaz, a self-hosted app', 'German marketing website for Topaz, a self-hosted app'],
   // ---- Navigation ----
   ['Skip to the content', 'Zum Inhalt springen'],
   ['aria-label="Main"', 'aria-label="Hauptmenü"'], ['aria-label="Menu"', 'aria-label="Menü"'],
@@ -30,7 +29,7 @@ export const TEXTS = [
   // ---- Start ----
   ['Your notes, with the flashcards already in them</h1>', 'Notizen schreiben und gleich damit lernen</h1>'],
   ['Topaz is a free app for notes, spaced repetition and your calendar. You run it yourself, and everything stays in plain files in a folder you own.', 'Topaz vereint Notizen, Karteikarten und Kalender in einer kostenlosen App. Sie läuft auf deinem eigenen Computer oder Server, und alles bleibt in normalen Dateien, die dir gehören.'],
-  ['>Get Topaz</a>', '>Topaz installieren</a>'], ['See what it does</a>', 'Funktionen ansehen</a>'], ['View the code on GitHub</a>', 'Code auf GitHub ansehen</a>'],
+  ['>Get Topaz</a>', '>Topaz installieren</a>'], ['See what it does</a>', 'Funktionen ansehen</a>'],
   ['aria-pressed="false">Note</button>', 'aria-pressed="false">Notiz</button>'], ['aria-pressed="true">Card</button>', 'aria-pressed="true">Karteikarte</button>'],
   // ---- The app ----
   ['Shows only what you need', 'Zeigt nur, was du brauchst'], ['When you start, choose school, IT or everything. You can switch each part on or off later.', 'Beim Start wählst du Schule, IT oder alles. Jeden Bereich kannst du später ein- oder ausschalten.'],
@@ -51,7 +50,11 @@ export const TEXTS = [
   ['What does it produce?<i>::</i>Sugar precursors (G3P)', 'Was entsteht dabei?<i>::</i>Eine Vorstufe von Zucker (G3P)'],
   ['</span>Draw the diagram</p>', '</span>Diagramm zeichnen</p>'],
   ['<b>Outline</b><span>Light reactions</span><span>Calvin cycle</span><b>Linked from</b><span class="lnk">Plant cells</span><span class="lnk">Lab report</span><b>Properties</b><span>subject: Biology</span><span>exam: 2027-01-22</span>', '<b>Gliederung</b><span>Lichtreaktionen</span><span>Calvin-Zyklus</span><b>Verlinkt von</b><span class="lnk">Pflanzenzellen</span><span class="lnk">Laborbericht</span><b>Eigenschaften</b><span>fach: Biologie</span><span>exam: 2027-01-22</span>'],
-  ['Simplified view with example notes.', 'Vereinfachte Darstellung mit Beispielnotizen.'],
+  ['Simplified view with example notes.', 'Vereinfachte Darstellung mit Beispielnotizen.'], ['The real app, with example notes.', 'Die echte App mit Beispielnotizen.'],
+  ['aria-label="What to look at"', 'aria-label="Ansicht"'], ['>On a computer</button>', '>Am Computer</button>'], ['>On a phone</button>', '>Auf dem Handy</button>'], ['>Simplified</button>', '>Vereinfacht</button>'],
+  ['Topaz on a computer: folders on the left, a note about photosynthesis with a formula and flashcards on the right', 'Topaz am Computer: links die Ordner, rechts eine Notiz zur Photosynthese mit einer Formel und Karteikarten'],
+  ['The same note on a phone', 'Dieselbe Notiz auf dem Handy'], ['A flashcard on a phone, with its answer and four buttons for how well you knew it', 'Eine Karteikarte auf dem Handy, mit der Antwort und vier Knöpfen dafür, wie gut du sie wusstest'],
+  ...['pc', 'phone', 'card'].flatMap(x => ['light', 'dark'].map(y => [`"app/${x}-en-${y}.webp"`, `"../app/${x}-de-${y}.webp"`])),
   // ---- Learning ----
   ['Drawing of a plant cell with its parts named', 'Zeichnung einer Pflanzenzelle mit beschrifteten Teilen'],
   ['>Vacuole</text>', '>Vakuole</text>'], ['>Nucleus</text>', '>Zellkern</text>'], ['>Chloroplast</text>', '>Chloroplast</text>'], ['>Cell wall</text>', '>Zellwand</text>'],
@@ -134,7 +137,7 @@ export const TEXTS = [
   ['aria-label="More features"', 'aria-label="Weitere Funktionen"'],
   // ---- Installing ----
   ["<h2>Download Topaz</h2>","<h2>Topaz herunterladen</h2>"],
-  ["Free, without an account, on one device. Choose yours:","Kostenlos, ohne Konto, auf einem Gerät. Wähle deines:"],
+  ["<p>Free and open source.</p>","<p>Kostenlos und quelloffen.</p>"], ['aria-label="Where Topaz runs"', 'aria-label="Wo Topaz läuft"'], ['>On one device</button>', '>Auf einem Gerät</button>'], ['>On your own server</button>', '>Auf eigenem Server</button>'],
   ["aria-label=\"Your device\"","aria-label=\"Dein Gerät\""],
   [">Download for Windows</a>",">Für Windows herunterladen</a>"],
   [">Open the downloaded file.</li>",">Öffne die heruntergeladene Datei.</li>"],

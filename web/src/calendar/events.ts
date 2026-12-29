@@ -54,8 +54,9 @@ const DATES = ['dtstart', 'dtend', 'recurrence-id', 'exdate', 'rdate']
 function addZone(root: ICAL.Component, tzid: string, year: number): boolean {
   const there = root.getAllSubcomponents('vtimezone').filter(z => z.getFirstPropertyValue('tzid') === tzid)
   // In a file with many events, the zone may be described only from a later year on. Before that, it would be off by an hour.
-  const since = there.flatMap(z => z.getAllSubcomponents()).map(c => String((c.getFirstProperty('dtstart')?.toJSON() as unknown[] | undefined)?.[3] ?? '')).sort()[0]
-  if (there.length && (!since || Number(since.slice(0, 4)) < year)) return true
+  const since = there.flatMap(z => z.getAllSubcomponents()).map(c => String((c.getFirstProperty('dtstart')?.toJSON() as unknown[] | undefined)?.[3] ?? '')).filter(Boolean).sort()[0]
+  // Without any beginning, the description is of no use.
+  if (since && Number(since.slice(0, 4)) < year) return true
   const text = describeZone(tzid, year)
   if (!text) return there.length > 0
   for (const z of there) root.removeSubcomponent(z)

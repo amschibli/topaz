@@ -10,7 +10,7 @@ import { renameTag } from '../src/renameTag.ts'
 import { findAll, replaced } from '../src/replaceAll.ts'
 import { mergeNotes, partOf, splitNote, copyText } from '../src/reshape.ts'
 import { layout, tableFrom } from '../src/table.ts'
-import { insertTable, insertFootnote } from '../src/tableEdit.ts'
+import { addColumn, addRow, changeAlign, insertFootnote, insertTable, nextCell, previousCell, removeColumn, removeRow, tableAt } from '../src/tableEdit.ts'
 import { addCard, changeCard, moveCard, readBoard, removeCard } from '../src/tasks/board.ts'
 import { nextTask, readRule, nextDay } from '../src/tasks/repeat.ts'
 import { tasksOf, ticked, replaceLine, withPriority } from '../src/tasks/tasks.ts'
@@ -212,5 +212,37 @@ random('editor', 60, d => {
     }
     for (let i = 0; i < 200 && undoDepth(view.state); i++) undo(view)
     if (!log.includes('server') && getText(view.state) !== text) bad('undo', { log, text, got: getText(view.state) })
+  } finally { view.destroy() }
+})
+
+random('tables in the editor', 200, d => {
+  const cell = () => d.of(['a', '', 'b c', 'x\\|y', '[[N\\|al]]', '😀', '`c`', 'ü'])
+  const width = 1 + d.below(4), row = () => '| ' + Array.from({ length: width }, cell).join(' | ') + ' |'
+  const [top, bottom] = [d.of(['', 'Text\n\n', '# T\n']), d.of(['', '\n\nEnde', '\nEnde'])]
+  const text = top + [row(), '|' + ' --- |'.repeat(width), ...Array.from({ length: d.below(4) }, row)].join('\n') + bottom
+  const view = new EditorView({ state: createState(text, () => {}, () => {}), parent: document.body })
+  try {
+    for (let i = 0; i < 12; i++) {
+      const doc = view.state.doc, lines = doc.toString().split('\n').map((l, n) => ({ l, n: n + 1 })).filter(x => x.l.includes('|'))
+      if (!lines.length) return
+      const line = doc.line(d.of(lines).n)
+      view.dispatch({ selection: { anchor: line.from + d.below(line.length + 1) } })
+      const p = tableAt(view.state)
+      if (!p) return bad('no table', { doc: doc.toString(), line: line.number })
+      const rows = p.table.rows.map(r => [...r])
+      const op = d.below(7)
+      const run = [addRow, addColumn, removeRow, removeColumn, nextCell, previousCell, changeAlign][op]!
+      run(view)
+      if (op === 0) rows.splice(p.row + 1, 0, p.table.align.map(() => ''))
+      if (op === 1) for (const r of rows) r.splice(p.col + 1, 0, '')
+      if (op === 2 && p.row > 0) rows.splice(p.row, 1)
+      if (op === 3) for (const r of rows) r.splice(p.col, 1)
+      if (op === 4 && p.col + 1 === p.table.align.length && p.row + 1 === rows.length) rows.push(p.table.align.map(() => ''))
+      const now = getText(view.state)
+      if (!now.startsWith(top) || !now.endsWith(bottom)) bad('around the table', { op, before: doc.toString(), now })
+      if (op === 3 && p.table.align.length === 1) return
+      const t = tableFrom(now.slice(top.length).split('\n'), 0)
+      if (JSON.stringify(t?.table.rows) !== JSON.stringify(rows)) bad('table', { op, row: p.row, col: p.col, before: doc.toString(), now, want: rows, got: t?.table.rows })
+    }
   } finally { view.destroy() }
 })

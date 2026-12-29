@@ -519,6 +519,13 @@ export async function buildApp(opts: AppOptions) {
     }
     return out
   })
+  /** A note that was deleted before its last text could be saved. */
+  app.post<{ Body: Body }>('/api/deleted', async req => {
+    const { path, content } = req.body ?? {}
+    if (typeof content !== 'string') throw new HttpError(400, 'Content is missing')
+    store.addVersion(...vaultOf(req), checkNotePath(path), content, null)
+    return { ok: true }
+  })
   app.get('/api/deleted', async req => store.listDeleted(...vaultOf(req)))
   app.get<{ Querystring: { id?: string } }>('/api/version', async req => {
     const id = Number(req.query.id)

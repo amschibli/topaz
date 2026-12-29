@@ -18,6 +18,8 @@ export interface Change {
   sent?: number
   /** What is in the calendar instead, if somebody changed the event in the meantime. Null if it was deleted. */
   other?: { etag: string; ics: string } | null
+  /** Versions that were sent without an answer. Any of them may be in the calendar, and then nobody else has changed the event. */
+  tried?: string[]
   /** Why the calendar does not take it. */
   error?: string
 }
@@ -33,6 +35,13 @@ const sameText = (a: string, b: string) => lines(a).join('\n') === lines(b).join
 const MARKS = /^(?:UID|RECURRENCE-ID|SEQUENCE|LAST-MODIFIED|DTSTART|DTEND|SUMMARY)\b/i
 /** Whether a change has arrived already, only that the answer got lost. Servers add things of their own, but keep these lines. */
 export const isSame = (a: string, b: string) => { const [x, y] = [a, b].map(s => lines(s).filter(l => MARKS.test(l)).sort().join('\n')); return x === y }
+
+const OWN_LINES = /^(?:DTSTAMP|CREATED|LAST-MODIFIED|SEQUENCE|PRODID|VERSION|CALSCALE|METHOD|X-)/i
+const content = (ics: string) => lines(ics.replace(/BEGIN:VTIMEZONE[^]*?END:VTIMEZONE/g, '')).filter(l => !OWN_LINES.test(l)).sort().join('\n')
+/** Whether this is one of the versions from here, apart from what servers add. A change by somebody else must not be taken for it. */
+const isOurs = (c: Change, ics: string) => !!c.tried?.some(x => content(x) === content(ics))
+/** Whether it may have arrived although there was no answer. */
+const noAnswer = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status >= 500)
 
 /** Whether it needs the user. Everything else only waits for a connection. */
 export const isStuck = (c: Change) => !c.sent && (c.other !== undefined || !!c.error)
@@ -104,23 +113,38 @@ export class Outbox {
     const { calendar, id, etag } = file
     let failed = false
     if (!this.#list.some(c => keyOf(c) === keyOf(file)) && etag && navigator.onLine !== false) {
-      try { await api.splitEvent({ calendar, id, etag, ics: old }, next); return } catch (e) { if (!(e instanceof ApiError && e.status === 0)) throw e }
+      try {
+        await api.splitEvent({ calendar, id, etag, ics: old }, next)
+        this.#shown({ calendar, id, etag: '', was: file.ics, ics: old }, { calendar, id: next.id, etag: '', ics: next.ics })
+        return
+      } catch (e) { if (!(e instanceof ApiError && e.status === 0)) throw e }
       failed = true
     }
-    this.#keep({ calendar, id, etag, was: file.ics, ics: old }, { calendar, id: next.id, etag: null, ics: next.ics, after: keyOf(file) })
+    const sent = (ics: string) => (failed ? { tried: [ics] } : {})
+    this.#keep({ calendar, id, etag, was: file.ics, ics: old, ...sent(old) }, { calendar, id: next.id, etag: null, ics: next.ics, after: keyOf(file), ...sent(next.ics) })
     if (!failed) await this.flush()
   }
 
+  /** These have arrived. They stay on the screen until the calendar is loaded again, also if that fails at first. */
+  #shown(...changes: Change[]) {
+    const keys = new Set(changes.map(keyOf))
+    const others = (l: Change[]) => l.filter(x => !keys.has(keyOf(x)))
+    try { this.#update(l => [...others(l), ...changes.map(c => ({ ...c, sent: Date.now() }))]) } catch {
+      // Without space for that nothing is lost, because the calendar has them.
+      if (this.#list.some(x => keys.has(keyOf(x)))) this.#update(others)
+    }
+  }
   async #put(c: Change) {
     const there = this.#list.find(x => keyOf(x) === keyOf(c))
     let failed = false
     if ((!there || there.sent) && c.etag !== '' && navigator.onLine !== false) {
       try {
-        await this.#send(c)
-        if (there) this.#update(l => l.filter(x => keyOf(x) !== keyOf(c)))
+        const etag = await this.#send(c)
+        this.#shown({ ...c, etag: etag ?? '' })
         return
       } catch (e) { if (!(e instanceof ApiError && e.status === 0)) throw e }
       failed = true
+      if (c.ics !== null) c = { ...c, tried: [c.ics] }
     }
     this.#keep(c)
     // Without a connection a moment ago, the next try can wait.
@@ -139,10 +163,10 @@ export class Outbox {
       const put = (next: Change) => all.map(x => (x === old ? next : x))
       if (!old) return [...all, c]
       if (old.sent) return put({ ...c, etag: old.etag ?? '', was: old.ics ?? c.was })
-      // It never was in the calendar, so nobody has to hear of it.
-      if (old.etag === null && c.ics === null) return all.filter(x => x !== old)
+      // It never was in the calendar, or somebody else has deleted it already, so nobody has to hear of it.
+      if (c.ics === null && (old.other === null || (old.etag === null && !old.tried))) return all.filter(x => x !== old)
       const { error: _, ...rest } = old
-      return put({ ...rest, ics: c.ics })
+      return put({ ...rest, ics: c.ics, ...(old.etag === null && c.ics === null && { etag: '', was: old.tried?.at(-1) }) })
     }, list))
   }
 
@@ -193,7 +217,7 @@ export class Outbox {
     // Before the second part of a series goes out, it must be clear that the first one can follow. And after a change with an unknown version, someone else may have been there.
     if (etag === '' || (seconds.length && etag !== null)) {
       const { event } = await api.event(c.calendar, c.id)
-      if (!event || (event.etag !== etag && !sameText(event.ics, c.was ?? '') && !(etag === '' && isSame(event.ics, c.was ?? '')))) return this.#differs(c, event)
+      if (!event || (event.etag !== etag && !isOurs(c, event.ics) && !sameText(event.ics, c.was ?? '') && !(etag === '' && isSame(event.ics, c.was ?? '')))) return this.#differs(c, event)
       etag = event.etag
     }
     for (const s of seconds) {
@@ -203,29 +227,32 @@ export class Outbox {
     }
     for (let again = true; ; again = false) {
       try { return this.#done(c, await this.#send({ ...c, etag })) } catch (e) {
+        if (c.ics !== null && noAnswer(e)) this.#tried(c, c.ics)
         if (!(e instanceof ApiError) || e.status === 0 || e.status === 401 || e.status === 429 || e.status >= 500) throw e
         if (e.status !== 409 && e.status !== 404) { this.#set(c, { error: e.message }); return false }
         const { event } = await api.event(c.calendar, c.id)
-        // Only the version is another one. That happens, for example when a server sorts its calendars anew.
-        if (again && event && c.was !== undefined && event.etag !== etag && sameText(event.ics, c.was)) { etag = event.etag; continue }
-        if (!event && c.etag === null) { this.#set(c, { error: t`This calendar does not exist any more.` }); return false }
+        // It is what was sent before, or only the version is another one. That happens, for example when a server sorts its calendars anew.
+        if (again && event && event.etag !== etag && ((isOurs(c, event.ics) && !(c.ics && content(c.ics) === content(event.ics))) || (c.was !== undefined && sameText(event.ics, c.was)))) { etag = event.etag; continue }
+        if (!event && c.etag === null && c.ics !== null) { this.#set(c, { error: t`This calendar does not exist any more.` }); return false }
         return this.#differs(c, event)
       }
     }
   }
   #differs(c: Change, now: { etag: string; ics: string } | null): boolean {
-    if (c.ics === null ? !now : !!now && isSame(now.ics, c.ics)) return this.#done(c, now && now.etag)
+    if (c.ics === null ? !now : !!now && (isSame(now.ics, c.ics) || content(now.ics) === content(c.ics))) return this.#done(c, now && now.etag)
     this.#set(c, { other: now && { etag: now.etag, ics: now.ics } })
     return false
   }
   #set(c: Change, more: Partial<Change>) { this.#update(l => l.map(x => (keyOf(x) === keyOf(c) && !x.sent ? { ...x, ...more } : x))) }
+  #tried(c: Change, ics: string) { this.#update(l => l.map(x => (keyOf(x) === keyOf(c) && !x.sent && !x.tried?.includes(ics) ? { ...x, tried: [...x.tried ?? [], ics] } : x))) }
   #done(c: Change, etag: string | null): boolean {
     let changed = false
     this.#update(l => l.map(x => {
       if (keyOf(x) !== keyOf(c)) return x
-      if (x.ics === c.ics) return { ...x, etag: etag ?? '', sent: Date.now() }
+      const { tried: _, ...rest } = x
+      if (x.ics === c.ics) return { ...rest, etag: etag ?? '', sent: Date.now() }
       changed = true
-      return { ...x, etag: c.ics === null ? null : etag ?? '', was: c.ics ?? undefined }
+      return { ...rest, etag: c.ics === null ? null : etag ?? '', was: c.ics ?? undefined }
     }))
     return changed
   }
@@ -235,7 +262,7 @@ export class Outbox {
   async keepMine(c: Change) {
     this.#update(l => l.map(x => {
       if (keyOf(x) !== keyOf(c)) return x
-      const { other, error: _, ...rest } = x
+      const { other, error: _, tried: _tried, ...rest } = x
       return other === undefined ? rest : { ...rest, etag: other && other.etag, was: other?.ics }
     }))
     await this.flush()

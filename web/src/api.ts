@@ -330,5 +330,6 @@ export const api = {
   removeDevice: () => call('DELETE', '/reminders/device'),
   testReminder: (r: Omit<Reminder, 'at'>) => call('POST', '/reminders/test', r),
   reviews: (device: string, days: DayCounts) => call<DayCounts>('POST', '/reviews', { device, days }),
+  keepDeleted: (path: string, content: string) => call('POST', '/deleted', { path, content }),
   remove: (path: string, etag: string) => call('DELETE', `/file?path=${q(path)}&etag=${q(etag)}`),
 }

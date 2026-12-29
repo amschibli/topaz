@@ -203,6 +203,11 @@ describe('what random tests found', () => {
     const later = createEvent(form({ start: '2028-05-01T10:00', end: '2028-05-01T11:00' }), 'u')
     const early = later.replace(/(DT(?:START|END);TZID=[^:]+:)20280501/g, '$120260201')
     expect(show(between(early, '2026-02-01', '2026-02-02'))).toEqual(['2026-02-01T10:00-11:00 T'])
+    // One part of the description, or all of them, without a beginning.
+    const first = early.replace(/(BEGIN:(?:STANDARD|DAYLIGHT)\r?\n(?:(?!END:)[^\n]*\n)*?)DTSTART:[^\n]*\n/, '$1')
+    const every = early.replace(/(BEGIN:(?:STANDARD|DAYLIGHT)\r?\n(?:(?!END:)[^\n]*\n)*?)DTSTART:[^\n]*\n/g, '$1')
+    expect([first === early, every === first]).toEqual([false, false])
+    for (const broken of [first, every]) expect(show(between(broken, '2026-02-01', '2026-02-02'))).toEqual(['2026-02-01T10:00-11:00 T'])
   })
   it('renames a series although one repetition was moved behind its end', () => {
     const ics = createEvent(form({ repeat: 'DAILY', until: '2026-12-27' }), 'u')

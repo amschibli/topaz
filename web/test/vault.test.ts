@@ -774,3 +774,29 @@ it('does not ask when notes come back, a folder was renamed elsewhere, or only s
   expect(v.missing).toEqual([])
   expect(v.notes.size).toBe(18)
 })
+
+it('keeps the last text of a note that was deleted before it was saved', async () => {
+  const kept: string[] = []
+  Object.assign(remote, { keepDeleted: (p: string, text: string) => asApi(async () => { kept.push(`${p}: ${text}`) }) })
+  try {
+    const v = await device()
+    await v.sync()
+    online = false
+    v.create('Offline.md', 'written on the train')
+    v.create('Back.md', 'deleted and taken back')
+    v.create('Empty.md')
+    change(v, 'three', 'three, and more')
+    for (const p of ['Offline.md', 'Back.md', 'Empty.md', PATH]) v.remove(p)
+    v.create('Back.md', 'deleted and taken back')
+    await v.sync()
+    expect(kept).toEqual([])
+    online = true
+    await v.sync()
+    expect(kept).toEqual(['Offline.md: written on the train', 'Note.md: one\ntwo\nthree, and more\nfour\nfive\n'])
+    expect([mock.files.has(PATH), mock.files.has('Back.md'), v.waiting]).toEqual([false, true, 0])
+    // What the server has already needs nothing more.
+    v.remove('Back.md')
+    await v.sync()
+    expect(kept).toHaveLength(2)
+  } finally { delete (remote as { keepDeleted?: unknown }).keepDeleted }
+})

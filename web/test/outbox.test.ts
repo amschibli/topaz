@@ -58,12 +58,25 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); online(true) })
 const shown = () => box.over([...f.events.keys()].map(f.file)).map(e => `${e.id}: ${/SUMMARY:(.*)/.exec(e.ics)![1]}${e.waiting ? ' (waits)' : ''}`).sort()
 
+it('says nothing of a full device if the change has arrived', async () => {
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
+  await box.change(f.file('a'), ics('A2'))
+  expect([f.titles(), box.waiting]).toEqual([['a: A2', 'b: B'], 0])
+  // What has not arrived is not there afterwards, so the user must know.
+  online(false)
+  await expect(box.change(f.file('b'), ics('B2'))).rejects.toThrow('no space')
+  full.mockRestore()
+})
 describe('changes to events', () => {
   it('go out at once with a connection', async () => {
     await box.change(f.file('a'), ics('A2'))
     await box.add('c', 'n', ics('N'))
     await box.remove(f.file('b'))
     expect(f.titles()).toEqual(['a: A2', 'n: N'])
+    expect([box.waiting, box.stuck]).toEqual([0, []])
+    // They stay on the screen until the calendar was loaded again.
+    expect(box.over([]).map(e => e.id)).toEqual(['a', 'n'])
+    box.arrived(Date.now() + 1)
     expect(box.get()).toEqual([])
     expect(box.later).toBe('')
     // The user is told at once if the event has changed, because the form is still open.

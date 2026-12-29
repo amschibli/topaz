@@ -6,8 +6,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Topaz: Notizen-App</title>
-  <meta name="claude:search"
-    content="German marketing website for Topaz, a self-hosted app for Markdown notes, flashcards and calendar. Visitors try a flashcard on the face of a large golden gem, uncover labels on a drawing of a plant cell, write by hand on a sheet of paper, look into example files, and copy the install commands. White and graphite with one blue. Landing page, product site, homepage.">
   <meta name="description"
     content="Topaz ist eine kostenlose App für Markdown-Notizen, Karteikarten und Kalender. Sie läuft auf deinem eigenen Computer oder Server und speichert alles in normalen Dateien.">
   <meta property="og:title" content="Topaz: Notizen, Karteikarten und Kalender in einer App">
@@ -54,14 +52,6 @@
       --field: light-dark(#2c3fdd, #1c2a9c);
       --shade: light-dark(rgb(16 22 60/.13), rgb(0 0 0/.5));
       --mono: "Atkinson Mono", ui-monospace, Menlo, Consolas, monospace
-    }
-
-    :root[data-theme=light] {
-      color-scheme: light
-    }
-
-    :root[data-theme=dark] {
-      color-scheme: dark
     }
 
     * {
@@ -615,6 +605,25 @@
       margin-top: 16px
     }
 
+    .view th button {
+      min-height: 44px;
+      margin: -9px 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-weight: 700
+    }
+
+    .view th[aria-sort] button::after {
+      content: " ↑"
+    }
+
+    .view th[aria-sort=descending] button::after {
+      content: " ↓"
+    }
+
     .view :is(td, th) {
       text-align: left;
       padding: 9px 12px 9px 0;
@@ -860,10 +869,49 @@
       background: var(--tint)
     }
 
+    .places {
+      display: flex;
+      gap: 24px;
+      margin-top: 22px;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .places button {
+      min-height: 48px;
+      margin-bottom: -1px;
+      padding: 0;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      background: none;
+      color: var(--dim);
+      font-weight: 700
+    }
+
+    .places button[aria-pressed=true] {
+      border-color: var(--accent);
+      color: var(--ink)
+    }
+
+    .places[hidden],
+    .place[hidden] {
+      display: none
+    }
+
     .ways {
-      margin-top: 40px;
-      padding-top: 32px;
+      margin-top: 28px
+    }
+
+    .try {
+      margin-top: 28px;
+      padding-top: 10px;
       border-top: 1px solid var(--line)
+    }
+
+    .try summary {
+      min-height: 44px;
+      align-content: center;
+      font-weight: 700;
+      cursor: pointer
     }
 
     .know {
@@ -1053,10 +1101,50 @@
       }
     }
 
+    .looks {
+      justify-content: center;
+      margin-top: 28px
+    }
+
+    .look {
+      margin-top: clamp(24px, 3vw, 36px)
+    }
+
+    .look[hidden] {
+      display: none
+    }
+
+    .look img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--line);
+      border-radius: clamp(10px, 1.6vw, 20px);
+      box-shadow: 0 30px 70px var(--shade)
+    }
+
+    .look>.small {
+      margin-top: 14px
+    }
+
+    .phones {
+      display: flex;
+      justify-content: center;
+      gap: clamp(12px, 4vw, 48px)
+    }
+
+    .phones picture {
+      flex: 0 1 312px
+    }
+
+    main:focus {
+      outline: none
+    }
+
     .app {
       display: grid;
       grid-template-columns: 86px 210px minmax(0, 1fr) 200px;
-      margin: clamp(28px, 4vw, 48px) 0 14px;
+      margin: 0 0 14px;
       border-radius: 20px;
       overflow: hidden;
       background: var(--card);
@@ -1574,7 +1662,7 @@
 </head>
 
 <body>
-  <a class="skip" href="#learn">Zum Inhalt springen</a>
+  <a class="skip" href="#main">Zum Inhalt springen</a>
   <!-- Icons: Lucide, ISC License, https://lucide.dev -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-repeat" viewBox="0 0 24 24">
@@ -1811,7 +1899,7 @@
         <div>
           <h1>Notizen schreiben und gleich damit lernen</h1>
           <p>Topaz vereint Notizen, Karteikarten und Kalender in einer kostenlosen App. Sie läuft auf deinem eigenen Computer oder Server, und alles bleibt in normalen Dateien, die dir gehören.</p>
-          <div class="row"><a class="btn main" href="#install">Topaz installieren</a><a class="btn" href="#learn">Funktionen ansehen</a><a class="btn" href="https://github.com/amschibli/topaz">Code auf GitHub ansehen</a></div>
+          <div class="row"><a class="btn main" href="#install">Topaz installieren</a><a class="btn" href="#app">Funktionen ansehen</a></div>
         </div>
         <div class="gem">
           <svg viewBox="8 0 48 64" aria-hidden="true">
@@ -1865,13 +1953,32 @@
     </div>
   </div>
 
-  <main>
+  <main id="main" tabindex="-1">
     <section class="band" id="app">
       <div class="in">
         <div class="mid">
           <h2>Notizen, Karteikarten und Kalender in einem Fenster</h2>
           <p>Topaz gibt es als Programm für deinen Computer. Mit einem eigenen Server nutzt du es zusätzlich im Browser und auf dem Handy.</p>
         </div>
+        <div class="systems looks" id="looks" role="group" aria-label="Ansicht" hidden><button data-look="pc">Am Computer</button><button data-look="phone">Auf dem Handy</button><button data-look="drawing">Vereinfacht</button></div>
+        <div class="look" id="look-pc">
+          <picture>
+              <source srcset="../app/pc-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../app/pc-de-light.webp" width="1920" height="1216" loading="lazy" alt="Topaz am Computer: links die Ordner, rechts eine Notiz zur Photosynthese mit einer Formel und Karteikarten">
+            </picture>
+          <p class="small mid">Die echte App mit Beispielnotizen.</p>
+        </div>
+        <div class="look" id="look-phone">
+          <div class="phones">
+            <picture>
+              <source srcset="../app/phone-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../app/phone-de-light.webp" width="624" height="1248" loading="lazy" alt="Dieselbe Notiz auf dem Handy">
+            </picture>
+            <picture>
+              <source srcset="../app/card-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../app/card-de-light.webp" width="624" height="1248" loading="lazy" alt="Eine Karteikarte auf dem Handy, mit der Antwort und vier Knöpfen dafür, wie gut du sie wusstest">
+            </picture>
+          </div>
+          <p class="small mid">Die echte App mit Beispielnotizen.</p>
+        </div>
+        <div class="look" id="look-drawing">
         <div class="app" role="img"
           aria-label="Das Topaz-Fenster als Zeichnung: links die Ordner, in der Mitte eine Notiz zur Photosynthese, rechts Gliederung und verlinkte Notizen">
           <div class="rail"><span><svg class="ic" aria-hidden="true">
@@ -1915,6 +2022,7 @@
           <div class="info"><b>Gliederung</b><span>Lichtreaktionen</span><span>Calvin-Zyklus</span><b>Verlinkt von</b><span class="lnk">Pflanzenzellen</span><span class="lnk">Laborbericht</span><b>Eigenschaften</b><span>fach: Biologie</span><span>exam: 2027-01-22</span></div>
         </div>
         <p class="small mid">Vereinfachte Darstellung mit Beispielnotizen.</p>
+        </div>
         <div class="facts">
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-list-checks" />
@@ -2221,7 +2329,9 @@ topaz task -d 2027-01-10 Zertifikat erneuern</pre>
       <div class="in two" style="align-items:start">
         <div>
           <h2>Topaz herunterladen</h2>
-          <p>Kostenlos, ohne Konto, auf einem Gerät. Wähle deines:</p>
+          <p>Kostenlos und quelloffen.</p>
+          <div class="places" id="places" role="group" aria-label="Wo Topaz läuft" hidden><button data-place="one">Auf einem Gerät</button><button data-place="all">Auf eigenem Server</button></div>
+          <div class="place" id="place-one">
           <div class="systems" id="systems" role="group" aria-label="Dein Gerät" hidden></div>
           <div class="for" data-for="windows">
             <h3>Windows</h3>
@@ -2266,16 +2376,15 @@ topaz task -d 2027-01-10 Zertifikat erneuern</pre>
             <p>Dafür gibt es noch keine App. Läuft Topaz auf einem Server, öffnest du es in Safari und legst es auf den Home-Bildschirm. <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">Die Anleitung zeigt, wie (auf Englisch).</a></p>
           </div>
           <p class="small"><a href="https://github.com/amschibli/topaz/releases/latest">Alle Dateien und Neuerungen</a> · <a href="https://github.com/amschibli/topaz/blob/main/docs/desktop.md">Mehr zum ersten Start (auf Englisch)</a></p>
-          <ol class="ways">
-            <li>
+          </div>
+          <div class="place ways" id="place-all">
               <h3>Für alle Geräte: mit Docker auf einem Server</h3>
               <p>Der letzte Befehl zeigt einen Einrichtungscode an. Öffne localhost:18000 und gib ihn ein. Danach lädst du deine Notizen hoch oder beginnst mit einem leeren Ordner. <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">So kommt Topaz aufs Handy, auch ohne eigene Domain (auf Englisch).</a></p>
               <div class="cmd">
                 <pre class="term" id="docker"></pre><button class="copy">Kopieren</button>
               </div>
-            </li>
-            <li>
-              <h3>Oder zuerst mit Beispielnotizen ausprobieren</h3>
+            <details class="try">
+              <summary>Oder zuerst mit Beispielnotizen ausprobieren</summary>
               <p>Du brauchst Git und Node 24. Führe die Befehle aus, öffne localhost:18000 und melde dich mit dem Namen demo und dem Passwort demo-password an.</p>
               <div class="cmd">
                 <pre class="term">git clone https://github.com/amschibli/topaz topaz-demo
@@ -2283,8 +2392,8 @@ cd topaz-demo
 npm install
 npm run demo</pre><button class="copy">Kopieren</button>
               </div>
-            </li>
-          </ol>
+            </details>
+          </div>
         </div>
         <div class="know">
           <h3>Gut zu wissen</h3>
@@ -2367,6 +2476,18 @@ npm run demo</pre><button class="copy">Kopieren</button>
         box.parentElement.classList.add('picked')
         pick(here)
       }
+      // One of several parts at a time. Without a script, all of them are there.
+      const choose = (box, parts, first) => {
+        const buttons = [...box.children]
+        const pick = b => {
+          for (const x of buttons) {x.setAttribute('aria-pressed', x === b); $(parts + Object.values(x.dataset)[0]).hidden = x !== b}
+        }
+        for (const b of buttons) b.onclick = () => pick(b)
+        box.hidden = false
+        pick(buttons[first])
+      }
+      choose($('looks'), 'look-', matchMedia('(max-width: 700px)').matches ? 1 : 0)
+      choose($('places'), 'place-', 0)
       // The menu on phones closes after a choice, a click beside it or Escape.
       for (const menu of document.querySelectorAll('.menu')) {
         document.addEventListener('click', e => {if (menu.open && (!menu.contains(e.target) || e.target.closest('a'))) menu.open = false})
@@ -2452,8 +2573,27 @@ npm run demo</pre><button class="copy">Kopieren</button>
         ['Vorlesung 4.pdf', 'Ein PDF mit deinen Markierungen', `<h3>Vorlesung 4, Seite 12</h3><p>Die Lichtreaktionen finden in der Thylakoidmembran statt. <mark>Wasser wird gespalten, und Sauerstoff wird frei.</mark> Die Energie wird in ATP und NADPH gespeichert.</p><blockquote>«Wasser wird gespalten, und Sauerstoff wird frei.»<br><span class="lnk">Vorlesung 4, Seite 12</span></blockquote><p class="small">In PDFs kannst du markieren, zeichnen und schreiben. Zitate übernimmst du samt Link zur Seite in deine Notiz. Die Markierungen werden direkt im PDF gespeichert.</p>`],
         ['Laborbericht.md', 'Aufgaben in einer Notiz', `<h3>Laborbericht</h3><ul><li><label><input type="checkbox" id="k1" checked> Ergebnisse aufschreiben</label></li><li><label><input type="checkbox" id="k2"> Diagramm zeichnen 📅 2027-01-11</label></li><li><label><input type="checkbox" id="k3"> Ana: Fotos schicken</label></li></ul><p class="small">Alle offenen Aufgaben stehen zusätzlich auf einer eigenen Seite, nach Datum sortiert. Aufgaben für andere sind dort nach Namen aufgeführt.</p>`],
       ]
+      // The rows are in the order of their dates at first.
+      const sortable = table => {
+        if (!table) return
+        const heads = [...table.querySelectorAll('th')], rows = [...table.tBodies[0].rows]
+        heads.forEach((th, c) => {
+          const b = document.createElement('button')
+          b.textContent = th.textContent
+          b.onclick = () => {
+            const down = th.getAttribute('aria-sort') === 'ascending' ? -1 : 1
+            for (const h of heads) h.removeAttribute('aria-sort')
+            th.setAttribute('aria-sort', down > 0 ? 'ascending' : 'descending')
+            const by = (x, y) => c === 1 ? rows.indexOf(x) - rows.indexOf(y) : x.cells[c].textContent.localeCompare(y.cells[c].textContent)
+            table.tBodies[0].append(...[...rows].sort((x, y) => down * by(x, y)))
+          }
+          th.replaceChildren(b)
+        })
+        heads[1].setAttribute('aria-sort', 'ascending')
+      }
       const show = i => {
         $('view').innerHTML = FILES[i][2]
+        sortable($('view').querySelector('table'))
           ;[...$('tree').children].forEach((b, n) => b.setAttribute('aria-pressed', n === i))
       }
       const ICONS = ['notebook-text', 'table-2', 'file-text', 'list-checks']

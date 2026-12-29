@@ -37,6 +37,21 @@ class Two {
   type(path: string, from: string, to: string) { this.notes.set(path, this.notes.get(path)!.replace(from, to)) }
 }
 
+it('a repeating task that is done in the list does not fill the note', () => {
+  // Without a day, and with one that was moved in the list so that the next one has the old day.
+  for (const [line, change] of [['- [ ] Fegen 🔁 every week', {}], ['- [ ] Fegen 🔁 every week 📅 2026-12-29', { due: '2026-12-22' }]] as const) {
+    const two = new Two({ 'A.md': '- [ ] Fegen 🔁 every week 📅 2026-12-29' })
+    two.settle()
+    two.notes.set('A.md', line)
+    two.settle()
+    two.change('Fegen', { ...change, done: true })
+    two.settle()
+    expect(two.notes.get('A.md')!.match(/\[x\]/g)).toHaveLength(1)
+    expect(two.notes.get('A.md')!.match(/\[ \]/g)).toHaveLength(1)
+    expect(two.list().filter(l => l.startsWith(' '))).toHaveLength(1)
+  }
+})
+
 describe('from notes to the list', () => {
   it('takes tasks with a day, and nothing else', () => {
     const w = new Two({ 'a.md': '- [ ] **Call** [[Ana Meier|Ana]] ⏫ 📅 2026-12-28\n- [ ] no day\n- [x] old 📅 2026-12-01\n- [ ] late 📅 2026-12-01', 'Templates/t.md': '- [ ] template 📅 2026-12-28' })

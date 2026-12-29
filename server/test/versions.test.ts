@@ -36,6 +36,12 @@ const versions = async (path: string): Promise<string[]> => {
 const save = (path: string, base: { content: string; etag: string }, content: string) => call('PUT', '/api/file', { path, content, baseContent: base.content, baseEtag: base.etag })
 
 describe('versions', () => {
+  it('takes the last text of a note that was deleted before it was saved', async () => {
+    expect((await call('POST', '/api/deleted', { path: 'Offline.md', content: 'written on the train' })).status).toBe(200)
+    expect((await call('GET', '/api/deleted')).body).toMatchObject([{ path: 'Offline.md' }])
+    expect(await versions('Offline.md')).toEqual(['written on the train'])
+    for (const wrong of [{ path: 'Offline.md' }, { path: '../x.md', content: 'x' }, { path: 'x.png', content: 'x' }]) expect((await call('POST', '/api/deleted', wrong)).status).toBe(400)
+  })
   it('keeps the text from before a change, and follows a rename', async () => {
     const base = await read('Note.md')
     await save('Note.md', base, 'new')

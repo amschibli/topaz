@@ -5,7 +5,7 @@
  */
 import { plain } from './plain.ts'
 import { nextTask } from './repeat.ts'
-import { FIELDS, ticked, withPriority, type Priority, type Task } from './tasks.ts'
+import { FIELDS, tasksOf, ticked, withPriority, type Priority, type Task } from './tasks.ts'
 
 /** What was the same on both sides. `text` is that of the note, `title` that in the list. */
 export interface Link { uid: string; id: string; path: string; line: number; text: string; title: string; due: string | null; priority: number; done: boolean; /** When a device began to put it into a note. */ claimed?: number; /** Deleted in the list. */ off?: boolean; /** The day it was done. */ since?: string }
@@ -142,6 +142,7 @@ export function planTodos(state: TodoState, o: PlanOptions): Plan {
     const base: Link = { uid: link.uid, id: link.id, ...here, title: link.title, due: link.due, priority: link.priority, done: link.done, ...(link.since && { since: link.since }) }
     const write: { title?: string; due?: string | null; priority?: number; done?: boolean } = {}
     let raw = task.raw
+    let again = false
     const both = <T>(mine: T, theirs: T, before: T, send: () => void, take: () => void): T => {
       if (mine === theirs) return mine
       if (mine !== before) { send(); return mine }
@@ -155,8 +156,19 @@ export function planTodos(state: TodoState, o: PlanOptions): Plan {
     base.done = both(task.done, there.done, link.done, () => { write.done = task.done }, () => {
       if (!there.done) raw = reopened(raw)
       else if (!task.repeats) raw = ticked(raw, o.day, o.doneDate)
-      else { const next = nextTask(raw, o.day); if (next !== null) raw = `${next}\n${ticked(raw, o.day, o.doneDate)}` }
+      else {
+        const next = nextTask(raw, o.day)
+        if (next === null) return
+        raw = `${next}\n${ticked(raw, o.day, o.doneDate)}`
+        // The next one could not be told from this one, and would be done again and again. So the one in the list goes on as the next.
+        again = tasksOf({ path: task.path, text: next })[0]?.due === link.due
+      }
     })
+    if (again) {
+      write.done = false
+      base.due = link.due
+      if (there.due !== link.due) write.due = link.due
+    }
     if (raw !== task.raw) plan.edits.push({ path: task.path, line: task.line, raw: task.raw, next: raw })
     if (base.done) {
       base.since ??= o.day
