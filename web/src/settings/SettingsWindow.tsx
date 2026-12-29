@@ -42,6 +42,7 @@ import { settings, useSettings } from './store.ts'
 import { problemOf } from '../problem.ts'
 import { Copies } from '../phone/Copies.tsx'
 import { copyPlace } from '../phone/copies.ts'
+import { Scale } from './Scale.tsx'
 
 const ICONS: Record<SectionId, LucideIcon> = { areas: LayoutGrid, reminders: Bell, appearance: Palette, editor: PenLine, notes: FileText, calendar: Calendar, cards: GalleryVerticalEnd, ai: Bot, connect: Plug, plugins: Puzzle, sync: RefreshCw, keys: Keyboard, account: CircleUser }
 export interface SyncInfo { status: string; failed: boolean; address: string; notes: number; files: number }
@@ -121,6 +122,7 @@ export function SettingsWindow(p: Props) {
             <p className="muted">{current.id === 'account' ? t`On this device, Topaz needs no login. Whoever can unlock it can also read your notes.` : t`This is a first test version of the app. It works without any connection to the internet, so this part is not there yet.`}</p>
           ) : current && (
             <>
+              {current.id === 'appearance' && desktop && <Scale app={desktop} />}
               {current.id === 'ai' && <section><h3>{t`Provider`}</h3><AiProvider /></section>}
               {current.id === 'reminders' && <ReminderDevice dbName={p.dbName} />}
               {current.id === 'sync' && copyPlace() && <Copies vault={p.vault} />}

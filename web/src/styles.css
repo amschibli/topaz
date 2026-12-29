@@ -100,7 +100,10 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 
 .workspace { height: 100dvh; display: flex; background: var(--side); }
 #beside-page { display: contents; }
-.assistant, #beside-page > .ask-ai { flex: 0 0 clamp(320px, 28vw, 420px); }
+.assistant, #beside-page > .ask-ai { flex: 0 0 var(--assistant, clamp(320px, 28vw, 420px)); min-width: 0; position: relative; }
+/* A width that was dragged in a large window must leave room in a small one. */
+@media (min-width: 721px) { .assistant, #beside-page > .ask-ai { max-width: 50vw; } }
+.panel-resizer { position: absolute; inset: 0 auto 0 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 1; }
 .no-sidebar aside, .focus-mode :is(aside, .rail) { display: none; }
 
 .rail { flex: 0 0 76px; display: flex; flex-direction: column; gap: 4px; padding: 10px 6px; }

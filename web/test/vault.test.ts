@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addAttachment } from '../../server/src/attachments.ts'
 import { MockDav } from '../../server/src/mock-dav.ts'
 import { readMany, saveNote } from '../../server/src/save.ts'
@@ -15,7 +15,7 @@ let mock: MockDav
 let dav: WebDav
 let trees: Trees
 let online: boolean
-let afterSave: ((b: SaveRequest) => void) | undefined
+let afterSave: ((b: SaveRequest) => unknown) | undefined
 let afterTree: (() => void) | undefined
 let notices: VaultNotice[]
 let open: Vault[]
@@ -31,7 +31,7 @@ const asApi = async <T>(fn: () => Promise<T>): Promise<T> => {
 const remote = {
   tree: (full: boolean) => asApi(async () => { const list = await trees.list(dav, '', full); afterTree?.(); return list }),
   read: (p: string[]) => asApi(() => readMany(dav, p)),
-  save: (b: SaveRequest): Promise<SaveResult> => asApi(async () => { const r = await saveNote(dav, b); afterSave?.(b); return r }),
+  save: (b: SaveRequest): Promise<SaveResult> => asApi(async () => { const r = await saveNote(dav, b); await afterSave?.(b); return r }),
   move: (a: string, b: string) => asApi(() => dav.move(a, b)),
   remove: (p: string, e: string) => asApi(() => dav.remove(p, e)),
   removeFile: (p: string, e: string) => asApi(() => dav.remove(p, e)),
@@ -599,6 +599,33 @@ it('shares edits between two windows', async () => {
   await expect.poll(() => b.notes.get(PATH)!.text).toContain('draft')
   change(a, 'draft', 'ONE'); await a.persist()
   await expect.poll(() => b.notes.get(PATH)!.text).toBe(BASE.replace('one', 'ONE'))
+})
+
+it('keeps what the other window brought while a save was on its way, without locks', async () => {
+  // Over plain http in a network, the browser has no locks, so two windows may sync at once.
+  vi.stubGlobal('navigator', {})
+  try {
+    const a = await device(), b = await device()
+    await a.sync()
+    change(a, 'two', 'two and mine')
+    await a.persist()
+    await vi.waitFor(() => expect(b.notes.get(PATH)?.text).toContain('mine'))
+    afterSave = async () => {
+      afterSave = undefined
+      await b.sync()
+      // Another program takes the line away again, and the other window hears of it.
+      mock.put(PATH, BASE.replace('five', 'five and theirs'))
+      await b.sync()
+      await b.persist()
+      await vi.waitFor(() => expect(a.notes.get(PATH)?.text).toContain('theirs'))
+      // Then the line is back.
+      mock.put(PATH, BASE.replace('two', 'two and mine'))
+    }
+    await a.sync()
+    await a.sync()
+    expect(mock.text(PATH)).toContain('mine')
+    expect(a.notes.get(PATH)!.text).toContain('mine')
+  } finally { vi.unstubAllGlobals() }
 })
 
 it('an unsent edit survives another window downloading a newer version', async () => {

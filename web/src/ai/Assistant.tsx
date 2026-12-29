@@ -28,6 +28,7 @@ import { forAi } from './hide.ts'
 import { ToolUse, type Allowed } from './ToolUse.tsx'
 import { aiStyle, useAiReady } from './useAi.ts'
 import { problemOf } from '../problem.ts'
+import { PanelResizer } from '../PanelResizer.tsx'
 
 interface Props {
   vault: Vault
@@ -416,6 +417,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     : [t`What have I written about lately?`, t`Which notes belong together but are not linked?`]
   return (
     <section className="ask-ai assistant" hidden={hidden} aria-label={t`AI chat`}>
+      <PanelResizer />
       <header>
         <h2>{t`Ask your notes`}</h2>
         {/* A chat stays with the AI it began with. */}

@@ -837,7 +837,12 @@ export class Vault {
     if (!found) return
     const now = { ...found, tried: undefined }
     const server = this.#baseAt(r, path, now.path)
-    if (r.content === sent.text) {
+    if (now.text !== sent.text && (found.base?.etag !== sent.base?.etag || found.base?.content !== sent.base?.content)) {
+      // Without locks, another window may have replaced the note meanwhile. Its text does not descend
+      // from what was sent here, so it keeps the base it came with.
+      this.#set(now)
+      this.#pullWanted = true
+    } else if (r.content === sent.text) {
       this.#set({ ...now, base: server })
     } else if (now.text === sent.text) {
       this.#set({ ...now, text: r.content, base: server })

@@ -12,6 +12,7 @@ import { isPhone } from '../screen.ts'
 import { settings } from '../settings/store.ts'
 import { allowSpeaking, canListen, listen, Speaker, voiceLanguage } from '../voice.ts'
 import { BESIDE, CLOSE } from './beside.ts'
+import { PanelResizer } from '../PanelResizer.tsx'
 import { dollarMath, render } from './markdown.ts'
 import { CLOZE, type Card, type Question } from './parse.ts'
 import { problemOf } from '../problem.ts'
@@ -152,6 +153,7 @@ export function AskAi({ q, card, text, first, talkNow, onClose, onAiSettings, on
 
   const panel = (
     <section className="ask-ai" aria-label={t`Ask AI`}>
+      {beside && <PanelResizer />}
       <header>
         <h2>{t`Ask AI`}</h2>
         <AiChoice status={status} use={use} disabled={partial !== null} />

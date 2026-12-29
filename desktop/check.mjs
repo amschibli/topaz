@@ -202,7 +202,7 @@ const steps = {
     same(await page.getByText('Share by link').count(), 0, 'sharing')
   },
   async 'the page cannot reach the computer, and others cannot reach the notes'() {
-    same(await page.evaluate(() => [typeof require, typeof process, Object.keys(window.topazDesktop).sort().join()]), ['undefined', 'undefined', 'chooseFolder,focusQuestion,folder,onQuestion,openFolder,placeQuestion'], 'the page')
+    same(await page.evaluate(() => [typeof require, typeof process, Object.keys(window.topazDesktop).sort().join()]), ['undefined', 'undefined', 'chooseFolder,focusQuestion,folder,onQuestion,openFolder,placeQuestion,setZoom,zoom'], 'the page')
     const origin = new URL(page.url()).origin
     same((await fetch(origin + '/api/tree')).status, 401, 'without the login')
     const before = page.url()
@@ -215,6 +215,12 @@ const steps = {
     await until('The end of the second one', () => second.exitCode !== null)
     if (ended()) throw new Error('the first one ended')
   },
+  async 'draws everything smaller when asked'() {
+    const wide = () => page.evaluate(() => innerWidth)
+    const before = await wide()
+    await page.evaluate(() => window.topazDesktop.setZoom(0.8))
+    await until('The smaller size', async () => await wide() > before * 1.2)
+  },
   async 'the last words are saved when the window is closed'() {
     const editor = page.locator('.cm-content').first()
     await editor.click()
@@ -226,6 +232,7 @@ const steps = {
   async 'everything is still there after another start'() {
     await open()
     same((await call('GET', '/api/session')).body.state, 'ready', 'the login')
+    same(await page.evaluate(() => Math.round(window.topazDesktop.zoom() * 100)), 80, 'the size after another start')
     same((await call('GET', '/api/tree')).body.filter(e => e.type === 'file' && !e.path.includes('conflict')).map(e => e.path).sort(), ['Other/From outside.md', 'School/Käse & Co.md'], 'the notes')
     await close()
   },

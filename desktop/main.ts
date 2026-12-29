@@ -346,6 +346,8 @@ async function start() {
     // Not quit() again: that does nothing any more once it was held up here.
     const end = () => app.exit(0)
     setTimeout(end, 5000)
+    // What the page remembers, such as the widths of the side bars and the size of everything.
+    session.defaultSession.flushStorageData()
     void Promise.allSettled([server.close(), session.defaultSession.cookies.flushStore()]).then(end)
   })
   await window.loadURL(origin + '/')

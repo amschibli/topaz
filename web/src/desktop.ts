@@ -10,6 +10,9 @@ export interface Desktop {
   /** Where the page has kept a place for it, or null if it cannot be seen. */
   placeQuestion(rect: { x: number; y: number; width: number; height: number } | null): Promise<void>
   focusQuestion(): Promise<void>
+  /** How large the page is drawn, 1 is the usual size. */
+  zoom(): number
+  setZoom(factor: number): void
 }
 /** Set by the workspace. The program calls it before the window closes and waits for it, so that the last words are in the files, too. */
 export const beforeClosing = (run: (() => Promise<void>) | undefined) => { (globalThis as { topazClosing?: () => Promise<void> }).topazClosing = run }
