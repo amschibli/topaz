@@ -52,9 +52,13 @@ const eventOf = (c: ICAL.Component) => new ICAL.Event(c, { exceptions: [], stric
 const DATES = ['dtstart', 'dtend', 'recurrence-id', 'exdate', 'rdate']
 
 function addZone(root: ICAL.Component, tzid: string, year: number): boolean {
-  if (root.getAllSubcomponents('vtimezone').some(z => z.getFirstPropertyValue('tzid') === tzid)) return true
+  const there = root.getAllSubcomponents('vtimezone').filter(z => z.getFirstPropertyValue('tzid') === tzid)
+  // In a file with many events, the zone may be described only from a later year on. Before that, it would be off by an hour.
+  const since = there.flatMap(z => z.getAllSubcomponents()).map(c => String((c.getFirstProperty('dtstart')?.toJSON() as unknown[] | undefined)?.[3] ?? '')).sort()[0]
+  if (there.length && (!since || Number(since.slice(0, 4)) < year)) return true
   const text = describeZone(tzid, year)
-  if (!text) return false
+  if (!text) return there.length > 0
+  for (const z of there) root.removeSubcomponent(z)
   root.addSubcomponent(new ICAL.Component(ICAL.parse(text)))
   return true
 }
@@ -81,6 +85,17 @@ function peopleOf(c: ICAL.Component): string[] {
   return [...new Set([...c.getAllProperties('organizer'), ...c.getAllProperties('attendee')].map(one).filter(Boolean))]
 }
 
+/** When an event ends that begins at this time. A day longer over a change of daylight saving still ends at the same time on the clock. */
+function endFrom(e: ICAL.Event, start: ICAL.Time): ICAL.Time {
+  const { startDate, endDate } = e
+  if (start.compare(startDate) === 0) return endDate.clone()
+  const end = start.clone()
+  if (startDate.zone === endDate.zone && startDate.isDate === endDate.isDate) {
+    const seconds = (wall(endDate) - wall(startDate)) / 1000
+    if (end.isDate) end.adjust(Math.round(seconds / 86_400), 0, 0, 0); else end.adjust(0, 0, 0, seconds)
+  } else end.addDuration(e.duration)
+  return end
+}
 /** All occurrences of an event between two moments. */
 export function expand(file: EventFile, from: Date, to: Date): Occurrence[] {
   const root = parse(file.ics)
@@ -89,8 +104,7 @@ export function expand(file: EventFile, from: Date, to: Date): Occurrence[] {
   const replaced = new Set(exceptions.map(e => timeId(e.recurrenceId)))
   const out: Occurrence[] = []
   const add = (e: ICAL.Event, startTime: ICAL.Time, repeats: boolean, original: ICAL.Time | null) => {
-    const endTime = startTime.clone()
-    endTime.addDuration(e.duration)
+    const endTime = endFrom(e, startTime)
     const start = toDate(startTime)
     const end = new Date(Math.max(toDate(endTime).getTime(), start.getTime()))
     if (start >= to || (end <= from && !(end.getTime() === start.getTime() && start >= from))) return
@@ -204,11 +218,12 @@ function touch(c: ICAL.Component) {
   setTime(c, 'last-modified', now)
   c.updatePropertyWithValue('sequence', Number(c.getFirstPropertyValue('sequence') ?? 0) + 1)
 }
-function check(f: EventForm) {
+function check(f: EventForm, before?: EventForm, single = false) {
   if (!f.title.trim()) throw new EventProblem(t`Give the event a title`)
   if (!f.start || !f.end) throw new EventProblem(t`Choose when the event starts and ends`)
   if (f.end < f.start) throw new EventProblem(t`The event ends before it starts`)
-  if (f.repeat !== 'none' && f.until && f.until < f.start.slice(0, 10)) throw new EventProblem(t`The repetition ends before the event`)
+  // A single repetition may be moved behind the end of its series.
+  if (!single && f.repeat !== 'none' && f.until && !(before && f.until === before.until && f.start === before.start) && f.until < f.start.slice(0, 10)) throw new EventProblem(t`The repetition ends before the event`)
 }
 function setTimes(c: ICAL.Component, f: EventForm, zone: ICAL.Timezone) {
   c.removeAllProperties('duration')
@@ -251,7 +266,7 @@ const findException = (root: ICAL.Component, original: ICAL.Time) =>
 
 /** Changes an event and keeps everything the form does not show, like reminders and guests. */
 export function updateEvent(o: Occurrence, before: EventForm, f: EventForm, scope: 'one' | 'all'): string {
-  check(f)
+  check(f, before, scope === 'one' && o.repeats)
   const root = parse(o.file.ics)
   const master = masterOf(root)
   const moved = f.start !== before.start || f.end !== before.end || f.allDay !== before.allDay
@@ -265,8 +280,7 @@ export function updateEvent(o: Occurrence, before: EventForm, f: EventForm, scop
       if (!existing && master) {
         c = new ICAL.Component(JSON.parse(JSON.stringify(master.toJSON())))
         root.addSubcomponent(c)
-        const end = original.clone()
-        end.addDuration(eventOf(master).duration)
+        const end = endFrom(eventOf(master), original)
         for (const name of ['rrule', 'rdate', 'exdate', 'exrule', 'duration']) c.removeAllProperties(name)
         setTime(c, 'dtstart', original)
         setTime(c, 'dtend', end)
@@ -350,10 +364,15 @@ function endBefore(o: Occurrence): string {
   const last = at.clone()
   if (at.isDate) last.adjust(-1, 0, 0, 0)
   else last.adjust(0, 0, 0, -1)
+  /** The end of the day before. The form shows only the day, and a later change must not bring this repetition back. */
+  const before = new Date(dayDate(dayKey(toDate(at))).getTime() - 1000)
   for (const p of master.getAllProperties('rrule')) {
     const rule = (p.getFirstValue() as ICAL.Recur).clone()
+    let earlier: Date | null = null
+    const steps = rule.iterator(eventOf(master).startDate)
+    for (let n = 0, t; n < 50_000 && (t = steps.next()) && toDate(t) < toDate(at); n++) earlier = toDate(t)
     rule.count = null
-    rule.until = at.isDate || at.zone === ICAL.Timezone.localTimezone ? last : ICAL.Time.fromJSDate(toDate(last), true)
+    rule.until = at.isDate || at.zone === ICAL.Timezone.localTimezone ? last : ICAL.Time.fromJSDate(earlier && earlier > before ? toDate(last) : before, true)
     p.setValue(rule)
   }
   keepDates(master, t => toDate(t) < toDate(at))
@@ -366,10 +385,10 @@ function endBefore(o: Occurrence): string {
  * Not for the first repetition, see isFirst.
  */
 export function splitEvent(o: Occurrence, before: EventForm, f: EventForm, uid: string): { old: string; next: string } {
-  check(f)
+  check(f, before)
   const root = parse(o.file.ics)
   const master = masterOf(root)!
-  const { startDate: start, duration } = eventOf(master)
+  const { startDate: start } = eventOf(master)
   const at = timeIn(o.original!, start.zone)
   let found = !master.hasProperty('rrule')
   for (const p of master.getAllProperties('rrule')) {
@@ -381,8 +400,7 @@ export function splitEvent(o: Occurrence, before: EventForm, f: EventForm, uid: 
   }
   if (!found) throw new EventProblem(t`This repetition does not follow the rule of the others. Change only this event, or all`)
   keepDates(master, t => toDate(t) > toDate(at))
-  const end = at.clone()
-  end.addDuration(duration)
+  const end = endFrom(eventOf(master), at)
   master.removeAllProperties('duration')
   setTime(master, 'dtstart', at)
   setTime(master, 'dtend', end)

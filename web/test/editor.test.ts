@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { undo } from '@codemirror/commands'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
 import { expect, it } from 'vitest'
@@ -78,5 +79,15 @@ it('leaves a picture on the first line as it is when a note opens, until someone
   expect(picture()).toBe(true)
   view.dispatch({ changes: { from: 0, insert: 'a ' }, userEvent: 'input.type' })
   expect(picture()).toBe(false)
+  view.destroy()
+})
+it.each([['CRLF', 'one\r\ntwo\r\n', 'a\nb', 'onea\r\nb\r\ntwo\r\n'], ['LF', 'one\ntwo\n', 'a\r\nb\r\nc', 'onea\nb\nc\ntwo\n'], ['mixed', 'one\r\ntwo\n', 'a\nb', 'onea\nb\r\ntwo\n']])('text that is put in gets the line ends of the note: %s', (_, text, put, want) => {
+  const view = new EditorView({ state: make(text) })
+  view.dispatch({ selection: { anchor: 3 } })
+  view.dispatch(view.state.replaceSelection(put))
+  expect(getText(view.state)).toBe(want)
+  expect(view.state.sliceDoc(0, view.state.selection.main.head)).toBe(want.slice(0, want.indexOf(put.at(-1)!, 4) + 1))
+  undo(view)
+  expect(getText(view.state)).toBe(text)
   view.destroy()
 })

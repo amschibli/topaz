@@ -101,10 +101,13 @@ export function findPathLinks(text: string): { from: number; to: number; target:
   if (!text.includes('](')) return []
   const code = [...text.matchAll(CODE_AND_LINKS)].filter(m => m[3] === undefined).map(m => [m.index, m.index + m[0].length] as const)
   const out = []
-  for (const m of text.matchAll(/\]\((<?)([^()<>\n]+?)(?=#[^()<>\n]*>?\)|>?\)|>?[ \t]+["'])/g)) {
-    const from = m.index + 2 + m[1]!.length
-    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(m[2]!) || code.some(([x, y]) => from > x && from < y)) continue
-    try { out.push({ from, to: from + m[2]!.length, target: m[1] ? m[2]! : decodeURIComponent(m[2]!), bare: !m[1] }) } catch { /* broken % escape */ }
+  // Names may have brackets, such as "Copy (1).pdf".
+  for (const m of text.matchAll(/\]\((?:(<)([^<>\n]+?)(?=#[^<>\n]*>|>)|()((?:[^()<>\n]|\([^()<>\n]*\))+?)(?=#[^()<>\n]*\)|\)|[ \t]+["']))/g)) {
+    const angle = !!m[1]
+    const path = (m[2] ?? m[4])!
+    const from = m.index + 2 + (angle ? 1 : 0)
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(path) || code.some(([x, y]) => from > x && from < y)) continue
+    try { out.push({ from, to: from + path.length, target: angle ? path : decodeURIComponent(path), bare: !angle }) } catch { /* broken % escape */ }
   }
   return out
 }

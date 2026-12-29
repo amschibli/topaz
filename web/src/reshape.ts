@@ -260,11 +260,13 @@ export function splitNote(notes: Notes, files: Iterable<string>, path: string, p
     return add.length ? text.trimEnd() + nl + nl + add.join(nl) + nl : text + where
   }
   const usedThere = footnotes(old.slice(part.from, part.to)).used
+  const hadThere = footnotes(old.slice(part.from, part.to)).defined
   body = define(body, nl)
   let rest = define(before + stub + after, '')
   const left = footnotes(rest)
   for (const [id, d] of [...left.defined].sort((a, b) => b[1].from - a[1].from)) {
-    if (usedThere.has(id) && !left.used.has(id)) rest = rest.slice(0, d.from) + rest.slice(d.to).replace(/^\r?\n/, '')
+    // Defined twice, only one of them went along.
+    if (usedThere.has(id) && !left.used.has(id) && !hadThere.has(id)) rest = rest.slice(0, d.from) + rest.slice(d.to).replace(/^\r?\n/, '')
   }
   const text = top.replace(/\r?\n/g, () => nl) + body
 

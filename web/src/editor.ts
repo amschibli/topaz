@@ -4,7 +4,7 @@ import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-mar
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language'
 import { autocompletion } from '@codemirror/autocomplete'
 import { search, searchKeymap } from '@codemirror/search'
-import { Compartment, EditorState, Transaction } from '@codemirror/state'
+import { ChangeSet, Compartment, EditorSelection, EditorState, Text, Transaction, type ChangeSpec } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { classHighlighter, tags as tag } from '@lezer/highlight'
 import { compactProperties, richBlocks } from './blocks.ts'
@@ -45,11 +45,39 @@ const optionsFor = (s: Settings) => [
 ]
 export const applyOptions = (view: EditorView, s: Settings) => view.dispatch({ effects: options.reconfigure(optionsFor(s)) })
 
+/**
+ * Text that comes in, such as from the clipboard, gets the line ends of the note. Otherwise the editor would take several lines for one,
+ * and the file would have both kinds.
+ */
+const sameLineEnds = EditorState.transactionFilter.of(tr => {
+  if (!tr.docChanged || tr.annotation(Transaction.remote) || tr.isUserEvent('undo') || tr.isUserEvent('redo')) return tr
+  let odd = false
+  tr.changes.iterChanges((_a, _b, _c, _d, text) => { for (const line of text.iterLines()) if (/[\r\n]/.test(line)) odd = true })
+  // A file that has both kinds already stays as it is.
+  if (!odd || (tr.startState.lineBreak === '\n' && /\r/.test(tr.startState.doc.toString()))) return tr
+  const changes: ChangeSpec[] = []
+  /** Where a line end of two characters became one. */
+  const shorter: number[] = []
+  tr.changes.iterChanges((from, to, start, _end, text) => {
+    const whole = text.toString()
+    for (const m of whole.matchAll(/\r\n/g)) shorter.push(start + m.index)
+    changes.push({ from, to, insert: Text.of(whole.split(/\r\n?|\n/)) })
+  })
+  const place = (at: number) => at - shorter.filter(s => s < at).length
+  const user = tr.annotation(Transaction.userEvent)
+  return {
+    changes: ChangeSet.of(changes, tr.startState.doc.length), effects: tr.effects, scrollIntoView: tr.scrollIntoView,
+    selection: EditorSelection.create(tr.newSelection.ranges.map(r => EditorSelection.range(place(r.anchor), place(r.head))), tr.newSelection.mainIndex),
+    ...(user && { userEvent: user }), ...(tr.annotation(isolateHistory) && { annotations: isolateHistory.of('full') }),
+  }
+})
+
 export function createState(text: string, onChange: () => void, onSave: () => void, links?: LinkHost, s = DEFAULTS): EditorState {
   return EditorState.create({
     doc: text,
     extensions: [
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
+      sameLineEnds,
       history(),
       untouched,
       drawSelection(),

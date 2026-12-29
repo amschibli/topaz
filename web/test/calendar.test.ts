@@ -139,7 +139,7 @@ describe('repeating events', () => {
     it('ends the series and begins a new one, also across the change of the clock', () => {
       const { old, shown } = split(weekly, '2026-11-02', { title: 'Lab', start: '2026-11-03T14:00', end: '2026-11-03T16:00' })
       expect(shown).toEqual([['2026-10-19T10:00-11:00 Class', '2026-10-26T10:00-11:00 Class'], ['2026-11-03T14:00-16:00 Lab', '2026-11-10T14:00-16:00 Lab', '2026-11-17T14:00-16:00 Lab']])
-      expect(old).toContain('UNTIL=20261102T085959Z')
+      expect(old).toContain('UNTIL=20261101T225959Z')
     })
     it('keeps the number of repetitions, special rules and what was changed before', () => {
       const special = weekly.replace('FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=5')
@@ -187,5 +187,26 @@ describe('repeating events', () => {
     const o = between(ics, '2026-12-25', '2026-12-26')[0]!
     expect(show(between(change(ics, '2026-12-25', { title: 'G2' }, 'one'), '2026-12-25', '2026-12-26'))).toEqual(['2026-12-25T10:00-11:00 G2'])
     expect(removeEvent(o, 'one')).toBeNull()
+  })
+})
+describe('what random tests found', () => {
+  it('does not bring back the repetition at which a series was cut', () => {
+    const o = between(weekly, '2026-11-02', '2026-11-03')[0]!
+    const { old } = splitEvent(o, formOf(o), { ...formOf(o), title: 'Lab' }, 'u2')
+    expect(show(between(change(old, '2026-10-19', { start: '2026-10-19T09:30', end: '2026-10-19T10:30' }), '2026-10-01', '2026-12-01'))).toEqual(['2026-10-19T09:30-10:30 Class', '2026-10-26T09:30-10:30 Class'])
+  })
+  it('ends at the right time if daylight saving changes during an event', () => {
+    const ics = createEvent(form({ start: '2026-10-24T18:00', end: '2026-10-25T12:00' }), 'u')
+    expect(formOf(between(ics, '2026-10-24', '2026-10-26')[0]!).end).toBe('2026-10-25T12:00')
+  })
+  it('knows a zone that the file describes only from a later year on', () => {
+    const later = createEvent(form({ start: '2028-05-01T10:00', end: '2028-05-01T11:00' }), 'u')
+    const early = later.replace(/(DT(?:START|END);TZID=[^:]+:)20280501/g, '$120260201')
+    expect(show(between(early, '2026-02-01', '2026-02-02'))).toEqual(['2026-02-01T10:00-11:00 T'])
+  })
+  it('renames a series although one repetition was moved behind its end', () => {
+    const ics = createEvent(form({ repeat: 'DAILY', until: '2026-12-27' }), 'u')
+    const moved = change(ics, '2026-12-27', { start: '2026-12-30T10:00', end: '2026-12-30T11:00' }, 'one')
+    expect(show(between(change(moved, '2026-12-30', { title: 'New' }), '2026-12-25', '2027-01-05'))).toHaveLength(3)
   })
 })

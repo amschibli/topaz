@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { findWikilinks, LinkIndex, relink } from '../src/links.ts'
+import { findPathLinks, findWikilinks, LinkIndex, relink } from '../src/links.ts'
 import { fold, search } from '../src/search.ts'
 
 it('finds links with headings, aliases and table escapes, but not in code', () => {
@@ -56,4 +56,7 @@ it('stays fast on a large vault', () => {
 })
 it('does not take what follows a line like ```js in a block of code for the end of it', () => {
   expect(findWikilinks('```\n[[a]]\n```js\n[[b]]\n```\r\n[[c]]').map(l => l.target)).toEqual(['c'])
+})
+it('follows files with brackets in their name', () => {
+  expect(findPathLinks('[a](<x (1).pdf>) [b](y%20(2).pdf) [c](z.md#h)').map(l => l.target)).toEqual(['x (1).pdf', 'y (2).pdf', 'z.md'])
 })

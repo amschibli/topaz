@@ -83,7 +83,9 @@ export function findQuestions(lines: string[], s: CardSettings): Raw[] {
   let text = ''
   let type: QuestionType | null = null
   let first = 0
-  const finish = (last: number) => {
+  /** The last line that belongs to the question. A comment after it does not, or the schedule could end up in there. */
+  let last = 0
+  const finish = () => {
     if (!type) return
     if (type === 'multi' || type === 'multi-reversed') {
       const parts = text.split('\n')
@@ -104,7 +106,7 @@ export function findQuestions(lines: string[], s: CardSettings): Raw[] {
     }
     const empty = trimmed === ''
     if ((empty && (!s.multilineCardEndMarker || type === null)) || (s.multilineCardEndMarker && trimmed === s.multilineCardEndMarker)) {
-      finish(i - 1)
+      finish()
       type = null
       text = ''
       first = i + 1
@@ -112,6 +114,7 @@ export function findQuestions(lines: string[], s: CardSettings): Raw[] {
     }
     if (text) text += '\n'
     text += line.trimEnd()
+    last = i
     if (type === null) type = inline.find(([marker]) => hasMarker(line, marker))?.[1] ?? null
 
     if (type === 'basic' || type === 'reversed') {
@@ -127,6 +130,8 @@ export function findQuestions(lines: string[], s: CardSettings): Raw[] {
       out.push({ type, text, first, last: i })
       type = null
       text = ''
+      // The next one may follow without an empty line.
+      first = i + 1
     } else if (trimmed === s.multilineCardSeparator) {
       if (text.length > 1) type = 'multi'
     } else if (trimmed === s.multilineReversedCardSeparator) {
@@ -136,9 +141,10 @@ export function findQuestions(lines: string[], s: CardSettings): Raw[] {
       while (i + 1 < lines.length && !lines[i + 1]!.startsWith(close)) text += '\n' + lines[++i]!
       text += '\n' + close
       i++
+      last = Math.min(i, lines.length - 1)
     } else if (type === null && (crafter(s).isClozeNote(noMath[i]!) || MATH_CLOZE.test(line))) type = 'cloze'
   }
-  if (type && text) finish(lines.length - 1)
+  if (type && text) finish()
   return out
 }
 

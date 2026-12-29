@@ -375,7 +375,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
   const usable = servers.filter(s => s.tools.some(x => x.mode !== 'off'))
   /** Whose tools this chat has. */
   const using = usable.filter(s => (items.length ? s.tools.some(x => own.current.some(o => o.name === x.ai)) : !without.has(s.id)))
-  const retry = !busy && items.length > 0 && turns.current.at(-1)!.role !== 'assistant'
+  const retry = !busy && items.length > 0 && turns.current.length > 0 && turns.current.at(-1)!.role !== 'assistant'
   const links = {
     note: (t: string) => { const path = vault.links.resolve(t, ''); return path && '#/' + path.split('/').map(encodeURIComponent).join('/') },
   }

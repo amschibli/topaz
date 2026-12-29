@@ -309,3 +309,15 @@ it('sends the AI the note without schedules, or the part around the card', () =>
   expect(r.note.length).toBeLessThanOrEqual(30_000)
   expect(noteFor('x'.repeat(50_000), 40_000).note).toHaveLength(30_000)
 })
+describe('what random tests found', () => {
+  it('gives a schedule to the right card if there is no empty line between two', () => {
+    const text = '#flashcards\n\nA::B <!--SR:!2027-01-01,3,250-->\nThe ==sun== is a star\n\nEnd'
+    const after = writeSchedule(text, parse(text)[1]!, 0, next, S)
+    expect(parse(after).map(q => q.cards[0]!.schedule?.due)).toEqual(['2027-01-01', '2027-01-05'])
+    expect(after).toContain('A::B <!--SR:!2027-01-01,3,250-->\nThe ==sun== is a star')
+  })
+  it('does not lose a schedule in a comment below the card', () => {
+    const text = '#flashcards\n\nFront\n?\nBack\n<!-- two\nlines -->\n\nEnd'
+    expect(parse(writeSchedule(text, parse(text)[0]!, 0, next, S))[0]!.cards[0]!.schedule?.due).toBe('2027-01-05')
+  })
+})

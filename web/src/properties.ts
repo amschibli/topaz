@@ -52,10 +52,11 @@ export function readProperties(text: string): Property[] | null {
   })
 }
 
-function yamlFor(key: string, value: Value, flow: boolean): string {
+function yamlFor(key: string, value: Value, flow: boolean, oneLine = false): string {
   const doc = new Document({ [key]: value })
   const node = doc.get(key, true)
   if (flow && isSeq(node)) node.flow = true
+  if (oneLine && isScalar(node) && typeof value === 'string' && value.includes('\n')) node.type = 'QUOTE_DOUBLE'
   return doc.toString({ lineWidth: 0, flowCollectionPadding: false, nullStr: '' }).trimEnd()
 }
 
@@ -88,7 +89,9 @@ export function setProperty(text: string, key: string, value: Value | undefined,
     // Without properties the empty block would only be in the way.
     return rest && !next.slice(rest.from, rest.to).trim() ? next.slice(0, next.startsWith('\uFEFF') ? 1 : 0) + next.slice(rest.to).replace(/^---[ \t]*(\r?\n|$)/, '') : next
   }
-  return text.slice(0, from) + yamlFor(newKey, value, !!node?.flow && !!node.items?.length).replaceAll('\n', nl) + text.slice(to)
+  // A comment behind it would become part of a text with several lines.
+  const comment = /^[ \t]*#/.test(text.slice(to))
+  return text.slice(0, from) + yamlFor(newKey, value, !!node?.flow && !!node.items?.length, comment).replaceAll('\n', nl) + text.slice(to)
 }
 
 /** Splits a note into its properties block, with both "---" lines, and the rest. */
