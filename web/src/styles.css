@@ -1,8 +1,8 @@
 /* Colors come from the accent in the settings: surfaces are gray with a trace of it. See settings/store.ts. */
 :root {
   color-scheme: light dark;
-  --accent-light: #12695a;
-  --accent-dark: #6ccab5;
+  --accent-light: #2a50a8;
+  --accent-dark: #98b6f8;
   --accent: light-dark(var(--accent-light), var(--accent-dark));
   --tone: #7a7a7a;
   --bg: light-dark(#fff, color-mix(in oklab, var(--tone) 4%, #17191a));
@@ -182,7 +182,7 @@ mark { background: light-dark(#ffe9a3, #5d4c12); color: inherit; border-radius: 
 .note-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .note-title > .muted { flex: 0 1000 auto; margin-right: .3em; }
 /* The sidebar says it already. The place stays, so that nothing moves while you write. */
-@media (min-width: 721px) { .save[data-twice=true] { opacity: 0; } }
+@media (min-width: 721px) { .save[data-twice=true] { display: none; } }
 .save { color: var(--muted); white-space: nowrap; }
 .save.error { color: var(--danger); }
 .menu { position: relative; }

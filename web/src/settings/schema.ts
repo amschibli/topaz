@@ -180,7 +180,7 @@ export interface Settings {
 }
 export const DEFAULTS: Settings = {
   areasOff: [], display: {}, simple: false, welcome: false, cardTags: '', cardReviewTags: '', cardLeaveOut: '', cardInline: '', cardInlineBoth: '', cardLines: '', cardLinesBoth: '', cardFolders: 'auto', cardBury: 'auto',
-  language: 'auto', theme: 'system', accent: 'malachite', tinted: true, uiSize: 15, density: 'comfortable', reduceMotion: false, graphFloat: true,
+  language: 'auto', theme: 'system', accent: 'lapis', tinted: true, uiSize: 15, density: 'comfortable', reduceMotion: false, graphFloat: true,
   textFont: 'atkinson', textSize: 17, lineHeight: 'normal', textWidth: 'normal', markup: 'live', propertiesInText: 'compact', openReading: false,
   lineNumbers: false, spellcheck: true, warnSecrets: true, wordCount: true, linkPreviews: true, selectionBar: true,
   startPage: 'home', sortOrder: 'az', confirmDelete: true, newNotePlace: 'same', newNoteFolder: '', capturePath: '', captureTime: true, scratchNote: 'Scratchpad',
@@ -487,6 +487,6 @@ export function clean(raw: unknown): Partial<Settings> {
 
 /** Named after minerals. The first color is for light, the second for dark backgrounds. */
 export const ACCENTS: Record<Settings['accent'], [name: string, light: string, dark: string]> = {
-  malachite: [t`Malachite`, '#12695a', '#6ccab5'], lapis: [t`Lapis`, '#2a50a8', '#98b6f8'], amethyst: [t`Amethyst`, '#6a3ea6', '#c6a8f4'],
+  lapis: [t`Lapis`, '#2a50a8', '#98b6f8'], malachite: [t`Malachite`, '#12695a', '#6ccab5'], amethyst: [t`Amethyst`, '#6a3ea6', '#c6a8f4'],
   garnet: [t`Garnet`, '#9b2743', '#f39aad'], amber: [t`Amber`, '#875000', '#ecb65f'], slate: [t`Slate`, '#47535d', '#b7c5cf'],
 }

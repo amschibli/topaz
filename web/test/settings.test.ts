@@ -199,19 +199,46 @@ describe('new functions', () => {
   })
 })
 
-it('shows a design that is gone like the device', () => {
-  expect(clean({ theme: 'sapphire', accent: 'lapis' })).toEqual({ accent: 'lapis' })
-})
-it('has accent colors that are easy to read, also as buttons', () => {
-  const light = (hex: string) => {
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4))
-    return .2126 * r! + .7152 * g! + .0722 * b!
-  }
-  const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x! + .05) / (y! + .05) }
+it('shows a design that is gone like the device, and is blue without a choice', () => {
+  expect(clean({ theme: 'sapphire', accent: 'amethyst' })).toEqual({ accent: 'amethyst' })
+  expect({ ...DEFAULTS, ...clean({ theme: 'sapphire' }) }).toMatchObject({ theme: 'system', accent: 'lapis' })
+  // The first moment, before the settings are read, looks the same.
   const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
-  const [onLight, onDark] = /--on-accent: light-dark\((#\w+), (#\w+)\)/.exec(css)!.slice(1).map(c => (c.length === 4 ? c.replace(/\w/g, '$&$&') : c))
-  for (const [name, a, b] of Object.values(ACCENTS)) {
-    for (const back of ['#ffffff', onLight!]) expect(contrast(a, back), name).toBeGreaterThan(4.5)
-    for (const back of ['#212425', onDark!]) expect(contrast(b, back), name).toBeGreaterThan(4.5)
+  expect([/--accent-light: (.*);/.exec(css)![1], /--accent-dark: (.*);/.exec(css)![1]]).toEqual(ACCENTS[DEFAULTS.accent].slice(1))
+})
+it('has accent colors that are easy to read, on every surface and as buttons', () => {
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
+  type Rgb = number[]
+  const linear = (c: number) => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
+  const srgb = (c: number) => (c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055)
+  const times = (m: number[][], v: number[]) => m.map(r => r.reduce((sum, x, i) => sum + x * v[i]!, 0))
+  const lab = (c: Rgb) => times([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]],
+    times([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]], c.map(linear)).map(Math.cbrt))
+  const back = (v: number[]) => times([[4.0767416621, -3.3077115913, .2309699292], [-1.2684380046, 2.6097574011, -.3413193965], [-.0041960863, -.7034186147, 1.7076147010]],
+    times([[1, .3963377774, .2158037573], [1, -.1055613458, -.0638541728], [1, -.0894841775, -1.291485548]], v).map(x => x ** 3)).map(c => srgb(Math.min(1, Math.max(0, c))))
+  const split = (s: string) => { const out = ['']; let depth = 0; for (const c of s) { if (c === '(') depth++; if (c === ')') depth--; if (c === ',' && !depth) out.push(''); else out[out.length - 1] += c } return out.map(x => x.trim()) }
+  /** Only what the surfaces use: light-dark(), color-mix() of two colors, var() and #colors. */
+  const color = (value: string, dark: boolean, accent: string): Rgb => {
+    const [, fn, args] = /^([\w-]+)\((.*)\)$/.exec(value) ?? []
+    if (fn === 'light-dark') return color(split(args!)[dark ? 1 : 0]!, dark, accent)
+    if (fn === 'var') return color(args === '--accent' || args === '--tone' ? accent : new RegExp(`^  ${args}: (.*);$`, 'm').exec(css)![1]!, dark, accent)
+    if (fn === 'color-mix') {
+      const [space, first, second] = split(args!)
+      const [, one, part] = /^(.*) (\d+)%$/.exec(first!)!
+      expect(space).toBe('in oklab')
+      const [x, y, p] = [lab(color(one!, dark, accent)), lab(color(second!, dark, accent)), Number(part) / 100]
+      return back(x.map((v, i) => v * p + y[i]! * (1 - p)))
+    }
+    const hex = /^#(?:\w{3}|\w{6})$/.exec(value)![0].slice(1)
+    return (hex.length === 3 ? [...hex].map(c => c + c) : hex.match(/../g)!).map(x => parseInt(x, 16) / 255)
+  }
+  const light = (c: Rgb) => { const [r, g, b] = c.map(linear); return .2126 * r! + .7152 * g! + .0722 * b! }
+  const contrast = (a: Rgb, b: Rgb) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x! + .05) / (y! + .05) }
+  expect(contrast([1, 1, 1], [0, 0, 0])).toBeCloseTo(21)
+  expect(color('color-mix(in oklab, #ff0000 50%, #0000ff)', false, '').map(c => Math.round(c * 255))).toEqual([140, 83, 162])
+  for (const [name, ...accents] of Object.values(ACCENTS)) {
+    for (const [i, accent] of accents.entries()) {
+      for (const on of ['--bg', '--side', '--raised', '--tint', '--on-accent']) expect(contrast(color(accent, !!i, accent), color(`var(${on})`, !!i, accent)), `${name} ${i ? 'dark' : 'light'} ${on}`).toBeGreaterThan(4.5)
+    }
   }
 })

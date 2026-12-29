@@ -16,13 +16,13 @@ it('nothing on it is still English', () => {
   const [html, script] = [body.slice(0, body.indexOf('<script>')), body.slice(body.indexOf('<script>')).replace(/^\s*\/\/.*$/gm, '')]
   const shown = [...html.replace(/<(symbol|pre)[\s\S]*?<\/\1>/g, '').matchAll(/>([^<>]+)<|(?:aria-label|alt|title)="([^"]+)"/g)].map(m => (m[1] ?? m[2])!)
   const written = [...script.matchAll(/'([^'\n]*)'|`([^`]*)`/g)].map(m => (m[1] ?? m[2])!).filter(s => /\b(?:the|a|an|your|you|with|of|and|it|is|in|to)\b/i.test(s.replace(/<[^>]*>|\$\{[^}]*\}/g, ' ')))
-  const same = /^(?:a|\(hover: hover\).*|Topaz|GitHub|Windows|Mac|Linux|Android|Ubuntu, Debian, Mint|Fedora, openSUSE|Topaz ·|·|Chloroplast|10 min|10\s+min|\d.*|6 CO₂.*|[\s\u0001·.]+)$/
+  const same = /^(?:a|\(hover: hover\).*|Topaz|GitHub|Windows|Mac|Linux|Android|Ubuntu, Debian, Mint|Fedora, openSUSE|Topaz ·|·|Chloroplast|10 min|10\s+min|\d.*|[\s\u0001·.]+)$/
   expect([...shown, ...written].map(s => s.trim()).filter(s => s && !same.test(s.replaceAll('\u0001', '').trim()) && s.replaceAll('\u0001', '').trim())).toEqual([])
 })
 it('the pages about contact and privacy say the same, and their links on the website lead somewhere', () => {
   const pages = { 'index.html': read('index.html'), 'de/index.html': read('de/index.html'), 'contact/index.html': read('contact/index.html'), 'de/kontakt/index.html': read('de/kontakt/index.html') }
   for (const [name, html] of Object.entries(pages)) {
-    for (const [, to] of html.matchAll(/(?:href|src)="([^":#]+)"|url\(([^)]+\.woff2)\)/g)) {
+    for (const [, to] of html.matchAll(/(?:href|src|srcset)="([^":#]+)"|url\(([^)]+\.woff2)\)/g)) {
       if (to) expect(() => read(new URL(to.endsWith('/') ? to + 'index.html' : to, 'https://x/' + name).pathname.slice(1)), `${to} in ${name}`).not.toThrow()
     }
     expect(html).not.toContain('ß')

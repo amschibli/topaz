@@ -68,7 +68,8 @@ const step = async (n, fn) => {
   console.log(`ok  ${n} (${((performance.now() - start) / 1000).toFixed(1)} s)`)
 }
 const editor = (p = page) => p.locator('.cm-content')
-const synced = (p = page) => p.locator('.save[data-synced=true]').waitFor()
+/** The label is hidden while the sidebar says the same. */
+const synced = (p = page) => p.locator('.save[data-synced=true]').waitFor({ state: 'attached' })
 const title = (text, p = page) => p.locator('.note-title', { hasText: text }).waitFor()
 /** A button of the main navigation. Its name may go on with a number. */
 const rail = name => page.locator('.rail').getByRole('button', { name: new RegExp('^' + name) })
@@ -229,6 +230,13 @@ try {
     await page.mouse.up()
     const aside = await page.locator('aside').boundingBox()
     assert.equal(Math.round(aside.x + aside.width), 400)
+    // Whether everything is saved is said once: in the sidebar, or in the bar if there is no sidebar.
+    await synced()
+    await page.locator('.save').waitFor({ state: 'hidden' })
+    await page.keyboard.press('Alt+Shift+F')
+    await page.locator('.save').waitFor()
+    await page.keyboard.press('Alt+Shift+F')
+    await page.locator('.save').waitFor({ state: 'hidden' })
   })
   await step('PC: merge and conflict with another device', async () => {
     // A regular sync must not fetch the other version before something is typed, or there is nothing to merge.
@@ -3412,11 +3420,12 @@ The disk is small.
     await part.getByLabel('Model').waitFor()
     if (await part.getByRole('button', { name: 'Turn off' }).count()) await part.getByRole('button', { name: 'Turn off' }).click()
     await part.getByLabel('Model').fill('wrong-model')
+    const before = problems.length
     await part.getByRole('button', { name: 'Turn on' }).click()
     await part.getByText('Homelab does not know the model “wrong-model”').waitFor()
     // That one was wanted. The browser can report it a moment after the page shows it.
-    await eventually(() => problems.some(p => /502/.test(p.text)), true, 'report of the wrong model')
-    problems.splice(problems.findIndex(p => /502/.test(p.text)), 1)
+    await eventually(() => problems.slice(before).some(p => /502/.test(p.text)), true, 'report of the wrong model')
+    problems.push(...problems.splice(before).filter(p => !/502/.test(p.text)))
     await part.getByLabel('Model').fill('mock-embed')
     await part.getByRole('button', { name: 'Turn on' }).click()
     await part.getByText(/^All \d+ notes are ready\.$/).waitFor({ timeout: 30_000 })

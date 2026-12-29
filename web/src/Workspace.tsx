@@ -1103,7 +1103,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
               <div className="note-title">
                 {folderOf(openPath) && <span className="muted">{folderOf(openPath).replaceAll('/', ' / ')}<span className="desktop-only"> / </span></span>}<span>{nameOf(openPath)}</span>
               </div>
-              <span className={`save ${s.kind === 'error' ? 'error' : ''}`} role="status" data-synced={!isWaiting(note)} data-twice={!isWaiting(note) && sidebarShown && status === t`Synced`}>
+              <span className={`save ${s.kind === 'error' ? 'error' : ''}`} role="status" data-synced={!isWaiting(note)} data-twice={!isWaiting(note) && sidebarShown && !focusMode && status === t`Synced`}>
                 {/* A phone shows a dot or a cloud, so that the name has room. The words stay for screen readers. */}
                 {isWaiting(note) && (s.kind === 'offline' || s.kind === 'error') && <CloudOff className="phone-only" />}
                 <span>{isWaiting(note) ? (s.kind === 'offline' || s.kind === 'error' ? t`On this device` : t`Syncing…`) : t`Synced`}</span>
