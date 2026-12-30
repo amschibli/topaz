@@ -2038,7 +2038,7 @@ export const de: Record<string, string> = {
   'Size and motion': 'Grösse und Bewegung',
   'Interface size': 'Grösse der Oberfläche',
   'Scaling': 'Skalierung',
-  'Scale': 'Massstab',
+  'Scale': 'Grösse',
   'Makes everything larger or smaller. Also with Ctrl or ⌘ and + or −.': 'Macht alles grösser oder kleiner. Geht auch mit Ctrl oder ⌘ und + oder −.',
   Spacing: 'Abstände',
   Comfortable: 'Grosszügig',
