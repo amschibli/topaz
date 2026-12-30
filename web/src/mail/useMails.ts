@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { api } from '../api.ts'
+import { api, ApiError } from '../api.ts'
 import { t, translateMessage } from '../i18n.ts'
 import { nameOf } from '../links.ts'
 import type { Vault } from '../vault.ts'
@@ -43,7 +43,7 @@ export function useMails(vault: Vault, on: boolean, tools: Tools) {
       const { convert } = await import('../clip/convert.ts')
       text = convert({ url: 'https://mail.invalid/', title: '', html: '', selection: doc.body.innerHTML }, true).markdown
     }
-    const path = pathOf(now.current.folder, name, at, p => vault.notes.has(p))
+    const path = pathOf(now.current.folder, name, at, vault.notes.keys())
     vault.create(path, noteOf(m, text, at, t`This mail is very large, so only its beginning is here.`))
     // From here on it must not come again, even if something below goes wrong.
     const id = `${m.account}/${m.uid}`
@@ -60,13 +60,22 @@ export function useMails(vault: Vault, on: boolean, tools: Tools) {
     s.last = Date.now()
     try {
       const got: { path: string; problem: string }[] = []
+      const problems = new Set<string>()
       // A few at a time, until there are no more.
       for (let round = 0; round < 50; round++) {
         const { accounts, mails, failed } = await api.mails(force && !round)
         s.off = !accounts
-        mailStatus.failed = failed.map(f => `${f.name}: ${translateMessage(f.error)}`)
+        const told = failed.map(f => `${f.name}: ${translateMessage(f.error)}`)
+        mailStatus.failed = [...told, ...problems]
         for (const m of mails) {
-          if (untold.has(`${m.account}/${m.uid}`)) { await api.mailDone(m.account, m.uid); untold.delete(`${m.account}/${m.uid}`) } else got.push(await take(m))
+          if (untold.has(`${m.account}/${m.uid}`)) { await api.mailDone(m.account, m.uid); untold.delete(`${m.account}/${m.uid}`) } else {
+            // One that does not work must not hold up the others.
+            try { got.push(await take(m)) } catch (e) {
+              if (e instanceof ApiError && (e.status === 0 || e.status === 401)) throw e
+              problems.add(`${m.subject || t`Mail without a subject`}: ${errorText(e)}`)
+              mailStatus.failed = [...told, ...problems]
+            }
+          }
         }
         if (!mails.length) break
       }

@@ -18,12 +18,13 @@ export function subjectOf(m: Pick<Mail, 'subject' | 'as'>): { title: string; as:
 
 const two = (n: number) => String(n).padStart(2, '0')
 const dayOf = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
-/** A name that no other note has. */
-export function pathOf(folder: string, title: string, at: Date, taken: (path: string) => boolean): string {
+/** A name that no other note has. Capital and small letters make no difference, as on Windows and phones. */
+export function pathOf(folder: string, title: string, at: Date, notes: Iterable<string>): string {
+  const taken = new Set([...notes].map(p => p.toLowerCase()))
   const name = `${dayOf(at)} ${title.replace(/[\\/:*?"<>|#^[\]\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '')}`.trim()
   const base = [folder.trim().replace(/^\/+|\/+$/g, ''), name].filter(Boolean).join('/')
   let path = base + '.md'
-  for (let n = 2; taken(path); n++) path = `${base} ${n}.md`
+  for (let n = 2; taken.has(path.toLowerCase()); n++) path = `${base} ${n}.md`
   return path
 }
 
