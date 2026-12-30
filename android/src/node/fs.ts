@@ -28,6 +28,8 @@ export function readFileSync(path: string, encoding?: 'utf8'): Buffer | string {
 }
 export const writeFileSync = (path: string, data: string | Uint8Array, _options?: unknown) => put(at(path), Uint8Array.from(typeof data === 'string' ? Buffer.from(data) : data))
 export const copyFileSync = (from: string, to: string) => writeFileSync(to, readFileSync(from))
+/** Without links, the second name gets a copy. */
+export const linkSync = copyFileSync
 export function renameSync(from: string, to: string) {
   const [a, b] = [at(from), at(to)]
   if (a === b) return
