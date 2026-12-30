@@ -18,7 +18,8 @@ electronFuses:
   enableNodeCliInspectArguments: false
   onlyLoadAppFromAsar: true
   enableEmbeddedAsarIntegrityValidation: true
-  grantFileProtocolExtraPrivileges: false
+  # grantFileProtocolExtraPrivileges has to stay on: without it the window that asks before Claude Code changes
+  # something is not found in the archive.
 win:
   target: [{ target: nsis, arch: [x64] }]
 nsis:
