@@ -13,8 +13,9 @@ import type { VaultSettings } from './vaultSettings.ts'
 import type { Reminder } from './reminders/plan.ts'
 
 export interface MailAccount { id: number; name: string; host: string; username: string; folder: string; as: 'note' | 'task' }
-export interface TaskLists { on: { list: string; name: string } | null; lists: { id: string; name: string }[] | null }
-export interface Entry { path: string; type: 'file' | 'folder'; etag: string | null; size: number; modified?: number }
+export interface TaskLists { on: { list: string; name: string } | null; /** Turned on for another vault. */ elsewhere?: boolean; lists: { id: string; name: string }[] | null }
+/** `skipped`: it is there, but Topaz cannot use its name. */
+export interface Entry { path: string; type: 'file' | 'folder' | 'skipped'; etag: string | null; size: number; modified?: number }
 export interface RemoteFile { content: string; etag: string }
 export type SaveResult = RemoteFile & (
   | { status: 'saved' | 'merged' | 'restored' }

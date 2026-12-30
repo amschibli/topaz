@@ -67,6 +67,8 @@ export type VaultNotice = { path: string } & (
   | { kind: 'unreadable'; count: number }
   /** The server does not hand them out now. `path` is one of them. */
   | { kind: 'locked'; count: number }
+  /** Topaz cannot use their names. `path` is one of them. */
+  | { kind: 'skipped'; count: number }
   /** It changed elsewhere, so it was not deleted. */
   | { kind: 'kept' }
   /** The server does not allow the change. */
@@ -175,6 +177,8 @@ export class Vault {
   #unreadable = new Map<string, string | null>()
   /** Asked for again each time, but the user is told only once. */
   #locked = new Set<string>()
+  /** The user was told that these are missing. */
+  #skipped = new Set<string>()
   #links: { version: number; text: number; names: string; index: LinkIndex; files: LinkIndex } | null = null
   #connections: { version: string; value: Connections } | null = null
   #textTimer: ReturnType<typeof setTimeout> | undefined
@@ -878,7 +882,9 @@ export class Vault {
     const before = new Map(this.notes)
     const beforeFiles = new Map(this.files)
     const full = this.#fullWanted
-    const tree = await this.#remote.tree(full)
+    const all = await this.#remote.tree(full)
+    const tree = all.filter(e => e.type !== 'skipped')
+    const skipped = all.filter(e => e.type === 'skipped' && !this.#skipped.has(e.path)).map(e => e.path)
     if (full) this.#fullWanted = false
     for (const path of this.#refusedDeletes) if (tree.some(e => e.path === path)) this.onNotice({ kind: 'kept', path })
     this.#refusedDeletes.clear()
@@ -952,6 +958,8 @@ export class Vault {
     if (moved) this.#touch(null)
     if (unreadable) this.onNotice({ kind: 'unreadable', path: '', count: unreadable })
     if (locked.length) this.onNotice({ kind: 'locked', path: locked[0]!, count: locked.length })
+    for (const path of skipped) this.#skipped.add(path)
+    if (skipped.length) this.onNotice({ kind: 'skipped', path: skipped[0]!, count: skipped.length })
   }
 
   /** The notes in `missing` were deleted on purpose, so they go here as well. */

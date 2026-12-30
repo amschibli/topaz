@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream/promises'
 import { crc32, createInflateRaw } from 'node:zlib'
 import { OffsiteError, sendCopy, type PlaceForm } from './offsite.ts'
 import { checkCopy, type Store } from './store.ts'
-import { DavError, type Entry, type WebDav } from './webdav.ts'
+import { DavError, missedIn, type Entry, type WebDav } from './webdav.ts'
 import { zipProblem, zipVault } from './zip.ts'
 
 export class BackupError extends Error {}
@@ -43,10 +43,14 @@ const TRIES = 3
 const DAY = /^\d{4}-\d\d-\d\d$/
 /** Left free on the disk, so that a backup never stops the server itself. */
 const RESERVE = 500 * 2 ** 20
-/** Lists all files. If a folder is moved or deleted meanwhile, the list starts again, so that nothing of it is missed. */
-async function listAll(dav: WebDav): Promise<Entry[]> {
+/** Lists all files, and what cannot be used because of its name. If a folder is moved or deleted meanwhile, the list starts again, so that nothing of it is missed. */
+async function listAll(dav: WebDav): Promise<{ entries: Entry[]; unusable: string[] }> {
   for (let i = 0; ; i++) {
-    try { return await dav.tree() } catch (e) { if (!(e instanceof DavError && e.status === 404) || i >= 4) throw e }
+    const unusable: string[] = []
+    try {
+      const entries = await dav.tree('', async f => { const { items, skipped } = await dav.look(f.path, 1); unusable.push(...missedIn(skipped)); return items })
+      return { entries, unusable }
+    } catch (e) { if (!(e instanceof DavError && e.status === 404) || i >= 4) throw e }
   }
 }
 /** When the notes of this user were copied. */
@@ -237,7 +241,8 @@ export class Backups {
       const missed = new Map<number, unknown>()
       const copy = async (id: number, dav: WebDav, zip: string) => {
         const all = this.#store.getPreferences(id).backup !== 'notes'
-        const files = (await listAll(dav)).filter(f => f.type === 'file' && (all || isNote(f)))
+        const { entries, unusable } = await listAll(dav)
+        const files = entries.filter(f => f.type === 'file' && (all || isNote(f)))
         const problem = zipProblem(files)
         if (problem) throw new BackupError(problem)
         const { bavail, bsize } = statfsSync(this.#dir)
@@ -249,6 +254,7 @@ export class Backups {
         await pipeline(Readable.from(zipVault(dav, files, path => packed.push(path), (path, e) => { skipped.push(path); why ??= e }), { objectMode: false }), createWriteStream(join(work, zip), { mode: 0o600 }))
         // Then it is not about single files.
         if (skipped.length && !packed.length) throw why
+        skipped.push(...unusable.filter(path => all || /\.md$/i.test(path)))
         await checkZip(join(work, zip), packed)
         const notes = packed.filter(path => /\.md$/i.test(path)).length
         vaults[id] = { notes, others: packed.length - notes, ...(skipped.length && { skipped: { count: skipped.length, first: skipped[0]! } }) }

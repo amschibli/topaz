@@ -197,7 +197,7 @@ Delete `topaz.tar` afterwards: it is not encrypted.
   is under **Advanced** at the end of a section, and the search finds it, too.
 - **Staying logged in:** each start of Topaz extends the login of that device to 30 days. Reminders on that
   device end with the login. Changing the password logs out all other devices. If someone else may have known
-  it, also remove the passkeys, access tokens and links there, and look under Sync where encrypted copies go.
+  it, also remove the passkeys, access tokens, links and open invitations there, and look under Sync where encrypted copies go.
 - **Devices** (Settings → Account) lists where you are logged in, with browser, system, address and last use, and logs out each one. After
   a new login, your other devices ask whether it was you; those with reminders get a push message at once. A device that is new itself cannot
   confirm another one. What a browser says about

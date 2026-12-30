@@ -29,7 +29,7 @@ const asApi = async <T>(fn: () => Promise<T>): Promise<T> => {
   }
 }
 const remote = {
-  tree: (full: boolean) => asApi(async () => { const list = await trees.list(dav, '', full); afterTree?.(); return list }),
+  tree: (full: boolean) => asApi(async () => { const list = await trees.list(dav, '', full); afterTree?.(); return [...list, ...trees.skipped(dav).map(path => ({ path, type: 'skipped' as const, etag: null, size: 0 }))] }),
   read: (p: string[]) => asApi(() => readMany(dav, p)),
   save: (b: SaveRequest): Promise<SaveResult> => asApi(async () => { const r = await saveNote(dav, b); await afterSave?.(b); return r }),
   move: (a: string, b: string) => asApi(() => dav.move(a, b)),
@@ -585,6 +585,16 @@ it('a note that is locked on the server does not hold up the others', async () =
   } finally { mock.before = undefined }
   await v.sync()
   expect([v.notes.get('Locked.md')!.text, v.notes.get(PATH)!.text]).toEqual(['later', 'changed elsewhere\n'])
+})
+it('says once which names cannot be used', async () => {
+  const v = await device()
+  mock.put('Odd/a\\b.md', 'x')
+  await v.sync(); await v.sync()
+  expect(notices).toEqual([{ kind: 'skipped', path: 'Odd/a\\b.md', count: 1 }])
+  expect([v.state.kind, [...v.files.keys()], v.notes.has('Odd/a\\b.md')]).toEqual(['synced', [], false])
+  mock.put('c\\d.md', 'x')
+  await v.sync()
+  expect(notices.slice(1)).toEqual([{ kind: 'skipped', path: 'c\\d.md', count: 1 }])
 })
 it('one bad note does not block the others', async () => {
   const v = await device()

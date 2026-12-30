@@ -1,5 +1,5 @@
 /** Lists whole vaults without asking the WebDAV server about every folder each time. */
-import type { Entry, Item, WebDav } from './webdav.ts'
+import { missedIn, type Entry, type Item, type WebDav } from './webdav.ts'
 
 /** After this time every folder is listed again, whatever the ETags say. Even Nextcloud can miss one, for example when its database is busy. */
 export const FULL_EVERY = 60 * 60_000
@@ -13,6 +13,7 @@ interface Listed {
   etag: string | null
   deep: boolean
   items: Item[]
+  skipped: string[]
 }
 interface Kept { folders: Map<string, Listed>; fullAt: number }
 
@@ -42,6 +43,9 @@ export class Trees {
     try { return await run } finally { if (this.#turns.get(key) === turn) this.#turns.delete(key) }
   }
 
+  /** What the last list had to leave out because of its name. */
+  skipped(dav: WebDav): string[] { return [...this.#kept.get(`${dav.id}\n`)?.folders.values() ?? []].flatMap(f => missedIn(f.skipped)) }
+
   async #list(dav: WebDav, key: string, top: string, full: boolean): Promise<Entry[]> {
     const now = Date.now()
     const old = this.#kept.get(key)
@@ -58,7 +62,7 @@ export class Trees {
       if (same && !all) { folders.set(f.path, was); return was.items }
       const found = await dav.look(f.path, 1)
       if (same && differ(was.items, found.items)) suspects.push({ path: f.path, etag })
-      folders.set(f.path, { etag, deep: f.path === top && !root ? !!found.self?.deep : deep, items: found.items })
+      folders.set(f.path, { etag, deep: f.path === top && !root ? !!found.self?.deep : deep, items: found.items, skipped: found.skipped })
       return found.items
     })
 

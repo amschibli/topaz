@@ -15,8 +15,10 @@ export function NextcloudTasks() {
   if (state && !state.lists) return null
   const changed = async () => { await load(); window.dispatchEvent(new Event(TODOS_CHANGED)) }
   const on = () => run(async () => {
-    if (list) {
-      const { open } = await api.countTodos(list)
+    // The list of Topaz may be full of tasks from the other vault.
+    const from = list || (state?.elsewhere && state.lists!.some(l => l.id === 'topaz') ? 'topaz' : '')
+    if (from) {
+      const { open } = await api.countTodos(from)
       if (open && !confirm(open === 1 ? t`This list has one open task. It will be added to your notes, where quick notes go. Continue?` : t`This list has ${open} open tasks. They will be added to your notes, where quick notes go. Continue?`)) return
     }
     await api.useTaskList(list || null)
@@ -33,7 +35,8 @@ export function NextcloudTasks() {
           {todoStatus.problem && <p className="error">{todoStatus.problem}</p>}
           <div className="setting-actions"><button type="button" disabled={busy} onClick={off}>{t`Turn off`}</button></div>
         </>
-      ) : state && (
+      ) : state && (<>
+        {state.elsewhere && <p>{t`This is turned on for another vault, and rests until you connect that one again. If you turn it on here, it ends there.`}</p>}
         <div className="setting-actions">
           <select value={list} aria-label={t`Task list`} disabled={busy} onChange={e => setList(e.target.value)}>
             <option value="">{state.lists!.some(l => l.id === 'topaz') ? t`The list of Topaz` : t`A new list “Topaz”`}</option>
@@ -41,7 +44,7 @@ export function NextcloudTasks() {
           </select>
           <button type="button" className="primary" disabled={busy} onClick={() => void on()}>{busy ? t`Connecting…` : t`Turn on`}</button>
         </div>
-      )}
+      </>)}
       {message && <p className={message.error ? 'error' : 'muted'} role="status">{message.text}</p>}
     </section>
   )

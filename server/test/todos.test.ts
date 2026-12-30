@@ -114,6 +114,32 @@ describe('the task list', () => {
     expect((await call('POST', '/api/todos', { version: 3, links: [], writes: [{ kind: 'remove', uid: 'one', id: 'one.ics', etag: todo.etag }] })).body.failed).toEqual(['one'])
     expect([files(), (await call('GET', '/api/todos')).body.links.length]).toEqual([['one.ics'], 1])
   })
+  it('rests while another vault is connected', async () => {
+    const connect = (folder: string) => call('PUT', '/api/vault', { kind: 'nextcloud', url: dav.origin, username: dav.username, password: dav.password, folder })
+    dav.folders.add('Other')
+    await call('POST', '/api/todos/on', {})
+    await call('POST', '/api/todos', { version: 1, links: [link('one')], writes: [{ kind: 'create', uid: 'one', id: 'one.ics', title: 'one', due: null, priority: 3 }] })
+    // As it was saved before the vault was written down.
+    const { id, vault: _, ...old } = ctx.store.connections<{ vault?: string }>(1, 'todos')[0]!
+    ctx.store.saveConnection(1, 'todos', old, id)
+    await ctx.app.close()
+    ctx = await buildApp({ dataDir, secureCookie: false })
+    expect((await call('GET', '/api/todos')).body.links).toHaveLength(1)
+    expect((await connect('Other')).status).toBe(200)
+    expect((await call('GET', '/api/todos')).body).toEqual({ on: false })
+    expect((await call('GET', '/api/todos/lists')).body).toMatchObject({ on: null, elsewhere: true })
+    expect((await call('POST', '/api/todos', { version: 2, links: [], writes: [{ kind: 'remove', uid: 'one', id: 'one.ics', etag: '"x"' }] })).status).toBe(409)
+    await call('DELETE', '/api/todos')
+    await connect('')
+    expect((await call('GET', '/api/todos')).body).toMatchObject({ on: true, version: 2, links: [{ uid: 'one' }], todos: [{ uid: 'one' }] })
+    // Turned on over there, it ends here.
+    await connect('Other')
+    await call('POST', '/api/todos/on', {})
+    expect((await call('GET', '/api/todos')).body).toMatchObject({ on: true, links: [] })
+    await connect('')
+    expect((await call('GET', '/api/todos')).body).toEqual({ on: false })
+    expect(files()).toEqual(['one.ics'])
+  })
   it('keeps what was written when the connection breaks', async () => {
     await call('POST', '/api/todos/on', {})
     const real = dav.calendars.handle.bind(dav.calendars)

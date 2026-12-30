@@ -8,7 +8,7 @@ import { createReadStream, mkdirSync, readdirSync, rmSync, statSync, type Stats 
 import { lstat, mkdir, open, readdir, rename, rm, rmdir, stat, unlink, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
-import { DavError, PreconditionFailed, textOf, WebDav, type Item, type Listing, type RemoteFile } from './webdav.ts'
+import { BAD_NAME, DavError, PreconditionFailed, textOf, WebDav, type Item, type Listing, type RemoteFile } from './webdav.ts'
 
 const SCHEME = 'local://'
 export const isLocal = (vaultUrl: string) => vaultUrl.startsWith(SCHEME)
@@ -123,10 +123,15 @@ export class LocalVault extends WebDav {
       const self = { etag: null, deep: false }
       if (depth === 0) {
         if (!(await lstat(at)).isDirectory()) throw new DavError(409, 'That is not a folder')
-        return { self, items: [] }
+        return { self, items: [], skipped: [] }
       }
+      const skipped: string[] = []
       const items = await Promise.all((await readdir(at, { withFileTypes: true })).map(async (d): Promise<Item | null> => {
         const path = folder ? `${folder}/${d.name}` : d.name
+        // No route takes such a path, and one of them would hold up all others.
+        if (BAD_NAME.test(d.name)) { if (d.isDirectory() || d.isFile()) skipped.push(path); return null }
+        // A name that is no valid UTF-8 comes with this sign in it, and nothing can be found under it.
+        if (d.name.includes('\uFFFD') && !await lstat(join(at, d.name)).then(() => true, () => false)) { skipped.push(path); return null }
         if (d.isDirectory()) return { deep: false, entry: { path, type: 'folder', etag: null, size: 0 } }
         // Links could lead out of the folder.
         if (!d.isFile()) return null
@@ -134,7 +139,7 @@ export class LocalVault extends WebDav {
         const s = await lstat(join(at, d.name)).catch(e => { if (codeOf(e) === 'ENOENT') return null; throw e })
         return s && s.isFile() ? { deep: false, entry: { path, type: 'file', etag: etagOf(s), size: s.size, modified: Math.round(s.mtimeMs) } } : null
       }))
-      return { self, items: items.filter(i => i !== null) }
+      return { self, items: items.filter(i => i !== null), skipped }
     })
   }
 

@@ -31,6 +31,19 @@ const upload = (path: string, payload: Buffer) => ctx.app.inject({ method: 'POST
 const paths = async () => (await call('GET', '/api/tree')).body.map((e: { path: string }) => e.path).sort()
 const disk = (path: string) => readFileSync(join(root, path), 'utf8')
 
+it.skipIf(process.platform === 'win32')('goes on without names that cannot be used, and tells them', async () => {
+  await save('a.md', 'one\n')
+  mkdirSync(join(root, 'x\\y'))
+  writeFileSync(join(root, 'b\\c.md'), 'x')
+  expect((await call('GET', '/api/tree')).body.map((e: { path: string; type: string }) => [e.path, e.type]).sort()).toEqual([['a.md', 'file'], ['b\\c.md', 'skipped'], ['x\\y', 'skipped']])
+})
+it.skipIf(process.platform !== 'linux')('goes on without names that are no valid UTF-8', async () => {
+  await save('a.md', 'one\n')
+  const odd = (end: string) => Buffer.concat([Buffer.from(root + '/caf'), Buffer.from([0xe9]), Buffer.from(end)])
+  writeFileSync(odd('.md'), 'x')
+  mkdirSync(odd(''))
+  expect((await call('GET', '/api/tree')).body.map((e: { path: string; type: string }) => [e.path, e.type]).sort()).toEqual([['a.md', 'file'], ['caf\uFFFD', 'skipped'], ['caf\uFFFD.md', 'skipped']])
+})
 it('leaves the rights of a file as they are', async () => {
   const one = (await save('a.md', 'one\n')).body
   for (const mode of [0o600, 0o664, 0o640]) {

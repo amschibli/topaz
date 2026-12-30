@@ -327,7 +327,7 @@ function Account({ username, onLogout }: Props) {
           <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
           <label>{t`Current password`}<input type="password" name="current" required autoComplete="current-password" /></label>
           <label>{t`New password`}<input type="password" name="next" required minLength={10} autoComplete="new-password" /><small>{t`At least 10 characters`}</small></label>
-          <label className="check"><input type="checkbox" name="keys" />{t`Also remove all passkeys, access tokens and links to shared notes`}</label>
+          <label className="check"><input type="checkbox" name="keys" />{t`Also remove all passkeys, access tokens, links to shared notes and open invitations`}</label>
           <small className="muted">{t`Do that if someone else may have known the old password.`}</small>
           <button className="primary" disabled={busy}>{t`Change password`}</button>
         </form>

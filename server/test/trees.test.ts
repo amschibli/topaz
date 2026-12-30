@@ -36,6 +36,25 @@ beforeEach(async () => {
 })
 afterEach(async () => { vi.useRealTimers(); await mock.close() })
 
+it('says what it leaves out because of its name, and never deletes it with an empty folder', async () => {
+  mock.put('Odd/a\\b.md', 'x')
+  mock.put('Odd/.a\\b', 'x')
+  for (let i = 0; i < 2; i++) { expect(await paths()).not.toContain('Odd/a\\b.md'); expect(trees.skipped(dav)).toEqual(['Odd/a\\b.md']) }
+  await expect(dav.removeEmptyFolder('Odd')).rejects.toMatchObject({ status: 409 })
+  expect(mock.text('Odd/a\\b.md')).toBe('x')
+  // It comes in while the folder is being deleted.
+  mock.folders.add('Late')
+  mock.before = method => { if (method === 'MOVE' && !mock.files.has('Late/c\\d.md')) mock.put('Late/c\\d.md', 'y'); return undefined }
+  await expect(dav.removeEmptyFolder('Late')).rejects.toMatchObject({ status: 409 })
+  expect(mock.text('Late/c\\d.md')).toBe('y')
+})
+it('shows a name that is no valid UTF-8 as well as it can', async () => {
+  const xml = (href: string) => `<d:response><d:href>${href}</d:href><d:propstat><d:prop><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`
+  const odd = new WebDav({ baseUrl: 'http://x/v/', username: '', password: '' })
+  odd.request = async () => new Response(`<d:multistatus xmlns:d="DAV:">${xml('/v/ok.md') + xml('/v/caf%E9.md')}</d:multistatus>`)
+  expect(await odd.look('', 1)).toMatchObject({ items: [{ entry: { path: 'ok.md' } }], skipped: ['caf\uFFFD.md'] })
+})
+
 describe('a server like Nextcloud', () => {
   it('needs one request when nothing has changed', async () => {
     const first = await look()

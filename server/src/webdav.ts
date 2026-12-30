@@ -18,8 +18,8 @@ export interface Entry {
 /** `deep`: the ETag of this folder also changes with anything below it. */
 export interface Item { entry: Entry; deep: boolean }
 export interface Folder { path: string; etag: string | null; deep: boolean }
-/** One folder and what is directly in it. */
-export interface Listing { self: { etag: string | null; deep: boolean } | null; items: Item[] }
+/** One folder and what is directly in it. `skipped`: the paths of what has a name that cannot be used here. */
+export interface Listing { self: { etag: string | null; deep: boolean } | null; items: Item[]; skipped: string[] }
 export interface RemoteFile { content: string; etag: string }
 
 export class DavError extends Error {
@@ -49,6 +49,12 @@ export function textOf(bytes: ArrayBuffer | Uint8Array): string {
   try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) } catch { throw new DavError(415, 'This file is not valid UTF-8 text') }
 }
 
+/** A name with "\" would lead out of the place where someone unpacks a backup on Windows. */
+export const BAD_NAME = /[\\\x00-\x1f]/
+/** What the user would miss. Hidden files are left out everywhere, and a path with ".." is no file but an attack. */
+export const missedIn = (skipped: string[]) => skipped.filter(p => !p.split('/').some(s => s === '' || s.startsWith('.')))
+/** For showing a name that is no valid UTF-8. */
+const roughly = (s: string) => s.replace(/(?:%[0-9a-f]{2})+/gi, m => Buffer.from(m.replaceAll('%', ''), 'hex').toString())
 const encodePath = (p: string) => p.split('/').map(encodeURIComponent).join('/')
 const asArray = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v])
 
@@ -124,16 +130,19 @@ export class WebDav {
     const root = decodeURIComponent(new URL(this.#cfg.baseUrl).pathname)
     const prefix = folder ? folder + '/' : ''
     const items: Item[] = []
+    const skipped: string[] = []
     let self: Listing['self'] = null
     for (const r of asArray<any>(doc?.multistatus?.response)) {
       if (typeof r?.href !== 'string') continue
       let pathname: string
-      try { pathname = decodeURIComponent(new URL(r.href, this.#cfg.baseUrl).pathname) } catch { continue }
+      let bad = false
+      try { pathname = new URL(r.href, this.#cfg.baseUrl).pathname } catch { continue }
+      try { pathname = decodeURIComponent(pathname) } catch { pathname = roughly(pathname); bad = true }
       if (!pathname.startsWith(root)) continue
       const path = pathname.slice(root.length).replace(/\/$/, '')
       const prop = asArray<any>(r.propstat).find(s => String(s?.status).includes(' 200'))?.prop ?? {}
-      // A name with ".." or "\" would lead out of the folder, and out of the place where someone unpacks a backup.
-      if (path && (/[\\\x00-\x1f]/.test(path) || path.split('/').some(p => p === '' || p === '.' || p === '..'))) continue
+      // A name with ".." would lead out of the folder.
+      if (path && (bad || BAD_NAME.test(path) || path.split('/').some(p => p === '' || p === '.' || p === '..'))) { if (path.startsWith(prefix)) skipped.push(path); continue }
       const isFolder = typeof prop.resourcetype === 'object' && prop.resourcetype !== null && 'collection' in prop.resourcetype
       // Without this a file would look like an empty folder.
       if (path !== '' && path === folder && !isFolder) throw new DavError(409, 'That is not a folder')
@@ -152,7 +161,7 @@ export class WebDav {
     }
     // Even an empty folder is in its own list.
     if (!self && !items.length) throw cut()
-    return { self, items }
+    return { self, items, skipped }
   }
 
   /**
@@ -248,7 +257,8 @@ export class WebDav {
    */
   async removeEmptyFolder(path: string) {
     const full = () => new DavError(409, 'The folder is not empty')
-    if ((await this.list(path)).length) throw full()
+    const inside = await this.look(path, 1)
+    if (inside.items.length || inside.skipped.length) throw full()
     const aside = [...path.split('/').slice(0, -1), `.topaz-empty-${randomBytes(8).toString('hex')}`].join('/')
     try { await this.move(path, aside) } catch (e) {
       // Some servers allow no hidden folders.
@@ -256,7 +266,12 @@ export class WebDav {
       throw e
     }
     let late: Entry[]
-    try { late = await this.list(aside) } catch (e) { await this.move(aside, path).catch(() => {}); throw e }
+    try {
+      const { items, skipped } = await this.look(aside, 1)
+      // This could not be moved by its name, so the folder goes back as a whole.
+      if (skipped.length) throw full()
+      late = items.map(i => i.entry)
+    } catch (e) { await this.move(aside, path).catch(() => {}); throw e }
     if (!late.length) return this.removeFolder(aside)
     await this.mkdirs(path)
     for (const { path: from } of late) {

@@ -467,7 +467,11 @@ export async function buildApp(opts: AppOptions) {
   })
 
   const trees = new Trees(message => app.log.warn(message))
-  app.get<{ Querystring: { full?: string } }>('/api/tree', async req => trees.list(requireDav(req), '', req.query.full === '1'))
+  app.get<{ Querystring: { full?: string } }>('/api/tree', async req => {
+    const dav = requireDav(req)
+    const list = await trees.list(dav, '', req.query.full === '1')
+    return [...list, ...trees.skipped(dav).map(path => ({ path, type: 'skipped', etag: null, size: 0 }))]
+  })
   app.post<{ Body: Body }>('/api/read', async req => {
     const dav = requireDav(req)
     const paths = req.body?.paths

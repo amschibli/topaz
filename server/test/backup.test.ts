@@ -141,6 +141,11 @@ it('goes on without a file that nobody can read, and says so', async () => {
   await expect(ctx.backups.run(new Date(2026, 11, 27, 3))).rejects.toThrow()
   expect(names()).toEqual(['2026-12-26'])
 })
+it('says which files are missing because of their names', async () => {
+  mock.put('Sub/a\\b.md', 'x')
+  await ctx.backups.run(new Date(2026, 11, 26, 3))
+  expect(await status()).toMatchObject({ last: { notes: 2, others: 2 }, problem: 'This file could not be read and is missing in the backup: Sub/a\\b.md' })
+})
 it('finds out before it begins that a file on the disk cannot be read', async () => {
   const at = join(dir, 'closed')
   mkdirSync(at)

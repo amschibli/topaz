@@ -10,7 +10,8 @@ import { DavError } from './webdav.ts'
 
 /** What was the same in the note and in the list. `claimed`: a device is just putting it into a note. `off`: deleted in the list, so it is left alone. */
 export interface Link { uid: string; id: string; path: string; line: number; text: string; title: string; due: string | null; priority: number; done: boolean; claimed?: number; off?: boolean; since?: string }
-interface Saved { list: string; name: string; version: number; links: Link[] }
+/** `vault`: whose notes these are. In another vault, all of them would look deleted. */
+interface Saved { vault?: string; list: string; name: string; version: number; links: Link[] }
 export interface ListedTodo extends Todo { id: string; etag: string }
 
 const MAX_LINKS = 5000
@@ -35,7 +36,14 @@ function zone(v: unknown): string {
 }
 
 export function todoRoutes(app: FastifyInstance, { store, userOf, calendars }: { store: Store; userOf: (req: FastifyRequest) => number; calendars: (user: number) => CalDav | null }) {
-  const saved = (user: number) => store.connections<Saved>(user, 'todos')[0] ?? null
+  const any = (user: number) => store.connections<Saved>(user, 'todos')[0] ?? null
+  const vaultOf = (user: number) => store.getVault(user)?.baseUrl
+  const saved = (user: number) => { const s = any(user); return s && s.vault === vaultOf(user) ? s : null }
+  // From before the vault was written down. At the start it is still the one they belong to.
+  for (const user of store.vaultUsers()) {
+    const s = any(user)
+    if (s && s.vault === undefined) { const { id, ...rest } = s; store.saveConnection(user, 'todos', { ...rest, vault: vaultOf(user) }, id) }
+  }
   const dav = (user: number) => { const d = calendars(user); if (!d) throw new CalendarError('Tasks need a vault in Nextcloud'); return d }
   /** One after the other for each user. */
   const queue = new Map<number, Promise<unknown>>()
@@ -66,7 +74,7 @@ export function todoRoutes(app: FastifyInstance, { store, userOf, calendars }: {
   app.get('/api/todos/lists', async req => {
     const d = calendars(userOf(req))
     const s = saved(userOf(req))
-    return { on: s && { list: s.list, name: s.name }, lists: d ? (await d.calendars('', 'VTODO')).filter(l => l.writable).map(({ id, name }) => ({ id, name })) : null }
+    return { on: s && { list: s.list, name: s.name }, ...(!s && any(userOf(req)) && { elsewhere: true }), lists: d ? (await d.calendars('', 'VTODO')).filter(l => l.writable).map(({ id, name }) => ({ id, name })) : null }
   })
   /** How many open tasks a list has, before the user chooses it. */
   app.get<{ Querystring: { list?: string } }>('/api/todos/count', async req => ({ open: (await dav(userOf(req)).todos(checkName(req.query.list))).filter(f => { const t = readTodo(f.ics); return t && t.title && !t.repeats && !t.done }).length }))
@@ -84,8 +92,8 @@ export function todoRoutes(app: FastifyInstance, { store, userOf, calendars }: {
       }
       const name = list === 'topaz' && !lists.some(l => l.id === 'topaz') ? 'Topaz' : lists.find(l => l.id === list)?.name
       if (!name) throw new CalendarError('This task list no longer exists')
-      const before = saved(user)
-      store.saveConnection(user, 'todos', { list, name, version: (before?.version ?? 0) + 1, links: [] }, before?.id)
+      const before = any(user)
+      store.saveConnection(user, 'todos', { vault: vaultOf(user), list, name, version: (before?.version ?? 0) + 1, links: [] }, before?.id)
       seen.delete(user)
       return { list, name }
     })
@@ -159,7 +167,7 @@ export function todoRoutes(app: FastifyInstance, { store, userOf, calendars }: {
       const have = new Set(wanted.map(l => l.uid))
       // One that could not be removed is still linked.
       for (const uid of failed) if (!have.has(uid) && old.has(uid)) next.push(old.get(uid)!)
-      store.saveConnection(user, 'todos', { list: s.list, name: s.name, version: s.version + 1, links: next }, s.id)
+      store.saveConnection(user, 'todos', { vault: s.vault, list: s.list, name: s.name, version: s.version + 1, links: next }, s.id)
       if (jobs.length) seen.delete(user)
       return { version: s.version + 1, failed: [...failed], ...(problem && { problem }) }
     })

@@ -87,6 +87,21 @@ describe('several accounts', () => {
     expect((await sam.call('POST', '/api/users/remove', { id: first!.id, password: PASSWORD })).status).toBe(404)
     expect(await users()).toHaveLength(2)
   })
+  it('ends open invitations with all other keys', async () => {
+    await join_('kim')
+    const kim = new Browser()
+    await kim.call('POST', '/api/login', { username: 'kim', password: 'their own password' })
+    const works = async (secret: string) => (await new Browser().call('GET', '/api/invite', undefined, secret)).status === 200
+    let [open, forKim] = [await invite(), await invite(2)]
+    // Kim ends only what leads into their own account.
+    expect((await kim.call('POST', '/api/password', { current: 'their own password', next: 'their new password', removeKeys: true })).status).toBe(200)
+    expect([await works(open), await works(forKim)]).toEqual([true, false])
+    forKim = await invite(2)
+    await sam.call('POST', '/api/password', { current: PASSWORD, next: PASSWORD + '2' })
+    expect([await works(open), await works(forKim)]).toEqual([true, true])
+    await sam.call('POST', '/api/password', { current: PASSWORD + '2', next: PASSWORD, removeKeys: true })
+    expect([await works(open), await works(forKim)]).toEqual([false, false])
+  })
   it('ends invitations after a week, or at once', async () => {
     const [a, b] = [await invite(), await invite()]
     const open = (await sam.call('GET', '/api/users')).body.invites as { id: number }[]

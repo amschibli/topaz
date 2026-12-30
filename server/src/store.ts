@@ -587,7 +587,13 @@ export class Store {
   }
   removeToken(userId: number, id: number) { this.#db.prepare('DELETE FROM access_tokens WHERE user_id = ? AND id = ?').run(userId, id) }
   /** For a password that someone else may have known: they could have made passkeys, tokens and links with it. */
-  removeAllKeys(userId: number) { this.#tx(() => { for (const table of ['passkeys', 'access_tokens', 'shares', 'shared_decks']) this.#db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId) }) }
+  removeAllKeys(userId: number) {
+    this.#tx(() => {
+      for (const table of ['passkeys', 'access_tokens', 'shares', 'shared_decks']) this.#db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId)
+      // A link for a new password of this account is a key to it. Whoever invites others may have links out that someone else made.
+      this.#db.prepare('DELETE FROM invites WHERE user_id = ? OR ? = (SELECT min(id) FROM users)').run(userId, userId)
+    })
+  }
 
   // ---- Reminders ----
   /** The key pair that proves to push services that messages come from this server. */
