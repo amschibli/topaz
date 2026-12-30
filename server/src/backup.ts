@@ -2,7 +2,7 @@
  * A copy of accounts and notes each night, read back right away: a backup that cannot be read is worse than none, because
  * nobody knows. The app warns when the last good one is too old.
  */
-import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, createWriteStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -19,8 +19,11 @@ export interface BackupInfo {
   at: number
   /** Size of each file, to notice later if one is missing or cut off. */
   files: Record<string, number>
-  /** By user. */
-  vaults: Record<string, { notes: number; others: number }>
+  /**
+   * By user. `at` is only there if these notes are older than the rest: their vault could not be reached this time, so the last good
+   * ones went along. `skipped` are files that nobody could read.
+   */
+  vaults: Record<string, { notes: number; others: number; at?: number; skipped?: { count: number; first: string } }>
 }
 export interface BackupStatus {
   on: boolean
@@ -35,6 +38,8 @@ export interface BackupStatus {
 }
 
 const HOUR = 3600_000
+/** So often a vault that failed is tried again on the same day. Each time, the others are copied again as well. */
+const TRIES = 3
 const DAY = /^\d{4}-\d\d-\d\d$/
 /** Left free on the disk, so that a backup never stops the server itself. */
 const RESERVE = 500 * 2 ** 20
@@ -43,6 +48,13 @@ async function listAll(dav: WebDav): Promise<Entry[]> {
   for (let i = 0; ; i++) {
     try { return await dav.tree() } catch (e) { if (!(e instanceof DavError && e.status === 404) || i >= 4) throw e }
   }
+}
+/** When the notes of this user were copied. */
+const atOf = (info: BackupInfo, userId: number) => info.vaults[userId]?.at ?? info.at
+function reasonOf(e: unknown): string {
+  if (e instanceof BackupError || e instanceof DavError) return e.message
+  const { code } = e as NodeJS.ErrnoException
+  return code === 'ENOSPC' ? 'There is not enough space on the server for the backup' : `The backup could not be written (${code ?? 'unknown'})`
 }
 const isNote = (e: Entry) => /\.md$/i.test(e.path)
 
@@ -101,6 +113,8 @@ export class Backups {
   #sending: Promise<void> | null = null
   #pendingSend = new Set<number>()
   #failed: { at: number; message: string } | null = null
+  /** Whose notes could not be copied the last time, while those of others could. */
+  #missed = { at: 0, tries: 0, why: new Map<number, string>() }
   #onGood: (userId: number, at: number) => void
   /** `keep` is the number of days to keep, 0 for no backups at all. */
   constructor(store: Store, dir: string, keep: number, onGood: (userId: number, at: number) => void = () => {}) {
@@ -124,10 +138,13 @@ export class Backups {
   status(userId: number): BackupStatus {
     const mine = this.list().filter(b => b.info.vaults[userId])
     const last = mine[0]?.info
+    const vault = last?.vaults[userId]
+    const { count = 0, first = '' } = vault?.skipped ?? {}
+    const skipped = count > 1 ? `${count} files could not be read and are missing in the backup, for example ${first}` : count ? `This file could not be read and is missing in the backup: ${first}` : null
     return {
-      on: this.#keep > 0, running: this.#running !== null, kept: mine.length,
-      last: last ? { at: last.at, ...last.vaults[userId]!, bytes: Object.values(last.files).reduce((a, b) => a + b, 0) } : null,
-      problem: this.#failed?.message ?? null, offsite: this.#offsite(userId),
+      on: this.#keep > 0, running: this.#running !== null, kept: new Set(mine.map(b => atOf(b.info, userId))).size,
+      last: last && vault ? { at: atOf(last, userId), notes: vault.notes, others: vault.others, bytes: Object.values(last.files).reduce((a, b) => a + b, 0) } : null,
+      problem: this.#failed?.message ?? this.#missed.why.get(userId) ?? skipped, offsite: this.#offsite(userId),
     }
   }
   #offsite(userId: number): BackupStatus['offsite'] {
@@ -143,7 +160,8 @@ export class Backups {
       const o = this.#store.getOffsite(id)
       if (!o || !newest.info.vaults[id] || (o.failed && now.getTime() - o.failed.at < HOUR)) return false
       // Half a day less, because no two nights are the same.
-      return !o.last || (newest.info.at > o.last.at && newest.info.at - o.last.at > o.every * 24 * HOUR - 12 * HOUR)
+      const at = atOf(newest.info, id)
+      return !o.last || (at > o.last.at && at - o.last.at > o.every * 24 * HOUR - 12 * HOUR)
     })
   }
   /** Sends the newest backup to the places of these users. */
@@ -170,7 +188,7 @@ export class Backups {
           if (alone) files['README.txt'] = statSync(join(this.#dir, newest.name, 'README.txt')).size
           try {
             const { name, bytes } = await sendCopy(o, join(this.#dir, newest.name), files, now)
-            this.#store.setOffsiteState(id, { last: { at: newest.info.at, bytes, name }, failed: null })
+            this.#store.setOffsiteState(id, { last: { at: atOf(newest.info, id), bytes, name }, failed: null })
           } catch (e) {
             problem = e
             const message = e instanceof OffsiteError || e instanceof DavError ? e.message : 'The encrypted copy could not be made'
@@ -188,6 +206,7 @@ export class Backups {
   due(now = new Date()): boolean {
     if (!this.#keep || this.#running || this.#sending || !this.#users().length) return false
     if (this.#failed && now.getTime() - this.#failed.at < HOUR) return false
+    if (this.#missed.why.size && this.#missed.tries < TRIES && now.getTime() - this.#missed.at >= HOUR) return true
     const age = now.getTime() - (this.list()[0]?.info.at ?? 0)
     const hour = now.getHours()
     return age > 26 * HOUR || (age > 12 * HOUR && hour >= 2 && hour < 5)
@@ -196,9 +215,7 @@ export class Backups {
   run(now = new Date()): Promise<void> {
     // A copy that is being sent needs its files until the end.
     return this.#running ??= (this.#sending ?? Promise.resolve()).catch(() => {}).then(() => this.#make(now)).then(() => { this.#failed = null }, (e: unknown) => {
-      const code = (e as NodeJS.ErrnoException).code
-      const message = e instanceof BackupError || e instanceof DavError ? e.message : code === 'ENOSPC' ? 'There is not enough space on the server for the backup' : `The backup could not be written (${code ?? 'unknown'})`
-      this.#failed = { at: now.getTime(), message }
+      this.#failed = { at: now.getTime(), message: reasonOf(e) }
       throw e
     }).finally(() => { this.#running = null })
   }
@@ -216,24 +233,44 @@ export class Backups {
       await this.#store.copyTo(work)
       try { checkCopy(work) } catch { throw new BackupError('The backup could not be read back') }
       const users = this.#users()
-      for (const id of users) {
-        const dav = this.#store.openVault(id)
-        if (!dav) continue
+      const good: number[] = []
+      const missed = new Map<number, unknown>()
+      const copy = async (id: number, dav: WebDav, zip: string) => {
         const all = this.#store.getPreferences(id).backup !== 'notes'
         const files = (await listAll(dav)).filter(f => f.type === 'file' && (all || isNote(f)))
         const problem = zipProblem(files)
         if (problem) throw new BackupError(problem)
         const { bavail, bsize } = statfsSync(this.#dir)
         if (files.reduce((n, f) => n + f.size, 0) + RESERVE > bavail * bsize) throw new BackupError('There is not enough space on the server for the backup')
-        const zip = `vault-${id}.zip`
         // Files that were deleted since the list was made are not in it.
         const packed: string[] = []
-        await pipeline(Readable.from(zipVault(dav, files, path => packed.push(path)), { objectMode: false }), createWriteStream(join(work, zip), { mode: 0o600 }))
+        const skipped: string[] = []
+        let why: unknown
+        await pipeline(Readable.from(zipVault(dav, files, path => packed.push(path), (path, e) => { skipped.push(path); why ??= e }), { objectMode: false }), createWriteStream(join(work, zip), { mode: 0o600 }))
+        // Then it is not about single files.
+        if (skipped.length && !packed.length) throw why
         await checkZip(join(work, zip), packed)
         const notes = packed.filter(path => /\.md$/i.test(path)).length
-        vaults[id] = { notes, others: packed.length - notes }
+        vaults[id] = { notes, others: packed.length - notes, ...(skipped.length && { skipped: { count: skipped.length, first: skipped[0]! } }) }
+      }
+      for (const id of users) {
+        const dav = this.#store.openVault(id)
+        if (!dav) continue
+        const zip = `vault-${id}.zip`
+        // A vault that cannot be read must not take the backup away from everybody else.
+        try { await copy(id, dav, zip); good.push(id) } catch (e) {
+          rmSync(join(work, zip), { force: true })
+          missed.set(id, e)
+          const old = this.list().find(b => b.info.vaults[id])
+          if (!old) continue
+          // The days that are kept would run out otherwise, and with them the last good copy.
+          const from = join(this.#dir, old.name, zip)
+          try { linkSync(from, join(work, zip)) } catch { copyFileSync(from, join(work, zip)) }
+          vaults[id] = { ...old.info.vaults[id]!, at: atOf(old.info, id) }
+        }
         names.push(zip)
       }
+      if (missed.size && !good.length) throw [...missed.values()][0]
       const info: BackupInfo = { at: now.getTime(), files: Object.fromEntries(names.map(n => [n, statSync(join(work, n)).size])), vaults }
       writeFileSync(join(work, 'README.txt'), HOWTO, { mode: 0o600 })
       writeFileSync(join(work, 'info.json'), JSON.stringify(info), { mode: 0o600 })
@@ -252,7 +289,8 @@ export class Backups {
       rmSync(before, { recursive: true, force: true })
       const old = readdirSync(this.#dir).filter(n => DAY.test(n)).sort().reverse().slice(this.#keep)
       for (const n of old) rmSync(join(this.#dir, n), { recursive: true })
-      for (const id of users) this.#onGood(id, now.getTime())
+      this.#missed = { at: now.getTime(), tries: missed.size ? (now.getTime() - this.#missed.at < 12 * HOUR ? this.#missed.tries : 0) + 1 : 0, why: new Map([...missed].map(([id, e]) => [id, reasonOf(e)])) }
+      for (const id of good) this.#onGood(id, now.getTime())
     } catch (e) {
       rmSync(work, { recursive: true, force: true })
       throw e

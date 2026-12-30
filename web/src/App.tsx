@@ -1,6 +1,6 @@
 import { t } from './i18n.ts'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, ApiError, setLoggedOutHandler, type Session } from './api.ts'
+import { api, ApiError, setLoggedOutHandler, setOtherVaultHandler, type Session } from './api.ts'
 import { ConnectVault, Login, Setup } from './Forms.tsx'
 import { settings } from './settings/store.ts'
 import { LOGGED_IN } from './settings/useAction.ts'
@@ -50,6 +50,8 @@ export function App() {
   }, [])
   useEffect(() => {
     setLoggedOutHandler(() => { if (!leaving.current) setExpired(true) })
+    let asking = false
+    setOtherVaultHandler(() => { if (asking || leaving.current) return; asking = true; void load().finally(() => { asking = false }) })
     void load()
   }, [load])
 
@@ -69,7 +71,7 @@ export function App() {
   return (
     <>
       <Crash><Workspace
-        key={session.vault.url}
+        key={dbNameOf({ username: session.username, vault: session.vault })}
         username={session.username}
         address={session.vault.url}
         dbName={dbNameOf({ username: session.username, vault: session.vault })}

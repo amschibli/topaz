@@ -35,13 +35,20 @@ export class ApiError extends Error {
 let onLoggedOut = () => {}
 export const setLoggedOutHandler = (fn: () => void) => { onLoggedOut = fn }
 
+let onOtherVault = () => {}
+/** Called when the account has another vault than this window, for example because it was changed on another device. */
+export const setOtherVaultHandler = (fn: () => void) => { onOtherVault = fn }
+/** The name of the vault that this window shows. The server refuses requests that are meant for another one. */
+let shownVault: string | null = null
+export const showVault = (dbName: string | null) => { shownVault = dbName }
+
 /** `secret` is that of a link, for someone without a login. */
 async function request(method: string, url: string, body?: object, signal?: AbortSignal, secret?: string): Promise<Response> {
   const file = body instanceof Blob
   try {
     return await fetch('/api' + url, {
       method, signal,
-      headers: { ...(body && { 'Content-Type': file ? 'application/octet-stream' : 'application/json' }), ...(secret && { Authorization: 'Bearer ' + secret }) },
+      headers: { ...(body && { 'Content-Type': file ? 'application/octet-stream' : 'application/json' }), ...(secret && { Authorization: 'Bearer ' + secret }), ...(shownVault && { 'X-Topaz-Vault': encodeURIComponent(shownVault) }) },
       body: file ? body : body && JSON.stringify(body),
     })
   } catch (e) {
@@ -57,10 +64,17 @@ async function call<T>(method: string, url: string, body?: object, signal?: Abor
 }
 function fail(res: Response, data: { error?: string } | null): never {
   if (res.status === 401) onLoggedOut()
+  // As without a connection: what is on this device stays there and waits for its own vault.
+  if (res.status === 412) { onOtherVault(); throw new ApiError(0, t`Another vault is connected now.`) }
   // No JSON means the answer came from a proxy, so Topaz itself is unreachable.
   if (data === null) throw new ApiError(0, t`Topaz cannot be reached at the moment. Check your connection and try again.`)
   throw new ApiError(res.status, res.status === 413 ? t`This is too large.` : data.error ? translateMessage(data.error) : t`That did not work. Try again.`)
 }
+
+/** The server as one vault sees it. What is left of a sync must not end up in another vault, once the window shows that one. */
+export const remoteOf = (dbName: string): typeof api => new Proxy(api, {
+  get: (o, k: keyof typeof api) => (...a: unknown[]) => (shownVault === dbName ? (o[k] as (...a: unknown[]) => unknown)(...a) : Promise.reject(new ApiError(0, t`Another vault is connected now.`))),
+})
 
 export type AiProvider = 'anthropic' | 'gemini' | 'openai' | 'ollama' | 'claude-code'
 export const AI_NAMES: Record<AiProvider, string> = { anthropic: 'Claude', gemini: 'Gemini', openai: t`OpenAI or compatible`, ollama: 'Ollama', 'claude-code': 'Claude Code' }

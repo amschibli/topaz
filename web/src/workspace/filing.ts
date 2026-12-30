@@ -5,6 +5,7 @@ import { notesText, t } from '../i18n.ts'
 import { addTag } from '../learn/notes.ts'
 import { hashOf, isPage, nameOf, nextcloudLink } from '../links.ts'
 import { linkMention, type Mention } from '../mentions.ts'
+import type { InkStore } from '../ink/store.ts'
 import type { Change } from '../ReplaceAll.tsx'
 import { metaOf } from '../meta.ts'
 import { OfflineFiles } from '../offlineFiles.ts'
@@ -33,11 +34,12 @@ export interface FilingParts {
   inNextcloud: boolean
   shareFolder: (folder: string) => void
   showDeleted: () => void
+  ink: Pick<InkStore, 'renamed'>
 }
 
 /** Moving, renaming, tagging and deleting notes, files and folders. Nearly all of it can be undone. */
 export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, openPath, tabs, setTabs, setHashPath, setNotice, setAsk, open, closeNote, askNew, changeNote }: Desk,
-  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder, showDeleted, duplicate, askMerge, askBook }: FilingParts) {
+  { offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder, showDeleted, duplicate, askMerge, askBook, ink }: FilingParts) {
   const newFolder = (inside = '') => setAsk({
     title: t`New folder`, label: t`Folder name`, value: inside && inside + '/', submit: t`Create`, run: v => { vault.createFolder(v); setReveal(v + '/') },
   })
@@ -48,6 +50,7 @@ export function filing({ vault, dbName, prefs, vaultSettings, cardSettings, open
     setTabs(() => ({ ...before, tabs: before.tabs.map(now), active: before.active && now(before.active), other: before.other && now(before.other) }))
     for (const [from, to] of moves) renameRecent(dbName, from, to)
     pending.renamed(moves)
+    ink.renamed(moves)
     const { pins, scratchNote } = settings.get()
     const scratch = moves.get(scratchPath(scratchNote))
     if (scratch) settings.set('scratchNote', scratch.replace(/\.md$/i, ''))

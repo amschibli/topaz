@@ -154,6 +154,36 @@ describe('the store of the writing', () => {
     await again.recover()
     expect(vault.added).toEqual([`${path} 1`])
   })
+  it('goes along when its note and its file are renamed, also while it is being saved', async () => {
+    const vault = vaultOf()
+    const s = new InkStore(vault as never, 'ink-move')
+    s.host = host()
+    vault.files.set('Old/a.svg', '1')
+    vault.placeOf = ((p: string) => p) as never
+    let there = svgOf(page())
+    vi.stubGlobal('fetch', async () => new Response(there))
+    s.drawing('Old/a.svg', 'Old/N.md')
+    await vi.waitFor(() => expect(s.drawing('Old/a.svg', 'Old/N.md')).toBeTruthy())
+    s.change('Old/a.svg', two(page()))
+    const rename = () => {
+      vault.files.delete('Old/a.svg'); vault.files.set('New/a.svg', '1')
+      s.renamed(new Map([['Old/N.md', 'New/N.md'], ['Old/a.svg', 'New/a.svg']]))
+    }
+    const put = vi.spyOn(api, 'replaceFile').mockImplementationOnce(async (_p, _e, file) => { there = await textOf(file as Blob); rename(); return { etag: '2', size: 1 } as never })
+    await s.save()
+    expect([vault.added, s.waiting]).toEqual([[], true])
+    await vi.waitFor(async () => expect((await keptInk('ink-move')).map(d => [d.path, d.note])).toEqual([['New/a.svg', 'New/N.md']]))
+    // The next time it finds out that it has arrived already, and makes no second file.
+    vault.sync = async () => { vault.files.set('New/a.svg', '2'); return true }
+    put.mockRejectedValueOnce(new ApiError(409, 'changed'))
+    await s.save()
+    expect([vault.added, s.waiting]).toEqual([[], false])
+    s.undo()
+    expect(s.drawing('New/a.svg', 'New/N.md')!.strokes).toHaveLength(1)
+    s.close()
+    put.mockRestore()
+    vi.unstubAllGlobals()
+  })
   it('waits without a connection instead of making another file', async () => {
     const vault = vaultOf()
     const s = new InkStore(vault as never, 'ink-d')

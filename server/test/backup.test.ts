@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { buildApp } from '../src/app.ts'
 import { checkZip } from '../src/backup.ts'
 import { unlock } from '../src/age.ts'
+import { LocalVault } from '../src/localVault.ts'
 import { MockDav } from '../src/mock-dav.ts'
 import { copiesIn, partNames, sendCopy } from '../src/offsite.ts'
 import { Store } from '../src/store.ts'
@@ -104,6 +105,48 @@ it('keeps the last good one when something fails, tells why, and tries again', a
   expect(ctx.backups.due(new Date(night.getTime() + HOUR))).toBe(true)
   mock = new MockDav()
   await mock.listen()
+})
+it('goes on for the others if one vault fails, and keeps the last good notes of that one', async () => {
+  const { id } = await ctx.store.createUser('eva', 'a-long-password')
+  const vaults = join(dir, 'eva')
+  mkdirSync(vaults)
+  writeFileSync(join(vaults, 'Eva.md'), 'hers')
+  const open = ctx.store.openVault.bind(ctx.store)
+  let broken = false
+  vi.spyOn(ctx.store, 'vaultUsers').mockReturnValue([1, id])
+  vi.spyOn(ctx.store, 'openVault').mockImplementation(user => (user === id ? (broken ? new WebDav({ baseUrl: 'http://127.0.0.1:9/', username: 'x', password: 'x' }) : new LocalVault('topaz:eva', vaults)) : open(user)))
+  const day = (n: number, hour = 3) => new Date(2026, 11, n, hour)
+  await ctx.backups.run(day(20))
+  broken = true
+  for (let n = 21; n <= 25; n++) await ctx.backups.run(day(n))
+  // Hers would be gone by now, because only three days are kept.
+  expect(names()).toEqual(['2026-12-23', '2026-12-24', '2026-12-25'])
+  expect(Object.keys(unzipSync(readFileSync(join(place(), `2026-12-25/vault-${id}.zip`))))).toEqual(['Eva.md'])
+  expect(ctx.backups.status(id)).toMatchObject({ kept: 1, last: { at: day(20).getTime(), notes: 1 }, problem: 'Could not reach the WebDAV server' })
+  expect(await status()).toMatchObject({ kept: 3, last: { at: day(25).getTime() }, problem: null })
+  // It tries again some times, but not all day.
+  expect([ctx.backups.due(new Date(day(25).getTime() + HOUR / 2)), ctx.backups.due(day(25, 4))]).toEqual([false, true])
+  await ctx.backups.run(day(25, 4))
+  await ctx.backups.run(day(25, 5))
+  expect(ctx.backups.due(day(25, 9))).toBe(false)
+  broken = false
+  await ctx.backups.run(day(26))
+  expect(ctx.backups.status(id)).toMatchObject({ last: { at: day(26).getTime() }, problem: null })
+})
+it('goes on without a file that nobody can read, and says so', async () => {
+  mock.before = (method, path) => (method === 'GET' && path.includes('picture') ? 403 : undefined)
+  await ctx.backups.run(new Date(2026, 11, 26, 3))
+  expect(await status()).toMatchObject({ last: { notes: 2, others: 1 }, problem: 'This file could not be read and is missing in the backup: Sub/picture.png' })
+  mock.before = method => (method === 'GET' ? 403 : undefined)
+  await expect(ctx.backups.run(new Date(2026, 11, 27, 3))).rejects.toThrow()
+  expect(names()).toEqual(['2026-12-26'])
+})
+it('finds out before it begins that a file on the disk cannot be read', async () => {
+  const at = join(dir, 'closed')
+  mkdirSync(at)
+  writeFileSync(join(at, 'a.md'), 'x', { mode: 0o000 })
+  // Root may read everything.
+  if (process.getuid?.() !== 0) await expect(new LocalVault('topaz:a', at).stream('a.md')).rejects.toMatchObject({ status: 403 })
 })
 it('runs at night, or later if the server was off', async () => {
   const at = (day: number, hour: number) => ctx.backups.due(new Date(2026, 11, day, hour))

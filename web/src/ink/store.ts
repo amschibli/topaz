@@ -84,6 +84,20 @@ export class InkStore {
     return p.drawing
   }
 
+  /** Notes or files were moved or renamed. What waits here has to go along, or it would end in a file that no note knows. */
+  renamed(moves: ReadonlyMap<string, string>) {
+    const now = (path: string) => moves.get(path) ?? path
+    const before = [...this.#pages]
+    this.#pages = new Map(before.map(([path, p]) => { p.note = now(p.note); return [now(path), p] }))
+    for (const s of [...this.#past, ...this.#future].flat()) s.path = now(s.path)
+    if (this.#open) this.#open = new Map([...this.#open].map(([path, d]) => [now(path), d]))
+    // All leave first, so that two can change places.
+    for (const [path] of before) if (moves.has(path)) void dropInk(this.#dbName, path)
+    for (const [path, p] of this.#pages) if (p.dirty && p.drawing) this.#keep(path, p)
+    this.#tell()
+  }
+  #placeOf(p: Page) { for (const [path, x] of this.#pages) if (x === p) return path; return null }
+
   /** A name for a new file. The link and the first stroke come right after. */
   create(note: string): { path: string; link: string } | null {
     const folder = this.host?.folder(note)
@@ -161,15 +175,20 @@ export class InkStore {
   save(): Promise<void> {
     clearTimeout(this.#timer)
     return (this.#saving = this.#saving.then(async () => {
-      for (const [path, p] of [...this.#pages]) if (p.dirty && p.drawing?.strokes.length) await this.#saveOne(path, p).catch(() => { /* it is kept on this device, for the next time */ })
+      for (const p of [...this.#pages.values()]) if (p.dirty && p.drawing?.strokes.length) await this.#saveOne(p).catch(() => { /* it is kept on this device, for the next time */ })
     }))
   }
-  async #saveOne(path: string, p: Page) {
+  async #saveOne(p: Page) {
+    const path = this.#placeOf(p)
+    if (path === null) return
+    /** It got another name while this was waiting for an answer. `renamed` has seen to it that it is saved again. */
+    const moved = () => this.#placeOf(p) !== path
     const vault = this.#vault
     const saved = p.drawing!
     const text = svgOf(saved)
     const file = new File([text], nameOf(path), { type: 'image/svg+xml' })
     const done = (at: string) => {
+      if (at === path && moved()) return
       p.dirty = p.drawing !== saved
       p.fresh = false
       p.sent = undefined
@@ -178,6 +197,7 @@ export class InkStore {
     }
     if (p.fresh && !vault.files.has(path)) {
       const at = await vault.addFile(path, file)
+      if (moved()) return
       if (at !== path) this.#rename(p, path, at)
       return done(at)
     }
@@ -185,12 +205,14 @@ export class InkStore {
     // Before the answer, because the app may be closed until then.
     p.sent = [...(p.sent ?? []).filter(x => x !== markOf(text)), markOf(text)].slice(-MOST_TRIED)
     await this.#store(path, p)
+    if (moved()) return
     if (await replaced(vault, { path, etag: p.etag }, file)) return done(path)
     // Without a connection it waits here. Only if somebody else has changed the file, this has to become one of its own.
-    if (!await vault.sync(true, true).catch(() => false)) return
+    if (!await vault.sync(true, true).catch(() => false) || moved()) return
     if (vault.files.has(path) && (!p.etag || vault.files.get(path) === p.etag)) return
     // It had arrived already, only the answer got lost.
     const there = vault.files.has(path) && await loadInk(vault.fileUrl(path)).catch(() => null)
+    if (moved()) return
     if (there && svgOf(there) === text) return done(path)
     // The same with an earlier version, after which more was written.
     if (there && p.sent.includes(markOf(svgOf(there)))) {
@@ -198,6 +220,7 @@ export class InkStore {
       if (await replaced(vault, { path, etag: p.etag }, file)) return done(path)
       return
     }
+    if (moved()) return
     const at = await vault.addFile([folderOf(path), besideName(path, this.host?.stamp() ?? String(Date.now()))].filter(Boolean).join('/'), file)
     this.#rename(p, path, at)
     done(at)

@@ -134,6 +134,12 @@ export class LocalVault extends WebDav {
       const at = await this.#noLinks(path)
       const s = await lstat(at)
       if (!s.isFile()) throw new DavError(409, 'That is not a file')
+      // The stream only opens it later, when nobody can be told any more what is wrong.
+      try { await (await open(at)).close() } catch (e) {
+        if (['EACCES', 'EPERM'].includes(codeOf(e) ?? '')) throw new DavError(403, 'The server may not read this file')
+        if (codeOf(e) === 'EBUSY') throw new DavError(423, 'Another program is using this file at the moment')
+        throw e
+      }
       return new Response(Readable.toWeb(createReadStream(at)) as unknown as ConstructorParameters<typeof Response>[0], { headers: { ETag: etagOf(s), 'Content-Length': String(s.size) } })
     })
   }

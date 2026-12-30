@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mediaKind } from '../src/links.ts'
 import { clock } from '../src/recording/RecordingBar.tsx'
 import { Recorder, recordingName } from '../src/recording/recorder.ts'
@@ -55,4 +55,49 @@ it('an unfinished recording does not stay on the device after logging out', asyn
   expect(await r.unsaved('anna')).toBe(true)
   await r.erase('anna')
   expect(await left()).toEqual([])
+})
+
+it('a second window cannot take the place of a recording that is running or unfinished', async () => {
+  const held = new Set<string>()
+  const locks = {
+    query: async () => ({ held: [...held].map(name => ({ name })) }),
+    async request(name: string, _o: object, run: (lock: object | null) => Promise<void> | undefined) {
+      if (held.has(name)) return run(null)
+      held.add(name)
+      try { await run({}) } finally { held.delete(name) }
+    },
+  }
+  let works = true
+  class Media extends EventTarget {
+    static isTypeSupported = () => true
+    state = 'recording'; mimeType = 'audio/webm'; ondataavailable: ((e: { data: Blob }) => void) | null = null
+    stream = { getTracks: () => [] }
+    start() { if (!works) throw new Error('no') }
+    stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['sound']) }); this.dispatchEvent(new Event('stop')) }
+  }
+  vi.stubGlobal('navigator', { locks, mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } })
+  vi.stubGlobal('MediaRecorder', Media)
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'hidden' }))
+  const [one, two] = [new Recorder(), new Recorder()]
+  await one.start('A.md', 'anna')
+  expect(one.state.status).toBe('recording')
+  await two.start('B.md', 'anna')
+  expect(two.state).toMatchObject({ status: 'idle', problem: expect.stringContaining('another window') })
+  // Saving fails, so it is still there. Nobody else may record over it.
+  await one.save(async () => { throw new Error('offline') })
+  await vi.waitFor(() => expect(held.size).toBe(0))
+  await two.start('B.md', 'ben')
+  expect(two.state).toMatchObject({ status: 'idle', lost: null, problem: expect.stringContaining('another vault') })
+  await two.start('B.md', 'anna')
+  expect(two.state).toMatchObject({ status: 'idle', lost: { note: 'A.md' } })
+  const kept = vi.fn(async () => {})
+  await one.save(kept)
+  expect(kept).toHaveBeenCalledOnce()
+  // One that did not start leaves nothing behind.
+  works = false
+  const three = new Recorder()
+  await three.start(null, 'ben')
+  expect([three.state.status, await three.unsaved('ben')]).toEqual(['idle', false])
+  await vi.waitFor(() => expect(held.size).toBe(0))
+  vi.unstubAllGlobals()
 })

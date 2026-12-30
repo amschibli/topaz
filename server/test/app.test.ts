@@ -33,6 +33,19 @@ async function call(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payl
 const setup = () => call('POST', '/api/setup', { code: ctx.setupCode, username: 'sam', password: 'long enough pw' })
 const connect = () => call('PUT', '/api/vault', { kind: 'nextcloud', url: mock.origin, username: mock.username, password: mock.password, folder: '' })
 
+it('refuses what a window means for another vault or another account', async () => {
+  await setup()
+  await connect()
+  const { username, vault } = (await call('GET', '/api/session')).body
+  const save = async (path: string, meant?: string) => (await ctx.app.inject({ method: 'PUT', url: '/api/file', cookies, payload: { path, content: 'x', baseEtag: null, baseContent: '' }, headers: meant === undefined ? {} : { 'x-topaz-vault': encodeURIComponent(meant) } })).statusCode
+  expect(await save('a.md', `topaz:${username}:${vault.url}`)).toBe(200)
+  expect(await save('b.md', `topaz:${username}:https://elsewhere/`)).toBe(412)
+  expect(await save('b.md', `topaz:eva:${vault.url}`)).toBe(412)
+  expect(mock.files.has('b.md')).toBe(false)
+  // Older apps and other programs do not say it.
+  expect(await save('c.md')).toBe(200)
+})
+
 describe('accounts', () => {
   it('needs the setup code, and only works once', async () => {
     expect((await call('GET', '/api/session')).body.state).toBe('setup')

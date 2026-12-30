@@ -60,6 +60,8 @@ export class Recorder {
   #since = 0
   #writing: Promise<unknown> = Promise.resolve()
   #awake: WakeLockSentinel | null = null
+  /** Lets others record again. */
+  #release = () => {}
   subscribe = (fn: () => void) => { this.#listeners.add(fn); return () => { this.#listeners.delete(fn) } }
   #set(s: Partial<RecorderState>) { this.state = { ...this.state, ...s }; for (const fn of this.#listeners) fn() }
   static possible = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
@@ -75,12 +77,30 @@ export class Recorder {
       if (i && i.vault === vault && free) this.#set({ lost: { started: i.started, seconds: i.seconds, note: i.note } })
     } catch { /* storage is blocked, so there is none */ }
   }
+  /** There is one place for a recording on this device, so only one window may use it. It is held until the recording is saved or discarded. */
+  #claim(): Promise<boolean> {
+    const { locks } = navigator
+    if (!locks) return Promise.resolve(true)
+    return new Promise((resolve, reject) => {
+      locks.request('topaz-recording', { ifAvailable: true }, lock => {
+        resolve(!!lock)
+        return lock ? new Promise<void>(done => { this.#release = () => { this.#release = () => {}; done() } }) : undefined
+      }).catch(reject)
+    })
+  }
   async start(note: string | null, vault: string) {
     if (this.state.status !== 'idle') return
     if (this.state.lost) return this.#set({ problem: t`Save or discard the unfinished recording first.` })
     this.#set({ status: 'starting', note, problem: '' })
     let stream: MediaStream | null = null
     try {
+      if (!await this.#claim()) return this.#set({ status: 'idle', problem: t`A recording is running in another window. End it there first.` })
+      const left = await this.#store.info()
+      if (left) {
+        this.#release()
+        return this.#set(left.vault === vault ? { status: 'idle', lost: { started: left.started, seconds: left.seconds, note: left.note }, problem: t`Save or discard the unfinished recording first.` }
+          : { status: 'idle', problem: t`There is an unfinished recording of another vault on this device. Open that vault to save or discard it first.` })
+      }
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } })
       const mime = KINDS.find(k => MediaRecorder.isTypeSupported(k)) ?? ''
       const media = this.#media = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), audioBitsPerSecond: 48_000 })
@@ -89,14 +109,15 @@ export class Recorder {
       media.ondataavailable = e => { if (e.data.size) this.#writing = this.#writing.then(() => this.#store.add({ ...info, seconds: this.seconds() }, e.data)).catch(() => this.#set({ problem: t`This device has no space left for the recording. Stop now to keep what is there.` })) }
       this.#since = Date.now()
       media.start(4000)
-      // Holds as long as this window lives. Others then know that the recording goes on.
-      void navigator.locks?.request('topaz-recording', () => new Promise<void>(done => { media.addEventListener('stop', () => setTimeout(done, 500), { once: true }) }))
       this.#set({ status: 'recording' })
       document.addEventListener('visibilitychange', this.#stayAwake)
       void this.#stayAwake()
     } catch (e) {
+      // Nothing was recorded yet, so nothing is left to save.
+      if (this.#info) await this.#store.clear().catch(() => {})
       this.#media = null
       this.#info = null
+      this.#release()
       for (const x of stream?.getTracks() ?? []) x.stop()
       const name = e instanceof Error ? e.name : ''
       this.#set({ status: 'idle', problem: name === 'NotAllowedError' ? t`Topaz may not use the microphone. Allow it in the settings of the browser for this page` : name === 'NotFoundError' ? t`No microphone was found` : t`The recording did not start.` })
@@ -157,12 +178,13 @@ export class Recorder {
       const i = this.#info ?? await this.#store.info().catch(() => undefined)
       this.#info = null
       this.#set({ status: 'idle', lost: i ? { started: i.started, seconds: i.seconds, note: i.note } : null, problem: problemOf(e) })
-    }
+    } finally { this.#release() }
   }
   async discard() {
     await this.#end()
     await this.#store.clear().catch(() => {})
     this.#info = null
+    this.#release()
     this.#set({ status: 'idle', lost: null, problem: '' })
   }
   dismiss() { this.#set({ problem: '' }) }

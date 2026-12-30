@@ -8,7 +8,7 @@ export function zipProblem(files: Entry[]): string | null {
 }
 
 /** All files as a zip, one after the other, so that a large vault never has to fit into memory. */
-export async function* zipVault(dav: Pick<WebDav, 'stream'>, files: Entry[], onFile: (path: string) => void = () => {}): AsyncGenerator<Uint8Array> {
+export async function* zipVault(dav: Pick<WebDav, 'stream'>, files: Entry[], onFile: (path: string) => void = () => {}, onSkip?: (path: string, e: DavError) => void): AsyncGenerator<Uint8Array> {
   let ready: Uint8Array[] = []
   let failed: Error | null = null
   const zip = new Zip((e, chunk) => { if (e) failed = e; else ready.push(chunk) })
@@ -18,6 +18,8 @@ export async function* zipVault(dav: Pick<WebDav, 'stream'>, files: Entry[], onF
     try { res = await dav.stream(f.path) } catch (e) {
       // Deleted since the list was made.
       if (e instanceof DavError && e.status === 404) continue
+      // Locked, or nobody may read it. Whoever wants to go on without it has to say so.
+      if (onSkip && e instanceof DavError && (e.status === 403 || e.status === 423)) { onSkip(f.path, e); continue }
       throw e
     }
     const entry = /\.(md|txt|svg|json|csv|canvas|base)$/i.test(f.path) ? new ZipDeflate(f.path, { level: 6 }) : new ZipPassThrough(f.path)

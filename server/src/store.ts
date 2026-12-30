@@ -447,10 +447,17 @@ export class Store {
       .run(userId, vault, path, userId, vault, path)
     this.pruneVersions(userId, now)
   }
+  /** A link belongs to the note it was made for, not to a later one with the same name. Also for a folder with all that is in it. */
+  endSharesOf(userId: number, vault: string, path: string) {
+    this.#db.prepare("DELETE FROM shares WHERE user_id = ? AND vault = ? AND (path = ? OR substr(path, 1, length(?) + 1) = ? || '/')").run(userId, vault, path, path, path)
+  }
   moveVersions(userId: number, vault: string, from: string, to: string) {
+    // Left over from a note that was deleted outside of Topaz.
+    if (to !== from) this.endSharesOf(userId, vault, to)
     for (const table of ['versions', 'shares']) this.#db.prepare(`UPDATE ${table} SET path = ? WHERE user_id = ? AND vault = ? AND path = ?`).run(to, userId, vault, from)
   }
   moveFolderVersions(userId: number, vault: string, from: string, to: string) {
+    if (to !== from) this.endSharesOf(userId, vault, to)
     // A folder itself can be shared as well.
     this.#db.prepare('UPDATE shares SET path = ? WHERE user_id = ? AND vault = ? AND path = ?').run(to, userId, vault, from)
     for (const table of ['versions', 'shares']) this.#db.prepare(`UPDATE ${table} SET path = ? || substr(path, length(?) + 1) WHERE user_id = ? AND vault = ? AND substr(path, 1, length(?) + 1) = ? || '/'`).run(to, from, userId, vault, from, from)

@@ -45,19 +45,24 @@ async function shared(request) {
     const form = await request.formData()
     const cache = await caches.open('topaz-shared')
     const existing = await cache.keys()
-    // Keep the shared inbox bounded so cross-site form posts cannot fill device storage.
-    if (existing.length > 40) for (const req of existing.slice(0, existing.length - 40)) await cache.delete(req)
+    // Other websites can send something here as well, and must not fill the device. What waits already is never thrown away for it.
+    if (existing.length >= 200) return Response.redirect('/?share=left', 303)
+    let left = false
     const id = '/shared/' + Date.now()
-    const text = Object.fromEntries(['title', 'text', 'url'].map(k => [k, String(form.get(k) ?? '').slice(0, 100_000)]))
+    const text = Object.fromEntries(['title', 'text', 'url'].map(k => [k, String(form.get(k) ?? '')]))
+    for (const k in text) if (text[k].length > 5_000_000) { text[k] = text[k].slice(0, 5_000_000); left = true }
     if (Object.values(text).some(Boolean)) await cache.put(id + '-text', Response.json(text))
     let n = 0
     let bytes = 0
+    for (const k of existing) bytes += Number((await cache.match(k))?.headers.get('X-Size') ?? 0)
     for (const f of form.getAll('files')) {
-      if (!(f instanceof File) || n >= 20 || f.size > 25 * 1024 * 1024 || bytes + f.size > 50 * 1024 * 1024) continue
+      if (!(f instanceof File)) continue
+      // The server takes no larger ones, see MAX_FILE.
+      if (n >= 100 || f.size > 200 * 1024 * 1024 || bytes + f.size > 1024 * 1024 * 1024) { left = true; continue }
       bytes += f.size
-      await cache.put(`${id}-${n++}`, new Response(f, { headers: { 'X-Name': encodeURIComponent(f.name), 'Content-Type': f.type || 'application/octet-stream' } }))
+      await cache.put(`${id}-${n++}`, new Response(f, { headers: { 'X-Name': encodeURIComponent(f.name), 'X-Size': String(f.size), 'Content-Type': f.type || 'application/octet-stream' } }))
     }
-    return Response.redirect('/?share', 303)
+    return Response.redirect(left ? '/?share=left' : '/?share', 303)
   } catch { return Response.redirect('/?share=failed', 303) }
 }
 

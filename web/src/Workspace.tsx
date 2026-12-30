@@ -22,7 +22,7 @@ import { attachmentFolder } from './vaultSettings.ts'
 import { readDrawing, svgOf, withoutPicture, withPicture } from './drawing/drawing.ts'
 import { besideName, keepDraft, keptDraft, replaced, type Draft } from './drawing/save.ts'
 import { useMeaning } from './useMeaning.ts'
-import { api } from './api.ts'
+import { api, remoteOf, showVault } from './api.ts'
 import { DraftStore } from './QuickNote.tsx'
 import { BESIDE, closeCardChat } from './cards/beside.ts'
 import { forgetReviews, syncReviews } from './cards/log.ts'
@@ -181,11 +181,12 @@ export function Workspace(p: Props) {
     let v: Vault | null = null
     let gone = false
     void navigator.storage?.persist?.()
-    Vault.open(p.dbName, api).then(
+    showVault(p.dbName)
+    Vault.open(p.dbName, remoteOf(p.dbName)).then(
       opened => { if (gone) void opened.close(); else { v = opened; setVault(opened) } },
       () => setError(t`This browser does not allow Topaz to store notes. Private windows often block this.`),
     )
-    return () => { gone = true; void v?.close() }
+    return () => { gone = true; showVault(null); void v?.close() }
   }, [p.dbName])
   if (!vault) return <main className="gate">{error && <p role="alert">{error}</p>}</main>
   return <Notes {...p} vault={vault} />
@@ -582,7 +583,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const { rate, readAgain, swapLine, tick, openTask, beginRun, chooseRunbook, mark, newBoard, tickStep } = ticking(desk, addStarters)
   const { askAboutText, noteFor, quotePdf, copyPdfLink, cardsFromPdf, askAboutPdf } = quoting(desk, setDrafting, askAi)
   const { duplicate, askSplit, split, askMerge, merge } = reshaping(desk, { setSplitting, setMerging })
-  const { restoreZip, follow, newFolder, askRename, rename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, askBook: folder => setBinding({ title: nameOf(folder), paths: notesIn(vault.notes.keys(), folder) }), offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true) })
+  const { restoreZip, follow, newFolder, askRename, rename, removeAll, otherFolders, fileActions, askRenameTag, replaceAll, makeLink } = filing(desk, { duplicate: path => void duplicate(path), askMerge, askBook: folder => setBinding({ title: nameOf(folder), paths: notesIn(vault.notes.keys(), folder) }), offlineFiles, setReveal, setChoosing, setQuery, exists, togglePin, inNextcloud, shareFolder: setSharing, showDeleted: () => setDeletedOpen(true), ink })
   const followNow = useRef(follow)
   followNow.current = follow
   const cardsIn = (path: string, text: string) => (cardSettings.settings && !cardSettings.problem ? parseNote(path, text, cardSettings.settings) : [])

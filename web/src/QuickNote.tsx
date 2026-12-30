@@ -11,9 +11,11 @@ export class DraftStore {
   value: Draft = { text: '', files: [] }
   /** The device had no space for what was shared. */
   failed = false
+  /** Some of it was too large, or too much. */
+  left = false
   #listeners = new Set<() => void>()
   constructor() {
-    void takeShared().then(s => { this.failed = s.failed; if (s.text || s.files.length || s.failed) this.set({ text: [this.value.text, s.text].filter(Boolean).join('\n'), files: [...this.value.files, ...s.files] }) })
+    void takeShared().then(s => { this.failed = s.failed; this.left = s.left; if (s.text || s.files.length || s.failed || s.left) this.set({ text: [this.value.text, s.text].filter(Boolean).join('\n'), files: [...this.value.files, ...s.files] }) })
   }
   subscribe = (fn: () => void) => { this.#listeners.add(fn); return () => { this.#listeners.delete(fn) } }
   set(d: Partial<Draft>) {
@@ -74,7 +76,7 @@ export function QuickNote({ draft, into, onSave, onPickNote, onRecord, onDraw }:
       if (!problem) setTarget(null)
     } catch (e) { setMessage({ text: problemOf(e), error: true }) } finally { setBusy(false) }
   }
-  const failed = draft.failed ? t`This device has not enough space for what was shared.` : ''
+  const failed = draft.failed ? t`This device has not enough space for what was shared.` : draft.left ? t`Not everything that was shared is here. A file may have up to 200 MB, and all together 1 GB.` : ''
   return (
     <form className="capture" onSubmit={e => { e.preventDefault(); void save() }}
       onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={e => { if (e.dataTransfer.files.length) { e.preventDefault(); add(e.dataTransfer.files) } }}>

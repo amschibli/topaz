@@ -11,11 +11,11 @@ const joined = (all: (string | null)[]) => {
   return parts.filter((p, i) => !parts.some((o, n) => n !== i && o.includes(p) && (o.length > p.length || n < i))).join('\n')
 }
 
-/** What was shared from another app. `failed` means that the device had no space for it. */
-export async function takeShared(): Promise<Draft & { failed: boolean }> {
+/** What was shared from another app. `failed` means that the device had no space for it, `left` that some of it was too much. */
+export async function takeShared(): Promise<Draft & { failed: boolean; left: boolean }> {
   const q = new URLSearchParams(location.search)
   if (q.has('share')) history.replaceState(null, '', location.pathname + '#home')
-  const failed = q.get('share') === 'failed'
+  const failed = q.get('share') === 'failed', left = q.get('share') === 'left'
   // An app that was installed earlier still sends text this way.
   const texts = [joined([q.get('title'), q.get('text'), q.get('url')])]
   const files: File[] = []
@@ -31,7 +31,7 @@ export async function takeShared(): Promise<Draft & { failed: boolean }> {
       }
     }
   } catch { /* storage is blocked, so nothing was shared either */ }
-  return { text: texts.filter(Boolean).join('\n'), files, failed }
+  return { text: texts.filter(Boolean).join('\n'), files, failed, left }
 }
 export async function forgetShared() { try { await caches.delete(SHARED) } catch { /* storage is blocked */ } }
 

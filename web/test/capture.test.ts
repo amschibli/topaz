@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import { appendText, fileName, takeShared } from '../src/capture.ts'
 
@@ -10,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 test('text from an older installed app comes with the address, without repeating itself', async () => {
   page('?share&title=News&text=News%20https://a.example&url=https://a.example')
-  expect(await takeShared()).toEqual({ text: 'News https://a.example', files: [], failed: false })
+  expect(await takeShared()).toEqual({ text: 'News https://a.example', files: [], failed: false, left: false })
   expect(history.replaceState).toHaveBeenCalledWith(null, '', '/#home')
 })
 test('several shares wait together: texts and files with their names', async () => {
@@ -27,6 +28,24 @@ test('several shares wait together: texts and files with their names', async () 
 test('a share that did not fit says so', async () => {
   page('?share=failed')
   expect((await takeShared()).failed).toBe(true)
+})
+test('the service worker takes large files, and says when something is left out', async () => {
+  const kept = new Map<string, Response>()
+  const cache = { keys: async () => [...kept.keys()], match: async (k: string) => kept.get(k), put: async (k: string, r: Response) => { kept.set(k, r) } }
+  const code = readFileSync(new URL('../sw.js', import.meta.url), 'utf8')
+  const share = new Function('self', 'caches', 'Response', code.replaceAll('VERSION', '1') + '\nreturn shared')({ addEventListener() {} }, { open: async () => cache }, Object.assign(class extends Response {}, { redirect: (to: string) => to })) as (r: unknown) => Promise<string>
+  const sized = (name: string, mb: number) => Object.defineProperty(new File(['x'], name), 'size', { value: mb * 1024 * 1024 })
+  const send = (...files: File[]) => share({ formData: async () => ({ get: () => '', getAll: () => files }) })
+  const names = () => [...kept.values()].map(r => r.headers.get('X-Name'))
+  expect(await send(sized('film.mp4', 150))).toBe('/?share')
+  expect(await send(sized('huge.mp4', 201), sized('b.pdf', 1))).toBe('/?share=left')
+  expect(names()).toEqual(['film.mp4', 'b.pdf'])
+  // What waits already counts as well, and is not thrown away.
+  expect(await send(...[1, 2, 3, 4, 5].map(n => sized(n + '.mp4', 199)))).toBe('/?share=left')
+  expect(names()).toEqual(['film.mp4', 'b.pdf', '1.mp4', '2.mp4', '3.mp4', '4.mp4'])
+  page('?share=left')
+  shared({})
+  expect(await takeShared()).toMatchObject({ failed: false, left: true })
 })
 test('names that work in links', () => {
   expect(fileName('image.png', '2026')).toBe('Pasted image 2026.png')

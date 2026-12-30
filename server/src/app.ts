@@ -212,7 +212,10 @@ export async function buildApp(opts: AppOptions) {
     const from = req.headers['sec-fetch-site']
     if (!['GET', 'HEAD'].includes(req.method) && (from === 'same-site' || from === 'cross-site' || (from === undefined && req.headers.origin === 'null'))) throw new HttpError(403, 'This request came from another website')
     if (OPEN.has(url)) return
-    requireUser(req)
+    const user = requireUser(req)
+    // A window that is still open on another vault, or on another account, must not mix its notes with these.
+    const meant = req.headers['x-topaz-vault']
+    if (meant !== undefined && meant !== encodeURIComponent(`topaz:${user.username}:${store.getVault(user.id)?.baseUrl ?? ''}`)) throw new HttpError(412, 'Another vault is connected now')
     note(req)
   })
 
@@ -486,6 +489,7 @@ export async function buildApp(opts: AppOptions) {
     // Files that are not text cannot be kept, but still be deleted.
     const old = await dav.read(path).catch(e => { if (e instanceof DavError && e.status === 415) return null; throw e })
     await dav.remove(path, etag)
+    quietly(req, () => store.endSharesOf(...vaultOf(req), path))
     if (old) quietly(req, () => store.addVersion(...vaultOf(req), path, old.content, null))
     return { ok: true }
   })
@@ -515,7 +519,9 @@ export async function buildApp(opts: AppOptions) {
   /** Only if nothing is in it, hidden files included. */
   app.delete<{ Querystring: { path?: string } }>('/api/folder', async req => {
     const dav = requireDav(req)
-    await dav.removeEmptyFolder(checkPath(req.query.path))
+    const path = checkPath(req.query.path)
+    await dav.removeEmptyFolder(path)
+    quietly(req, () => store.endSharesOf(...vaultOf(req), path))
     return { ok: true }
   })
 
