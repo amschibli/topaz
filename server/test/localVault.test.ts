@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate'
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -31,6 +31,15 @@ const upload = (path: string, payload: Buffer) => ctx.app.inject({ method: 'POST
 const paths = async () => (await call('GET', '/api/tree')).body.map((e: { path: string }) => e.path).sort()
 const disk = (path: string) => readFileSync(join(root, path), 'utf8')
 
+it('leaves the rights of a file as they are', async () => {
+  const one = (await save('a.md', 'one\n')).body
+  for (const mode of [0o600, 0o664, 0o640]) {
+    chmodSync(join(root, 'a.md'), mode)
+    const now = (await call('POST', '/api/read', { paths: ['a.md'] })).body[0]
+    expect((await save('a.md', `${one.content}${mode}\n`, now)).status).toBe(200)
+    expect((statSync(join(root, 'a.md')).mode & 0o777).toString(8)).toBe(mode.toString(8))
+  }
+})
 it('keeps notes, folders and files without any other server', async () => {
   expect((await call('GET', '/api/session')).body.vault.url).toMatch(/^local:\/\/1-[0-9a-f]{16}\/$/)
   expect(await paths()).toEqual([])

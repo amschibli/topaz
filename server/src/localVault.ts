@@ -43,6 +43,18 @@ async function openToRead(at: string) {
   }
 }
 
+/** Every write is a new file. Who may read and change the old one, for example a group, may do so with the new one, and nobody else. */
+async function sameRights(file: FileHandle, at: string) {
+  // Windows and the app for Android have no such rights.
+  if (WINDOWS || !file.chmod) return
+  const old = await lstat(at).catch(() => null)
+  if (!old?.isFile()) return
+  const mine = await file.stat()
+  // Only possible for a group that this user is in. Otherwise the rights of the old group must not go to another one.
+  const kept = old.gid === mine.gid || await file.chown(mine.uid, old.gid).then(() => true, () => false)
+  await file.chmod(old.mode & (kept ? 0o777 : 0o707)).catch(() => { /* a disk without rights */ })
+}
+
 /** Looking at a file and replacing it must not be interrupted by another change. Only this process writes here. */
 const turns = new Map<string, Promise<unknown>>()
 
@@ -163,6 +175,7 @@ export class LocalVault extends WebDav {
         const file = await open(temp, 'wx')
         try {
           await file.writeFile(content)
+          await sameRights(file, at)
           await file.sync()
         } finally { await file.close() }
         // Only now, because Windows may set the time of the change when the file is closed.
