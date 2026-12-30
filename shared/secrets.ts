@@ -9,8 +9,8 @@ const KNOWN: RegExp[] = [
   // JSON web tokens, and hashes as in /etc/shadow and .htpasswd.
   /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/dg,
   /\$(?:1|2[aby]|5|6|y|apr1)\$[./A-Za-z0-9$=]{20,}/dg,
-  /\bBearer\s+(?<s>[\w.~+/-]{16,}=*)/dgi,
-  /\bBasic\s+(?<s>[A-Za-z0-9+/]{12,}={0,2})/dg,
+  /\bBearer\s+(?<bearer>(?<s>[\w.~+/-]{16,}=*))/dgi,
+  /\bBasic\s+(?<basic>(?<s>[A-Za-z0-9+/]{12,}={0,2}))/dgi,
   /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@]{1,100}:(?<s>[^\s/@]{3,200})@/dgi,
   /\bcurl\b[^\n]{0,300}?\s(?:-u|--user)[ =]?["']?[^\s:"']{1,100}:(?<s>[^\s"']{3,200})/dg,
   /\bsshpass\s+-p\s*["']?(?<s>[^\s"']{3,200})/dg,
@@ -41,10 +41,19 @@ function looksReal(value: string, sign: string, rest: string | undefined): boole
   return (/\d/.test(value) && /[a-z]/i.test(value)) || (/[a-z][A-Z]|[^\w.!?)-]/.test(value.slice(0, -1)) && !/^\s+[a-z]/i.test(rest))
 }
 
+/** "Basic" and "Bearer" are ordinary words as well. A login is "name:password" in Base64, and a token is not just a long word. */
+function isLogin(g: Record<string, string | undefined>, before: string): boolean {
+  if (/authorization["']?\s*[:=]\s*["']?$/i.test(before)) return true
+  if (g.bearer) return !/^[A-Z]?[a-z]+(?:[-/.][A-Za-z]?[a-z]*)*$/.test(g.bearer)
+  if (!g.basic) return true
+  const packed = g.basic.replace(/=+$/, '')
+  try { return /^[\x20-\x7e]+:[^\x00-\x1f]*$/.test(atob(packed.slice(0, packed.length - (packed.length % 4 === 1 ? 1 : 0)))) } catch { return false }
+}
+
 export function findSecrets(text: string): Secret[] {
   const found: Secret[] = []
   const add = (m: RegExpExecArray | RegExpMatchArray) => { const [from, to] = m.indices!.groups?.s ?? m.indices![0]!; found.push({ from, to }) }
-  if (SIGNS.test(text)) for (const re of KNOWN) for (const m of text.matchAll(re)) if (!m.groups?.s || !HARMLESS.test(m.groups.s)) add(m)
+  if (SIGNS.test(text)) for (const re of KNOWN) for (const m of text.matchAll(re)) if (!m.groups?.s || (!HARMLESS.test(m.groups.s) && isLogin(m.groups, text.slice(Math.max(0, m.index - 30), m.index)))) add(m)
   if (WORDS.test(text)) for (const re of NAMED) for (const m of text.matchAll(re)) if (looksReal(m.groups!.s!, m.groups!.sign!, m.groups!.rest)) add(m)
   found.sort((a, b) => a.from - b.from || b.to - a.to)
   const out: Secret[] = []

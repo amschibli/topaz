@@ -18,6 +18,7 @@ it.each([
   ['PrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=', 'yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk='],
   ['Authorization: Bearer abcdefghij0123456789', 'abcdefghij0123456789'], ['Authorization: bearer abcdefghij0123456789', 'abcdefghij0123456789'],
   ['Authorization: Basic dXNlcjpwYXNzMTIzNA==', 'dXNlcjpwYXNzMTIzNA=='], ['secret: secret_prod_9f8a7b6c', 'secret_prod_9f8a7b6c'],
+  ['curl -H "X: Basic dXNlcjpwYXNzMTIzNA=="', 'dXNlcjpwYXNzMTIzNA=='], ['Authorization: Bearer abcdefghijklmnopqrst', 'abcdefghijklmnopqrst'],
   ['token: token-a1b2c3d4e5f6', 'token-a1b2c3d4e5f6'], ['password: password!2026#Prod', 'password!2026#Prod'],
   ['root:$6$saltsalt$abcdefghijklmnopqrstuvwxyz:1', '$6$saltsalt$abcdefghijklmnopqrstuvwxyz'],
 ])('finds a secret in %j', (text, secret) => {
@@ -28,6 +29,7 @@ it.each([
 it.each([
   'The password is in the safe.', 'Password: ask Anna about it', 'password: ${DB_PASS}', 'PASSWORD=$DB_PASSWORD', 'token: {{ vault_token }}', 'password: <your password>',
   'password: "changeme"', 'What is a token?::A short-lived password', 'token = getToken()', 'Passwort: siehe [[KeePass]]', 'password: [[KeePass#3]]', 'https://example.org:8443/a@b',
+  'Basic Authentication is simple.', 'Visual Basic Programmierung', '# Basic Configuration', 'The bearer responsibilities are clear', 'Bearer Authentication-Schemes',
   'const token = process.env.TOKEN', 'password_file: /run/secrets/db', '-----BEGIN PUBLIC KEY-----', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ me', 'password: ' + HIDDEN, 'risk-assessment-for-the-new-server',
 ])('leaves %j alone', text => { expect(findSecrets(text)).toEqual([]) })
 
