@@ -48,7 +48,9 @@ async function shared(request) {
     // Other websites can send something here as well, and must not fill the device. What waits already is never thrown away for it.
     if (existing.length >= 200) return Response.redirect('/?share=left', 303)
     let left = false
-    const id = '/shared/' + Date.now()
+    // Two can arrive in the same moment.
+    let id = '/shared/' + Date.now()
+    for (let n = 2; existing.some(k => new URL(k.url ?? k, 'https://x').pathname.startsWith(id + '-')); n++) id = id.split('.')[0] + '.' + n
     const text = Object.fromEntries(['title', 'text', 'url'].map(k => [k, String(form.get(k) ?? '')]))
     for (const k in text) if (text[k].length > 5_000_000) { text[k] = text[k].slice(0, 5_000_000); left = true }
     if (Object.values(text).some(Boolean)) await cache.put(id + '-text', Response.json(text))
