@@ -13,8 +13,8 @@ export const copies: CopyPlace = {
     started(place)
     const bytes = await pour(r.body!, id)
     const { size } = await native.copySize({ place })
-    // Some places do not know the size (-1). A known mismatch (including 0 bytes) means the copy failed.
-    if (size >= 0 && size !== bytes) { await native.copyDelete({ place }).catch(() => {}); throw new Error('The copy is not complete') }
+    // Some places do not know the size (-1), or not yet (0), such as those that send the file on to a cloud.
+    if (size > 0 && size !== bytes) { await native.copyDelete({ place }).catch(() => {}); throw new Error('The copy is not complete') }
     return { place, bytes }
   },
   remove: place => native.copyDelete({ place }),
