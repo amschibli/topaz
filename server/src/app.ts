@@ -816,7 +816,10 @@ export async function buildApp(opts: AppOptions) {
       let batch: Promise<void>[] = []
       let bytes = 0
       for (const f of deck.files(names)) {
-        batch.push(store(f))
+        const one = store(f)
+        // If the next file is damaged, nobody waits for this one any more, and its failure would end the whole server.
+        one.catch(() => {})
+        batch.push(one)
         bytes += f.data.length
         if (batch.length < 4 && bytes < 50 * 1024 * 1024) continue
         await Promise.all(batch)

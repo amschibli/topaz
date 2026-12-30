@@ -1,7 +1,10 @@
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { unzipSync, zipSync } from 'fflate'
+import { writeApkg } from '../src/apkg.ts'
 import { buildApp, vaultUrl } from '../src/app.ts'
 import { MockAi } from '../src/mock-ai.ts'
 import { MockDav } from '../src/mock-dav.ts'
@@ -127,6 +130,29 @@ describe('flashcards and AI', () => {
     expect((await call('GET', '/api/card-settings')).body).toEqual({ settings: null })
     mock.put('.obsidian/plugins/obsidian-spaced-repetition/data.json', '{"settings":{"baseEase":230}}')
     expect((await call('GET', '/api/card-settings')).body).toEqual({ settings: { baseEase: 230 } })
+  })
+  it('survives a damaged deck while the notes cannot be reached', async () => {
+    await setup(); await connect()
+    const pictures = ['a.png', 'b.png']
+    const deck = writeApkg([{ id: '1', deck: 'd', kind: 'basic', front: pictures.map(p => `<img src="${p}">`).join(''), back: 'x', schedules: [null] }], pictures.map(name => ({ name, data: randomBytes(110_000) })))
+    const file = Buffer.from(zipSync(unzipSync(deck), { level: 6 }))
+    // The second picture is broken, and says that it is so large that it has to be read by itself.
+    for (let i = 0; (i = file.indexOf('PK\x01\x02', i)) >= 0; i += 4) if (file.toString('latin1', i + 46, i + 46 + file.readUInt16LE(i + 28)) === '1') {
+      const at = file.readUInt32LE(i + 42)
+      file.writeUInt32LE(100 * 1024 * 1024, i + 24)
+      file.fill(0xff, at + 31 + file.readUInt16LE(at + 28), at + 41 + file.readUInt16LE(at + 28))
+    }
+    mock.before = method => (method === 'PUT' ? 500 : undefined)
+    // A failure that nobody waits for would end the server, and the test run as well.
+    const lost: unknown[] = []
+    const note = (e: unknown) => lost.push(e)
+    process.on('unhandledRejection', note)
+    try {
+      const r = await ctx.app.inject({ method: 'POST', url: '/api/apkg/import', payload: file, headers: octets, cookies })
+      expect(JSON.parse(r.body.trim().split('\n').at(-1)!)).toEqual({ error: 'Something went wrong' })
+      await new Promise(done => setTimeout(done, 200))
+      expect(lost).toEqual([])
+    } finally { process.off('unhandledRejection', note) }
   })
   it('exports and imports decks with images', async () => {
     await setup(); await connect()
