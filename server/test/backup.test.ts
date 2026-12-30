@@ -147,6 +147,7 @@ it('finds out before it begins that a file on the disk cannot be read', async ()
   writeFileSync(join(at, 'a.md'), 'x', { mode: 0o000 })
   // Root may read everything.
   if (process.getuid?.() !== 0) await expect(new LocalVault('topaz:a', at).stream('a.md')).rejects.toMatchObject({ status: 403 })
+  if (process.getuid?.() !== 0) await expect(new LocalVault('topaz:a', at).read('a.md')).rejects.toMatchObject({ status: 403 })
 })
 it('runs at night, or later if the server was off', async () => {
   const at = (day: number, hour: number) => ctx.backups.due(new Date(2026, 11, day, hour))

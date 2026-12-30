@@ -65,6 +65,8 @@ export type VaultNotice = { path: string } & (
   | { kind: 'merged' | 'restored' | 'updated' | 'deleted' }
   | { kind: 'conflict'; conflictPath: string }
   | { kind: 'unreadable'; count: number }
+  /** The server does not hand them out now. `path` is one of them. */
+  | { kind: 'locked'; count: number }
   /** It changed elsewhere, so it was not deleted. */
   | { kind: 'kept' }
   /** The server does not allow the change. */
@@ -171,6 +173,8 @@ export class Vault {
   #pullWanted = false
   #fullWanted = false
   #unreadable = new Map<string, string | null>()
+  /** Asked for again each time, but the user is told only once. */
+  #locked = new Set<string>()
   #links: { version: number; text: number; names: string; index: LinkIndex; files: LinkIndex } | null = null
   #connections: { version: string; value: Connections } | null = null
   #textTimer: ReturnType<typeof setTimeout> | undefined
@@ -918,13 +922,16 @@ export class Vault {
       return !isWaiting(n) && n.base!.etag !== etag
     }).map(([path]) => path)
     let unreadable = 0
+    const locked: string[] = []
     for (let i = 0; i < wanted.length; i += READ_BATCH) {
       if (wanted.length > READ_BATCH) this.#setState({ kind: 'syncing', done: i, total: wanted.length })
       for (const r of await this.#remote.read(wanted.slice(i, i + READ_BATCH))) {
         if ('error' in r) {
           if (r.status === 415) { this.#unreadable.set(r.path, remote.get(r.path)!); unreadable++ }
+          else if (r.status !== 404 && !this.#locked.has(r.path)) { this.#locked.add(r.path); locked.push(r.path) }
           continue
         }
+        this.#locked.delete(r.path)
         const now = this.notes.get(r.path)
         if (now !== before.get(r.path)) continue // edited meanwhile, the next save sorts it out
         this.#set({ path: r.path, text: r.content, base: { content: r.content, etag: r.etag } })
@@ -944,6 +951,7 @@ export class Vault {
     }
     if (moved) this.#touch(null)
     if (unreadable) this.onNotice({ kind: 'unreadable', path: '', count: unreadable })
+    if (locked.length) this.onNotice({ kind: 'locked', path: locked[0]!, count: locked.length })
   }
 
   /** The notes in `missing` were deleted on purpose, so they go here as well. */

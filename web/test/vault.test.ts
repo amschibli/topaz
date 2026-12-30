@@ -570,6 +570,22 @@ it('refuses names that are taken or not portable', async () => {
   for (const p of ['note.md', 'a:b.md', '.x.md', 'a//b.md', 'a#b.md']) expect(() => v.create(p), p).toThrow()
 })
 
+it('a note that is locked on the server does not hold up the others', async () => {
+  const v = await device()
+  await v.sync()
+  mock.put('Locked.md', 'later')
+  mock.put(PATH, 'changed elsewhere\n')
+  mock.put('Good.md', 'good')
+  mock.before = (method, path) => (method === 'GET' && (path === 'Locked.md' || path === PATH) ? 423 : undefined)
+  const old = v.notes.get(PATH)!.text
+  try {
+    await v.sync(); await v.sync()
+    expect([v.state.kind, v.notes.get('Good.md')!.text, v.notes.has('Locked.md'), v.notes.get(PATH)!.text]).toEqual(['synced', 'good', false, old])
+    expect(notices.filter(n => n.kind === 'locked')).toMatchObject([{ count: 2 }])
+  } finally { mock.before = undefined }
+  await v.sync()
+  expect([v.notes.get('Locked.md')!.text, v.notes.get(PATH)!.text]).toEqual(['later', 'changed elsewhere\n'])
+})
 it('one bad note does not block the others', async () => {
   const v = await device()
   await v.sync()

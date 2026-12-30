@@ -151,6 +151,11 @@ describe('new notes', () => {
     mock.put('bad.md', Buffer.from([0xff]))
     const r = await readMany(dav, [NOTE, 'bad.md', 'gone.md'])
     expect(r).toMatchObject([{ content: BASE }, { status: 415 }, { status: 404 }])
+    for (const status of [403, 423]) {
+      mock.before = (method, path) => (method === 'GET' && path === 'bad.md' ? status : undefined)
+      expect(await readMany(dav, [NOTE, 'bad.md'])).toMatchObject([{ content: BASE }, { status }])
+    }
+    mock.before = undefined
   })
 })
 

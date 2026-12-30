@@ -181,6 +181,8 @@ export const de: Record<string, string> = {
   'There is no file “{0}” in this vault.': 'In diesem Vault gibt es keine Datei «{0}».',
   '“{0}” was also changed elsewhere. Your version was saved as a separate copy.': '«{0}» wurde auch anderswo geändert. Deine Version wurde als eigene Kopie gespeichert.',
   'Open copy': 'Kopie öffnen',
+  'The server does not hand out “{0}” at the moment. All other notes are up to date.': 'Der Server gibt «{0}» im Moment nicht heraus. Alle anderen Notizen sind aktuell.',
+  'The server does not hand out {0} notes at the moment. All others are up to date.': 'Der Server gibt {0} Notizen im Moment nicht heraus. Alle anderen sind aktuell.',
   '1 note is not valid text and cannot be shown.': '1 Notiz ist kein gültiger Text und kann nicht angezeigt werden.',
   '{0} notes are not valid text and cannot be shown.': '{0} Notizen sind kein gültiger Text und können nicht angezeigt werden.',
   'Merged with changes from another device.': 'Mit Änderungen von einem anderen Gerät zusammengeführt.',

@@ -34,6 +34,15 @@ async function patient<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Only this one file cannot be read, so it must not look as if the whole folder had a problem. */
+async function openToRead(at: string) {
+  try { return await open(at) } catch (e) {
+    if (['EACCES', 'EPERM'].includes(codeOf(e) ?? '')) throw new DavError(403, 'The server may not read this file')
+    if (codeOf(e) === 'EBUSY') throw new DavError(423, 'Another program is using this file at the moment')
+    throw e
+  }
+}
+
 /** Looking at a file and replacing it must not be interrupted by another change. Only this process writes here. */
 const turns = new Map<string, Promise<unknown>>()
 
@@ -121,7 +130,7 @@ export class LocalVault extends WebDav {
     return this.#do(async () => {
       const at = await this.#noLinks(path)
       if (!(await lstat(at)).isFile()) throw new DavError(409, 'That is not a file')
-      const file = await open(at)
+      const file = await openToRead(at)
       try {
         const s = await file.stat()
         if (!s.isFile()) throw new DavError(409, 'That is not a file')
@@ -135,11 +144,7 @@ export class LocalVault extends WebDav {
       const s = await lstat(at)
       if (!s.isFile()) throw new DavError(409, 'That is not a file')
       // The stream only opens it later, when nobody can be told any more what is wrong.
-      try { await (await open(at)).close() } catch (e) {
-        if (['EACCES', 'EPERM'].includes(codeOf(e) ?? '')) throw new DavError(403, 'The server may not read this file')
-        if (codeOf(e) === 'EBUSY') throw new DavError(423, 'Another program is using this file at the moment')
-        throw e
-      }
+      await (await openToRead(at)).close()
       return new Response(Readable.toWeb(createReadStream(at)) as unknown as ConstructorParameters<typeof Response>[0], { headers: { ETag: etagOf(s), 'Content-Length': String(s.size) } })
     })
   }

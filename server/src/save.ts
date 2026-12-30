@@ -157,7 +157,7 @@ export async function readMany(dav: WebDav, paths: string[]): Promise<ReadResult
       try {
         return { path, ...(await dav.read(path)) }
       } catch (e) {
-        if (e instanceof DavError && [404, 415].includes(e.status)) return { path, error: e.message, status: e.status }
+        if (e instanceof DavError && [403, 404, 415, 423].includes(e.status)) return { path, error: e.message, status: e.status }
         throw e
       }
     })))

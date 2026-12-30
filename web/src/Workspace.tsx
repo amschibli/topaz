@@ -726,6 +726,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       } else if (n.kind === 'kept') setNotice({ text: t`“${nameOf(n.path)}” was just changed on another device, so it was not deleted.` })
       else if (n.kind === 'refused') setNotice({ text: t`The server does not allow you to change “${nameOf(n.path)}”.` })
       else if (n.kind === 'unreadable') setNotice({ text: n.count === 1 ? t`1 note is not valid text and cannot be shown.` : t`${n.count} notes are not valid text and cannot be shown.` })
+      else if (n.kind === 'locked') setNotice({ text: n.count === 1 ? t`The server does not hand out “${nameOf(n.path)}” at the moment. All other notes are up to date.` : t`The server does not hand out ${n.count} notes at the moment. All others are up to date.` })
       else if (!here) return
       else if (n.kind === 'merged') setNotice({ text: t`Merged with changes from another device.`, brief: true })
       else if (n.kind === 'restored') setNotice({ text: t`This note had been deleted elsewhere. Your changes brought it back.` })
