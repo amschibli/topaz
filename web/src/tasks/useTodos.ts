@@ -27,7 +27,7 @@ export function useTodos({ vault, tasks, day, doneDate, changeNote, addTasks, se
     if (!o.force && !o.sure && s.seen === print && Date.now() - s.last < OFTEN) return
     s.busy = true
     try {
-      const { planTodos } = await import('./todos.ts')
+      const { planTodos, sameIn } = await import('./todos.ts')
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
       // If another device was faster, this one looks again.
       for (let tries = 0; tries < 3; tries++) {
@@ -35,8 +35,8 @@ export function useTodos({ vault, tasks, day, doneDate, changeNote, addTasks, se
         s.off = !there.on
         if (!there.on) return
         const { tasks, day, doneDate, changeNote, addTasks, setNotice } = now.current
-        const wanted: Task[] = [...tasks.overdue, ...tasks.today, ...tasks.later]
-        const plan = planTodos(there, { all: every(), wanted, day, now: Date.now(), newUid: () => crypto.randomUUID(), doneDate, sure: o.sure })
+        const all = every()
+        const plan = planTodos(there, { all, wanted: sameIn(all, [...tasks.overdue, ...tasks.today, ...tasks.later]), day, now: Date.now(), newUid: () => crypto.randomUUID(), doneDate, sure: o.sure })
         if (plan.writes.length || plan.add.length || JSON.stringify(plan.links) !== JSON.stringify(there.links)) {
           try {
             const { problem } = await api.saveTodos({ version: there.version, links: plan.links, writes: plan.writes, tz })

@@ -92,6 +92,12 @@ const reopened = (raw: string) => raw.replace(/^((?:\s|>)*(?:[-*+]|\d+[.)])\s+)\
 /** A new line for a task that was written in Nextcloud. */
 export const lineOf = (t: Pick<Todo, 'title' | 'due' | 'priority'>) => withPriority(`- [ ] ${flat(t.title)}${t.due ? ` 📅 ${t.due}` : ''}`, t.priority as Priority)
 
+/** The groups may be from before a note was saved. Then they hold the same tasks as other objects, which would look new. */
+export function sameIn(all: readonly Task[], some: readonly Task[]): Task[] {
+  const key = (t: Task) => `${t.path}\n${t.line}\n${t.raw}`
+  const now = new Map(all.map(t => [key(t), t]))
+  return some.flatMap(t => now.get(key(t)) ?? [])
+}
 export interface PlanOptions {
   /** Every task of every note, also those that are done. */
   all: readonly Task[]

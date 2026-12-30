@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { openTasks, tasksOf } from '../src/tasks/tasks.ts'
-import { planTodos, titleOf, withDue, withTitle, type Plan, type Todo, type TodoState } from '../src/tasks/todos.ts'
+import { planTodos, sameIn, titleOf, withDue, withTitle, type Plan, type Todo, type TodoState } from '../src/tasks/todos.ts'
 
 const DAY = '2026-12-26'
+it('does not add a task again if the groups are older than the notes', () => {
+  const note = () => ({ path: 'A.md', text: '- [ ] Call Anna 📅 2026-12-30\n- [ ] Buy milk 📅 2026-12-31' })
+  const links = tasksOf(note()).slice(0, 1).map(t => ({ uid: 'u1', id: 'u1', path: t.path, line: t.line, text: t.text, title: titleOf(t.text), due: t.due, priority: t.priority as number, done: false }))
+  const todos: Todo[] = links.map(l => ({ uid: l.uid, id: l.id, etag: '1', title: l.title, due: l.due, priority: l.priority, done: false, repeats: false }))
+  const before = openTasks([note()], DAY).later
+  const all = tasksOf(note())
+  const plan = planTodos({ version: 1, links, todos, gone: [] } as never, { all, wanted: sameIn(all, before), day: DAY, now: 1, newUid: () => 'new' })
+  expect(plan.writes.map(w => w.kind === 'create' && w.title)).toEqual(['Buy milk'])
+})
 /** Notes and a list of Nextcloud, as the server and other programs would treat them. */
 class Two {
   notes = new Map<string, string>()
