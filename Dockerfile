@@ -19,6 +19,8 @@ COPY web/package.json web/
 RUN npm ci --omit=dev --ignore-scripts -w server && mkdir /data
 
 FROM node:24-slim AS topaz
+# deploy/update.sh finds old versions by it, to remove them.
+LABEL org.opencontainers.image.title=Topaz
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=18000 TOPAZ_DATA=/data
 COPY --from=packages --chown=node:node /data /data

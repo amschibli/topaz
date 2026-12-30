@@ -78,6 +78,10 @@ describe.skipIf(process.platform !== 'linux')('deploy.sh', () => {
     expect(help.out.split('\n').map(l => l.split('   ')[0])).toEqual(['deploy/deploy.sh setup', 'deploy/deploy.sh', 'deploy/deploy.sh back', ''])
     expect(existsSync(join(box, 'ssh.txt'))).toBe(false)
   })
+  it('gives the image the label by which update.sh removes old ones', () => {
+    const label = /--filter "label=([^"]+)"/.exec(readFileSync(join(root, 'deploy/update.sh'), 'utf8'))![1]!
+    expect(readFileSync(join(root, 'Dockerfile'), 'utf8').split(/^FROM /m).find(s => /AS topaz\n/.test(s))).toContain('LABEL ' + label)
+  })
   it('has an example that works once the server is filled in', () => {
     conf(readFileSync(join(root, 'deploy/deploy.conf.example'), 'utf8').replace('/opt/topaz', server()))
     expect(deploy().code).toBe(0)
