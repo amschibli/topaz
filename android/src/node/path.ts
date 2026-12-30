@@ -1,7 +1,13 @@
 /** Paths on Android always have "/". */
 export const sep = '/'
 export const delimiter = ':'
-export const relative = (from: string, to: string) => (to.startsWith(from + '/') ? to.slice(from.length + 1) : to === from ? '' : '../' + basename(to))
+export function relative(from: string, to: string): string {
+  const a = resolve(from).split('/').filter(Boolean)
+  const b = resolve(to).split('/').filter(Boolean)
+  let i = 0
+  while (i < a.length && i < b.length && a[i] === b[i]) i++
+  return [...Array<string>(a.length - i).fill('..'), ...b.slice(i)].join('/')
+}
 export function normalize(path: string): string {
   const out: string[] = []
   for (const p of path.split('/')) {
@@ -12,7 +18,19 @@ export function normalize(path: string): string {
   return (path.startsWith('/') ? '/' : '') + out.join('/') || '.'
 }
 export const join = (...parts: string[]) => normalize(parts.filter(Boolean).join('/'))
-export const dirname = (path: string) => path.replace(/\/+$/, '').replace(/\/?[^/]*$/, '') || (path.startsWith('/') ? '/' : '.')
+export const dirname = (path: string) => {
+  const norm = normalize(path).replace(/\/+$/, '')
+  return norm.replace(/\/?[^/]*$/, '') || (norm.startsWith('/') ? '/' : '.')
+}
 export const basename = (path: string) => path.replace(/\/+$/, '').split('/').at(-1)!
 export const isAbsolute = (path: string) => path.startsWith('/')
-export const resolve = (...parts: string[]) => join('/', ...parts)
+export function resolve(...parts: string[]): string {
+  let out = ''
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]
+    if (!p) continue
+    out = out ? `${p}/${out}` : p
+    if (p.startsWith('/')) break
+  }
+  return normalize(out.startsWith('/') ? out : '/' + out)
+}

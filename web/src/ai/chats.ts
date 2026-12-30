@@ -1,4 +1,5 @@
 import type { AiStyle, AiTool, Turn } from '../api.ts'
+import { onForget } from '../forget.ts'
 import { smallDb } from '../smallDb.ts'
 import type { Paper } from './document.ts'
 import type { Proposal } from './tools.ts'
@@ -40,6 +41,7 @@ export const forgetChats = (dbName: string) => store(dbName).drop()
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 /** What was typed, but not sent yet, for each tab. Closing the panel does not lose it. */
 export const drafts = new Map<string, string>()
+onForget(() => drafts.clear())
 
 /** The tabs of the chat, so that closing the panel or loading the page again does not end them. A new window starts without any. */
 export interface Tab { key: string; /** The kept chat in it. */ chat: string | null }

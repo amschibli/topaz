@@ -58,6 +58,7 @@ interface Rich { from: number; to: number; kind: 'math' | 'display' | 'diagram' 
 
 class RichWidget extends WidgetType {
   rich: Rich
+  #size: ResizeObserver | null = null
   constructor(rich: Rich) { super(); this.rich = rich }
   override eq(o: RichWidget) { return o.rich.code === this.rich.code && o.rich.kind === this.rich.kind && o.rich.block === this.rich.block }
   toDOM(view: EditorView) {
@@ -82,8 +83,7 @@ class RichWidget extends WidgetType {
       box.append(list)
       ;(kind === 'base' ? showBase : showQuery)(list, code, view.dom.closest<HTMLElement>('[data-note]')?.dataset.note)
       followInside(box)
-      // Lives as long as the box, which the editor may keep for another widget. Not there in tests.
-      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => view.requestMeasure()).observe(box)
+      if (typeof ResizeObserver !== 'undefined') { this.#size = new ResizeObserver(() => view.requestMeasure()); this.#size.observe(box) }
       return box
     }
     const el = document.createElement(block ? 'div' : 'span')
@@ -93,6 +93,7 @@ class RichWidget extends WidgetType {
     void done?.then(() => view.requestMeasure())
     return el
   }
+  override destroy() { this.#size?.disconnect(); this.#size = null }
   override ignoreEvent() { return false }
 }
 

@@ -89,22 +89,26 @@ async function stream<T>(url: string, body: object, onItem: (item: T) => void, s
   if (!res.ok || !res.body) fail(res, await res.json().catch(() => null))
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
   let rest = ''
-  for (;;) {
-    let part: ReadableStreamReadResult<string>
-    try { part = await reader.read() } catch (e) {
-      if (signal?.aborted) throw e
-      throw new ApiError(0, t`The connection broke off`)
+  try {
+    for (;;) {
+      let part: ReadableStreamReadResult<string>
+      try { part = await reader.read() } catch (e) {
+        if (signal?.aborted) throw e
+        throw new ApiError(0, t`The connection broke off`)
+      }
+      if (part.done) throw new ApiError(0, t`The connection broke off`)
+      const lines = (rest + part.value).split('\n')
+      rest = lines.pop()!
+      for (const line of lines) {
+        if (!line.trim()) continue
+        let m: T & { error?: string; done?: boolean | number }
+        try { m = JSON.parse(line) as T & { error?: string; done?: boolean | number } } catch { throw new ApiError(0, t`The connection broke off`) }
+        if (m.error) throw new ApiError(502, translateMessage(m.error))
+        if (m.done === true) return
+        onItem(m)
+      }
     }
-    if (part.done) throw new ApiError(0, t`The connection broke off`)
-    const lines = (rest + part.value).split('\n')
-    rest = lines.pop()!
-    for (const line of lines) {
-      const m = JSON.parse(line) as T & { error?: string; done?: boolean | number }
-      if (m.error) throw new ApiError(502, translateMessage(m.error))
-      if (m.done === true) return
-      onItem(m)
-    }
-  }
+  } finally { void reader.cancel().catch(() => {}) }
 }
 
 /** How answers should be. Must match server/src/ai.ts. */
@@ -178,7 +182,8 @@ async function importDeck(file: Blob, onProgress: (done: number, total: number) 
     if ('result' in m) result = m.result
     else onProgress(m.done, m.total)
   })
-  return result!
+  if (!result) throw new ApiError(0, t`The connection broke off`)
+  return result
 }
 
 const q = encodeURIComponent

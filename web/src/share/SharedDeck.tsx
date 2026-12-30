@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { render } from '../cards/markdown.ts'
 import { Html } from '../Html.tsx'
 import { cardsText, t } from '../i18n.ts'
@@ -19,15 +19,21 @@ export function SharedDeck({ cards, get }: { cards: SharedCard[]; get: (url: str
   const [missed, setMissed] = useState<Set<number>>(new Set())
   const [shown, setShown] = useState(false)
   const [files, setFiles] = useState<Record<string, string>>({})
+  const urls = useRef<string[]>([])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const at = queue?.[0]
   const card = at === undefined ? null : cards[at]!
+  useEffect(() => () => { for (const u of urls.current) URL.revokeObjectURL(u); urls.current = [] }, [])
   useEffect(() => {
     for (const name of card ? new Set(Object.values(card.files)) : []) {
       if (files[name] !== undefined) continue
       // One that is missing leaves its name in the text.
-      get('/api/shared/file?target=' + encodeURIComponent(name)).then(r => r.blob()).then(b => setFiles(f => ({ ...f, [name]: URL.createObjectURL(b) })), () => setFiles(f => ({ ...f, [name]: '' })))
+      get('/api/shared/file?target=' + encodeURIComponent(name)).then(r => r.blob()).then(b => {
+        const u = URL.createObjectURL(b)
+        urls.current.push(u)
+        setFiles(f => ({ ...f, [name]: u }))
+      }, () => setFiles(f => ({ ...f, [name]: '' })))
     }
   }, [card])
   const start = () => { setQueue(shuffled(cards.length)); setMissed(new Set()); setShown(false) }

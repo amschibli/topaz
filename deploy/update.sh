@@ -8,7 +8,7 @@ tool='node --disable-warning=ExperimentalWarning server/src/update.ts'
 # Compose finds the containers by the name of the project in compose.yaml, not by the folder.
 at() { ( cd "$1"; shift; docker compose "$@" </dev/null ); }
 image_of() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
-name_in() { at "$1" config --images | head -1; }
+name_in() { at "$1" config --images topaz | head -1; }
 # Starts the version in "app" and waits until it answers.
 start() { at app up -d --no-build --wait --wait-timeout 120 && at app exec -T topaz $tool check; }
 running=$(at "$([ -d app.new ] && echo app.new || echo app)" ps -aq topaz | head -1)
@@ -60,12 +60,19 @@ end() {
   fi
   if [ -z "$running" ] || [ ! -d app.old ]; then echo "THE UPDATE FAILED, and there is no version from before to go back to." >&2; exit "$code"; fi
   at app stop
-  [ "$stage" != started ] || at app run --rm --no-deps -T topaz $tool restore
   rm -rf app.new
   mv app app.new
   mv app.old app
-  # Without its image the old folder would start the new version.
-  if docker tag topaz:running "$(name_in app)" && at app up -d --no-build --wait --wait-timeout 120; then echo "THE UPDATE FAILED. The version from before runs again, with all its data." >&2
+  # Restore the previous image before running database restore so a broken new image cannot break rollback.
+  if ! docker tag topaz:running "$(name_in app)"; then
+    echo "THE UPDATE FAILED, and the image from before could not be tagged back." >&2
+    exit "$code"
+  fi
+  if [ "$stage" = started ] && ! at app run --rm --no-deps -T topaz $tool restore; then
+    echo "THE UPDATE FAILED, and the database could not be restored automatically. Check /data/before-update/topaz.db before starting Topaz." >&2
+    exit "$code"
+  fi
+  if at app up -d --no-build --wait --wait-timeout 120; then echo "THE UPDATE FAILED. The version from before runs again, with all its data." >&2
   else echo "THE UPDATE FAILED, and the version from before does not start either. See: docker compose logs topaz" >&2; fi
   exit "$code"
 }
@@ -83,6 +90,6 @@ stage=started
 start
 stage=done
 docker tag "$new" topaz:running
-docker image prune -f >/dev/null
+docker image prune -f --filter "label=org.opencontainers.image.title=Topaz" >/dev/null
 at app logs topaz 2>&1 | grep 'Setup code' | tail -1 || true
 at app ps

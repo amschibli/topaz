@@ -6,7 +6,7 @@ const rest = own('rest')
 export const REPLACED = {
   'node:crypto': own('crypto'), 'node:fs': own('fs'), 'node:fs/promises': own('fs-promises'), 'node:path': own('path'), 'node:sqlite': own('sqlite'),
   'node:stream': own('stream'), 'node:stream/promises': own('stream'), 'node:zlib': own('zlib'),
-  'node:os': rest, 'node:util': rest, 'node:net': rest, 'node:dns/promises': rest, 'node:child_process': rest, 'node:readline': rest,
+  'node:os': rest, 'node:util': rest, 'node:net': rest, 'node:dns/promises': rest, 'node:https': rest, 'node:child_process': rest, 'node:readline': rest,
   fastify: own('fastify'), '@fastify/cookie': rest, '@fastify/rate-limit': rest, '@fastify/static': rest, '@simplewebauthn/server': rest, 'web-push': rest, imapflow: rest,
 }
 /** Only for the server itself. Its made-up counterparts for the tests stay with Node. */

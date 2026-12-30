@@ -15,7 +15,7 @@ Fixes go into the newest version only.
 - **Logins** are limited to ten wrong attempts in five minutes for each address. This only counts real clients if
   [the proxy is set up right](docs/install.md#tell-topaz-which-proxy-to-believe); `deploy/check-login-limit.sh` checks it. Passkeys are possible, but there is no second step after the password.
 - **Notes can contain instructions** that somebody else wrote, above all those made from mails. An AI that reads them could follow them. Changes suggested by the AI in Topaz are never
-  written without your approval, but other tools with an access token follow their own rules.
+  written without your approval (except when you explicitly enable Claude Code's desktop full-mode auto mode for a chat), and other tools with an access token follow their own rules.
 - **Tools for the AI** (your MCP servers) ask before each use, because a note or an answer could talk the AI into using them, or into sending them something from your notes. Always allow only those
   that just read. See [docs/own-tools.md](docs/own-tools.md#what-can-go-wrong).
 

@@ -24,7 +24,7 @@ export function checkIcs(v: unknown): string {
 
 // Entities are decoded below, because the parser leaves out numeric ones like &#13;, which Nextcloud puts at the end of each line.
 const xml = new XMLParser({ removeNSPrefix: true, ignoreAttributes: false, attributeNamePrefix: '@', parseTagValue: false, processEntities: false })
-const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+const NAMED: Record<string, string> = Object.assign(Object.create(null) as Record<string, string>, { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" })
 const decode = (s: string) => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex?: string, dec?: string, name?: string) => {
   const code = hex ? parseInt(hex, 16) : Number(dec)
   return name ? NAMED[name] ?? all : code <= 0x10ffff ? String.fromCodePoint(code) : all
@@ -32,7 +32,10 @@ const decode = (s: string) => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (a
 const list = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v])
 const textOf = (v: any): string => decode(String((v && typeof v === 'object' ? v['#text'] : v) ?? ''))
 const has = (v: any, key: string) => !!v && typeof v === 'object' && key in v
-const nameIn = (href: unknown) => decodeURIComponent(textOf(href).replace(/\/$/, '').split('/').at(-1)!)
+const nameIn = (href: unknown) => {
+  const raw = textOf(href).replace(/\/$/, '').split('/').at(-1)!
+  try { return decodeURIComponent(raw) } catch { return raw }
+}
 const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d+/g, '')
 
 export class CalDav {
@@ -153,7 +156,12 @@ export class CalDav {
     } catch (e) {
       // Without a clear no, it may have worked. Then twice is better than not at all.
       if (!(e instanceof DavError && e.status >= 400 && e.status < 500)) throw e
-      const etag = made ?? cleanEtag((await this.#dav.stream(path)).headers.get('etag') ?? '')
+      let etag = made ?? ''
+      if (!etag) {
+        const res = await this.#dav.stream(path)
+        etag = cleanEtag(res.headers.get('etag') ?? '')
+        await res.body?.cancel()
+      }
       await this.#dav.remove(path, etag)
       throw e
     }

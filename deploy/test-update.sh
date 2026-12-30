@@ -77,4 +77,8 @@ runs four; login "a build by hand"
 sh app/deploy/update.sh back > log.txt 2>&1 || { cat log.txt; fail "back after a build by hand"; }
 runs three; login "back after a build by hand"
 ok "a build by hand does not get in the way"
+# Ensure name_in() selects the topaz service even when compose.override.yaml defines a service that sorts earlier (e.g. languagetool).
+printf '\n  aaa:\n    image: example.invalid/other\n    profiles: [unused]\n' >> app/compose.override.yaml
+[ "$(cd app && docker compose config --images topaz | head -1)" = topaz ] || fail "name_in selected the wrong service"
+ok "multi-service override keeps topaz image selection"
 echo "All good"

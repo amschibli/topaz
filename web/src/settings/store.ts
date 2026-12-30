@@ -56,20 +56,24 @@ class SettingsStore {
   /** Another window has changed something. */
   reload() { this.#update(read(), false) }
 
+  #epoch = 0
   /** Sends own changes, then takes over those of other devices. Without a connection it is tried again later. Tells whether the server answered. */
   sync(): Promise<boolean> { return this.#running ??= this.#sync().finally(() => { this.#running = null }) }
   async #sync() {
+    const epoch = this.#epoch
     let ok = false
     try {
       const sent = this.#stored.pending
       const values = this.#stored.values as Record<string, unknown>
       if (sent.length) {
         await api.savePreferences(Object.fromEntries(sent.map(k => [k, values[k] ?? null])))
+        if (epoch !== this.#epoch) return false
         const now = this.#stored
         // What was changed again in the meantime has to be sent again.
         this.#update({ ...now, pending: now.pending.filter(k => !sent.includes(k) || (now.values as Record<string, unknown>)[k] !== values[k]) })
       }
       const server = clean(await api.preferences()) as Record<string, unknown>
+      if (epoch !== this.#epoch) return false
       const next: Record<string, unknown> = {}
       const mine = this.#stored
       for (const [k, v] of Object.entries(mine.values)) if (DEVICE_KEYS.has(k) || mine.pending.includes(k)) next[k] = v
@@ -77,14 +81,17 @@ class SettingsStore {
       if (JSON.stringify(next) !== JSON.stringify(mine.values)) this.#update({ values: next, pending: mine.pending })
       ok = true
     } catch { /* offline or logged out */ }
-    if (this.#stored.pending.length && navigator.onLine) { clearTimeout(this.#timer); this.#timer = setTimeout(() => void this.sync(), 5000) }
+    if (epoch === this.#epoch && this.#stored.pending.length && navigator.onLine) { clearTimeout(this.#timer); this.#timer = setTimeout(() => void this.sync(), 5000) }
     return ok
   }
   /** After logging out only the look stays on this device. */
   forget() {
+    this.#epoch++
     clearTimeout(this.#timer)
+    themes = {}
+    localStorage.removeItem(THEME)
     const { language, theme, accent, tinted, uiSize, density } = this.#current
-    this.#update({ values: { language, theme, accent, tinted, uiSize, density }, pending: [] })
+    this.#update({ values: { language, theme: theme.startsWith('plugin:') ? 'system' : theme, accent, tinted, uiSize, density }, pending: [] })
   }
 }
 export const settings = new SettingsStore()

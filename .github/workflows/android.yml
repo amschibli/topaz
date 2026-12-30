@@ -12,6 +12,9 @@ on:
   workflow_call:
     inputs:
       version: { type: string, required: true }
+    secrets:
+      ANDROID_KEY: { required: true }
+      ANDROID_KEY_PASSWORD: { required: true }
 permissions:
   contents: read
 concurrency:
@@ -54,26 +57,23 @@ jobs:
         run: npx playwright install --with-deps chromium && node test/app.mjs
         working-directory: android
 
-      # Pull requests from others never see the key.
-      - name: Key for the app
-        env:
-          KEY: ${{ secrets.ANDROID_KEY }}
-          RELEASE: ${{ inputs.version }}
-        run: |
-          if [ -n "$KEY" ]; then
-            base64 -d <<< "$KEY" > "$RUNNER_TEMP/topaz.p12"
-            echo "TOPAZ_KEY_FILE=$RUNNER_TEMP/topaz.p12" >> "$GITHUB_ENV"
-          elif [ -n "$RELEASE" ]; then
-            echo '::error::A release needs the key, or nobody could update the app later (docs/android.md).'
-            exit 1
-          else
-            echo '::warning::There is no key yet, so this app cannot be updated later (docs/android.md).'
-          fi
+      # Only tagged releases use the permanent signing key; branch builds use debug signing, and the keystore is wiped before tests run.
       - name: Build the app
         working-directory: android/native
         env:
-          TOPAZ_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY: ${{ inputs.version && secrets.ANDROID_KEY || '' }}
+          RELEASE: ${{ inputs.version }}
+          TOPAZ_KEY_PASSWORD: ${{ inputs.version && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
+          trap 'rm -f "$RUNNER_TEMP/topaz.p12"' EXIT
+          if [ -n "$RELEASE" ]; then
+            if [ -z "$KEY" ]; then
+              echo '::error::A release needs the key, or nobody could update the app later (docs/android.md).'
+              exit 1
+            fi
+            (umask 077; base64 -d <<< "$KEY" > "$RUNNER_TEMP/topaz.p12")
+            export TOPAZ_KEY_FILE="$RUNNER_TEMP/topaz.p12"
+          fi
           ./gradlew --no-daemon assembleRelease assembleReleaseAndroidTest
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk "../out/Topaz-$VERSION.apk"

@@ -47,6 +47,10 @@ it('never makes a script or a foreign picture out of a note, a card or a web pag
     expect(harm(render(htmlToMarkdown(text), links)), text).toBeNull()
   }
   for (const text of by.slice(0, 250)) expect(harm(render(convert({ url: 'https://a.example/x', title: text, html: `<article>${text}</article>`, selection: '' }, false).markdown, links)), text).toBeNull()
+  // Math placeholders inside link titles must not break out of title="..." or strip rel="noopener noreferrer".
+  const a = new DOMParser().parseFromString(render('[text](https://example.com "$a$")', links), 'text/html').querySelector('a')!
+  expect(a.getAttribute('rel')).toBe('noopener noreferrer')
+  expect(a.getAttribute('target')).toBe('_blank')
 }, 30_000)
 
 it('hides a comment wherever a complete Markdown reader sees one', () => {

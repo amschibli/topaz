@@ -34,3 +34,6 @@ updates:
     schedule: { interval: monthly }
     groups:
       actions: { patterns: ["*"] }
+  - package-ecosystem: gradle
+    directory: /android/native
+    schedule: { interval: monthly }

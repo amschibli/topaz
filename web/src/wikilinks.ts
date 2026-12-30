@@ -85,7 +85,7 @@ export function followInside(box: HTMLElement, own: (a: HTMLAnchorElement) => bo
     if (!a || own(a) || jumpToFootnote(a)) return
     const href = a.getAttribute('href')
     if (href?.startsWith('#/')) location.hash = href
-    else if (href) window.open(href, '_blank', 'noopener,noreferrer')
+    else if (href && /^(https?|mailto):/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
   })
   box.addEventListener('click', e => { if ((e.target as HTMLElement).closest('a')) e.preventDefault() })
 }

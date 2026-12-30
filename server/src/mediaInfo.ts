@@ -122,8 +122,9 @@ function boxes(b: Buffer, from: number, to: number): Box[] {
 const blank = (b: Buffer, x: Box) => { b.write('free', x.from + 4, 'latin1'); b.fill(0, x.body, x.to) }
 const TOLD = new Set(['udta', 'meta', 'uuid'])
 const INSIDE = new Set(['moov', 'trak', 'mdia', 'minf', 'moof', 'traf'])
-function clearIndex(b: Buffer, from: number, to: number) {
-  for (const x of boxes(b, from, to)) if (TOLD.has(x.type)) blank(b, x); else if (INSIDE.has(x.type)) clearIndex(b, x.body, x.to)
+function clearIndex(b: Buffer, from: number, to: number, depth = 0) {
+  if (depth > 32) throw new Unreadable()
+  for (const x of boxes(b, from, to)) if (TOLD.has(x.type)) blank(b, x); else if (INSIDE.has(x.type)) clearIndex(b, x.body, x.to, depth + 1)
 }
 
 const HEIF = /^(?:heic|heix|heim|heis|hevc|hevx|mif1|mif2|msf1|avif|avis|miaf)$/
@@ -216,28 +217,34 @@ class Bytes {
 const VIDEO_KEPT = new Set(['ftyp', 'styp', 'mdat', 'free', 'skip', 'wide', 'sidx', 'mfra', 'pdin'])
 /** A video can be far too large to be read at once, so it only passes through. */
 async function* video(bytes: Bytes): AsyncGenerator<Buffer> {
-  for (;;) {
-    const head = Buffer.from(await bytes.peek(16))
-    if (!head.length) return
-    if (head.length < 8) { yield Buffer.alloc(head.length); return }
-    const type = ascii(head, 4, 8)
-    const small = head.readUInt32BE(0)
-    const size = small === 1 ? (head.length < 16 ? NaN : Number(head.readBigUInt64BE(8))) : small || Infinity
-    const skip = small === 1 ? 16 : 8
-    if (!(size >= skip)) throw new Unreadable()
-    if (type === 'moov' || type === 'moof') {
-      if (size > MAX_INDEX && size !== Infinity) throw new Unreadable()
-      const box = size === Infinity ? await bytes.photo() : await bytes.take(size)
-      clearIndex(box, skip, box.length)
-      yield box
-    } else if (VIDEO_KEPT.has(type)) yield* bytes.pass(size)
-    else {
-      const start = await bytes.take(skip)
-      start.write('free', 4, 'latin1')
-      yield start
-      for await (const p of bytes.pass(size - skip)) yield Buffer.alloc(p.length)
+  try {
+    for (;;) {
+      const head = Buffer.from(await bytes.peek(16))
+      if (!head.length) return
+      if (head.length < 8) { yield Buffer.alloc(head.length); return }
+      const type = ascii(head, 4, 8)
+      const small = head.readUInt32BE(0)
+      const size = small === 1 ? (head.length < 16 ? NaN : Number(head.readBigUInt64BE(8))) : small || Infinity
+      const skip = small === 1 ? 16 : 8
+      if (!(size >= skip)) throw new Unreadable()
+      if (type === 'moov' || type === 'moof') {
+        if (size > MAX_INDEX && size !== Infinity) throw new Unreadable()
+        const box = size === Infinity ? await bytes.photo() : await bytes.take(size)
+        try { clearIndex(box, skip, box.length) } catch (e) { throw e instanceof RangeError ? new Unreadable() : e }
+        yield box
+      } else if (VIDEO_KEPT.has(type)) yield* bytes.pass(size)
+      else {
+        const start = await bytes.take(skip)
+        start.write('free', 4, 'latin1')
+        yield start
+        for await (const p of bytes.pass(size - skip)) yield Buffer.alloc(p.length)
+      }
     }
-  }
+  } finally { await bytes.end() }
+}
+
+async function* passAll(bytes: Bytes): AsyncGenerator<Buffer> {
+  try { yield* bytes.pass(Infinity) } finally { await bytes.end() }
 }
 
 /** The same file, without what it tells about the one who made it. Throws `Unreadable` instead of letting something through. */
@@ -254,6 +261,6 @@ export async function withoutInfo(from: AsyncIterable<Uint8Array>): Promise<Buff
       try { return photo(b) } catch (e) { throw e instanceof RangeError ? new Unreadable() : e }
     }
     if (/^(?:ftyp|moov|mdat|wide|free|skip|pnot)$/.test(type)) return video(bytes)
-    return bytes.pass(Infinity)
+    return passAll(bytes)
   } catch (e) { await bytes.end(); throw e }
 }

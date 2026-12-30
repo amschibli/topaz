@@ -13,6 +13,9 @@ on:
       version: { type: string, required: true }
 permissions:
   contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
 defaults:
   run:
     shell: bash

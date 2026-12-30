@@ -7,6 +7,7 @@ services:
     restart: unless-stopped
     # Topaz does not run as root and needs no special rights.
     cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     # Set these values in a file named .env, see .env.example. Other changes belong in compose.override.yaml, see its example.
     ports:
       - "${TOPAZ_BIND:-127.0.0.1}:${TOPAZ_PORT:-18000}:18000"

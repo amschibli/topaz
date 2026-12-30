@@ -5,10 +5,13 @@ let height = null
 const listeners = new Set()
 ipcRenderer.on('asks', (_e, h) => { height = h; for (const f of listeners) f(h) })
 // The size chosen in the settings, or with Ctrl and + or −. Electron forgets it when the program ends.
-const stored = Number(localStorage.getItem('topaz-zoom'))
-if (stored >= 0.5 && stored <= 2) webFrame.setZoomFactor(stored)
+const clamp = n => Math.min(2, Math.max(0.5, n))
+try {
+  const stored = Number(localStorage.getItem('topaz-zoom'))
+  if (Number.isFinite(stored) && stored > 0) webFrame.setZoomFactor(clamp(stored))
+} catch { /* opaque origin */ }
 // Every change of the size changes how much fits into the window.
-window.addEventListener('resize', () => localStorage.setItem('topaz-zoom', String(webFrame.getZoomFactor())))
+window.addEventListener('resize', () => { try { localStorage.setItem('topaz-zoom', String(clamp(webFrame.getZoomFactor()))) } catch {} })
 contextBridge.exposeInMainWorld('topazDesktop', {
   folder: () => ipcRenderer.invoke('folder'),
   chooseFolder: () => ipcRenderer.invoke('choose-folder'),
@@ -17,5 +20,5 @@ contextBridge.exposeInMainWorld('topazDesktop', {
   placeQuestion: rect => ipcRenderer.invoke('place-question', rect),
   focusQuestion: () => ipcRenderer.invoke('focus-question'),
   zoom: () => webFrame.getZoomFactor(),
-  setZoom: factor => webFrame.setZoomFactor(factor),
+  setZoom: factor => { const n = Number(factor); if (Number.isFinite(n)) webFrame.setZoomFactor(clamp(n)) },
 })

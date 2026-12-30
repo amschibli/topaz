@@ -304,8 +304,18 @@ public class FilesPlugin extends Plugin {
             Uri tree = copyFolder();
             if (tree == null) throw new java.io.IOException("There is no folder for copies");
             Uri file = DocumentsContract.createDocument(getContext().getContentResolver(), inside(tree), "application/zip", call.getString("name", "Topaz.zip"));
-            OutputStream out = file == null ? null : getContext().getContentResolver().openOutputStream(file, "w");
-            if (out == null) throw new java.io.IOException("The file could not be opened");
+            if (file == null) throw new java.io.IOException("The file could not be opened");
+            OutputStream out;
+            try {
+                out = getContext().getContentResolver().openOutputStream(file, "w");
+            } catch (Exception e) {
+                try { DocumentsContract.deleteDocument(getContext().getContentResolver(), file); } catch (Exception ignored) {}
+                throw e;
+            }
+            if (out == null) {
+                try { DocumentsContract.deleteDocument(getContext().getContentResolver(), file); } catch (Exception ignored) {}
+                throw new java.io.IOException("The file could not be opened");
+            }
             synchronized (saving) {
                 saving.put(++count, new Saving(file, out));
                 return new JSObject().put("id", count).put("place", file.toString());
@@ -313,11 +323,12 @@ public class FilesPlugin extends Plugin {
         });
     }
 
-    /** A file in the chosen folder. The page can ask for nothing else. */
+    /** A file in the chosen folder (never the folder itself). The page can ask for nothing else. */
     private Uri copyAt(PluginCall call) throws java.io.IOException {
         Uri file = Uri.parse(call.getString("place", ""));
         Uri tree = copyFolder();
         if (tree == null || !file.toString().startsWith(tree + "/document/")) throw new java.io.IOException("This file is not in the folder for copies");
+        if (DocumentsContract.getDocumentId(file).equals(DocumentsContract.getTreeDocumentId(tree))) throw new java.io.IOException("This file is not in the folder for copies");
         return file;
     }
 
@@ -325,7 +336,11 @@ public class FilesPlugin extends Plugin {
     public void copySize(PluginCall call) {
         answer(call, () -> {
             String size = about(copyAt(call), DocumentsContract.Document.COLUMN_SIZE);
-            return new JSObject().put("size", size == null ? -1 : Long.parseLong(size));
+            long n = -1;
+            if (size != null) {
+                try { n = Long.parseLong(size); } catch (NumberFormatException ignored) {}
+            }
+            return new JSObject().put("size", n);
         });
     }
 
@@ -340,13 +355,32 @@ public class FilesPlugin extends Plugin {
     @PluginMethod
     public void open(PluginCall call) {
         answer(call, () -> {
-            File file = disk.at(call.getString("path")).toFile();
+            String path = call.getString("path");
+            if (path == null || path.isEmpty() || path.indexOf('\\') >= 0) throw new Disk.Problem("EACCES", "This path is not allowed");
+            for (int i = 0; i < path.length(); i++) if (path.charAt(i) < 0x20) throw new Disk.Problem("EACCES", "This path is not allowed");
+            for (String part : path.split("/")) if (part.isEmpty() || part.startsWith(".")) throw new Disk.Problem("EACCES", "This path is not allowed");
+            File file = disk.at(path).toFile();
             if (!file.isFile()) throw new Disk.Problem("ENOENT", "This file is not there");
             Uri address = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".files", file);
-            String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.getName().substring(file.getName().lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT));
+            String fileName = file.getName();
+            int dot = fileName.lastIndexOf('.');
+            String ext = dot >= 0 && dot < fileName.length() - 1 ? fileName.substring(dot + 1).toLowerCase(java.util.Locale.ROOT) : "";
+            String type = ext.isEmpty() ? null : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
             Intent show = new Intent(Intent.ACTION_VIEW).setDataAndType(address, type == null ? "application/octet-stream" : type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (getActivity() == null) throw new java.io.IOException("The app is closing");
             getActivity().startActivity(show);
             return null;
         });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        synchronized (saving) {
+            for (Saving s : saving.values()) {
+                try { s.out.close(); } catch (Exception ignored) {}
+            }
+            saving.clear();
+        }
+        super.handleOnDestroy();
     }
 }

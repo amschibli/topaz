@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto'
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { backup, DatabaseSync } from 'node:sqlite'
@@ -30,8 +30,11 @@ async function isPassword(password: string, stored: string): Promise<boolean> {
   const cost = parts.length === 6 ? [Number(parts[1]), Number(parts[2]), Number(parts[3])] as const : [14, 8, 1] as const
   return timingSafeEqual(await scryptAsync(password, salt!, 64, work(cost)), hash!)
 }
+/** Used when verifying unknown usernames so timing matches current scrypt cost even if legacy hashes exist. */
+const DUMMY_PASSWORD = ['scrypt', ...WORK, '00'.repeat(16), '00'.repeat(64)].join(':')
 /** One that is easy to type: no letters and digits that look alike. */
-export const makePassword = () => Array.from({ length: 4 }, () => Array.from(randomBytes(5), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')).join('-')
+const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
+export const makePassword = () => Array.from({ length: 4 }, () => Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')).join('-')
 const SESSION_MS = 30 * 24 * 3600_000
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex')
 
@@ -97,6 +100,7 @@ export class Store {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 })
     const keyFile = join(dataDir, 'secret.key')
     if (!existsSync(keyFile)) writeFileSync(keyFile, randomBytes(32), { mode: 0o600 })
+    chmodSync(keyFile, 0o600)
     this.#key = readFileSync(keyFile)
     const dbFile = join(dataDir, 'topaz.db')
     this.#db = new DatabaseSync(dbFile)
@@ -224,7 +228,16 @@ export class Store {
   firstUser(): User | null { return (this.#db.prepare('SELECT id, username FROM users ORDER BY id LIMIT 1').get() as unknown as User | undefined) ?? null }
   hasUsers() { return this.#db.prepare('SELECT 1 FROM users LIMIT 1').get() !== undefined }
 
-  async createUser(username: string, password: string): Promise<User> { return this.#addUser(username, await hashPassword(password)) }
+  #tx<T>(fn: () => T): T {
+    this.#db.exec('BEGIN IMMEDIATE')
+    try { const out = fn(); this.#db.exec('COMMIT'); return out } catch (e) { this.#db.exec('ROLLBACK'); throw e }
+  }
+  async createUser(username: string, password: string): Promise<User> { const hash = await hashPassword(password); return this.#tx(() => this.#addUser(username, hash)) }
+  /** Atomically creates the very first account, returning null if one was created concurrently. */
+  async setupFirstUser(username: string, password: string): Promise<User | null> {
+    const hash = await hashPassword(password)
+    return this.#tx(() => (this.hasUsers() ? null : this.#addUser(username, hash)))
+  }
   #addUser(username: string, hash: string): User {
     const { id } = this.#db.prepare('SELECT 1 + max(coalesce((SELECT max(id) FROM users), 0), coalesce((SELECT id FROM last_account), 0)) AS id').get() as { id: number }
     this.#db.prepare('INSERT INTO users (id, username, password) VALUES (?, ?, ?)').run(id, username, hash)
@@ -241,13 +254,12 @@ export class Store {
   isFirst(userId: number) { return this.firstUser()?.id === userId }
   /** Deletes an account with all that is stored for it. Its notes on this server are only put aside. Answers in which folder, if there are any. */
   removeUser(userId: number): string | null {
+    const removed = this.#db.prepare('DELETE FROM users WHERE id = ?').run(userId).changes > 0
+    if (!removed) return null
     const files = join(this.#dir, 'files', String(userId))
-    let kept: string | null = null
-    if (existsSync(files)) {
-      kept = `files/removed-${userId}-${Date.now()}`
-      renameSync(files, join(this.#dir, kept))
-    }
-    this.#db.prepare('DELETE FROM users WHERE id = ?').run(userId)
+    if (!existsSync(files)) return null
+    const kept = `files/removed-${userId}-${Date.now()}`
+    renameSync(files, join(this.#dir, kept))
     return kept
   }
   endSessions(userId: number) { this.#db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId) }
@@ -273,17 +285,19 @@ export class Store {
   async useInvite(secret: string, username: string, password: string): Promise<User | 'gone' | 'taken'> {
     const hash = await hashPassword(password)
     // From here on nothing waits, so two at the same time cannot both use it.
-    const invite = this.invite(secret)
-    if (!invite) return 'gone'
-    if (invite.userId !== null) {
-      this.#db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hash, invite.userId)
-      this.endSessions(invite.userId)
+    return this.#tx(() => {
+      const invite = this.invite(secret)
+      if (!invite) return 'gone'
+      if (invite.userId !== null) {
+        this.#db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hash, invite.userId)
+        this.endSessions(invite.userId)
+        this.removeInvite(invite.id)
+        return this.user(invite.userId)!
+      }
+      if (this.#db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return 'taken'
       this.removeInvite(invite.id)
-      return this.user(invite.userId)!
-    }
-    if (this.#db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return 'taken'
-    this.removeInvite(invite.id)
-    return this.#addUser(username, hash)
+      return this.#addUser(username, hash)
+    })
   }
 
   // ---- Deleted files, which wait in a hidden folder of the vault (deletedFiles.ts) ----
@@ -303,20 +317,21 @@ export class Store {
   async verifyUser(username: string, password: string): Promise<User | null> {
     const row = this.#db.prepare('SELECT id, username, password FROM users WHERE username = ?').get(username) as
       { id: number; username: string; password: string } | undefined
-    // As much work for unknown names, so timing does not reveal which names exist.
-    const other = () => (this.#db.prepare('SELECT password FROM users ORDER BY id LIMIT 1').get() as { password: string } | undefined)?.password
-    const stored = row?.password ?? other()
-    const ok = stored !== undefined && await isPassword(password, stored)
+    // Constant work for unknown names, independent of legacy password hashes.
+    const ok = await isPassword(password, row?.password ?? DUMMY_PASSWORD)
     return ok && row ? { id: row.id, username: row.username } : null
   }
 
   createSession(userId: number, from: LoginFrom = { device: '', address: '', how: 'password' }, now = Date.now()): string {
-    this.#db.prepare('DELETE FROM sessions WHERE expires < ?').run(now)
     const token = randomBytes(32).toString('base64url')
-    // Without another device, nobody could be asked whether this one is known.
-    const known = !this.#db.prepare('SELECT 1 FROM sessions WHERE user_id = ?').get(userId)
-    this.#db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(hashToken(token), userId, now + SESSION_MS)
-    this.#db.prepare('INSERT INTO logins VALUES (?, ?, ?, ?, ?, ?, ?)').run(hashToken(token), now, now, from.device, from.address, from.how, known ? 1 : 0)
+    const hashed = hashToken(token)
+    this.#tx(() => {
+      this.#db.prepare('DELETE FROM sessions WHERE expires < ?').run(now)
+      // Without another device, nobody could be asked whether this one is known.
+      const known = !this.#db.prepare('SELECT 1 FROM sessions WHERE user_id = ?').get(userId)
+      this.#db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(hashed, userId, now + SESSION_MS)
+      this.#db.prepare('INSERT INTO logins VALUES (?, ?, ?, ?, ?, ?, ?)').run(hashed, now, now, from.device, from.address, from.how, known ? 1 : 0)
+    })
     return token
   }
   sessionUser(token: string): User | null {
@@ -470,8 +485,10 @@ export class Store {
 
   /** Counts of one device replace its earlier ones, so sending them twice does no harm. */
   setReviews(userId: number, device: string, days: [day: string, count: number, again: number, seconds: number][]) {
-    const put = this.#db.prepare('INSERT OR REPLACE INTO reviews (user_id, device, day, count, again, seconds) VALUES (?, ?, ?, ?, ?, ?)')
-    for (const [day, count, again, seconds] of days) put.run(userId, device, day, count, again, seconds)
+    this.#tx(() => {
+      const put = this.#db.prepare('INSERT OR REPLACE INTO reviews (user_id, device, day, count, again, seconds) VALUES (?, ?, ?, ?, ?, ?)')
+      for (const [day, count, again, seconds] of days) put.run(userId, device, day, count, again, seconds)
+    })
   }
   otherReviews(userId: number, device: string): Record<string, [count: number, again: number, seconds: number]> {
     const rows = this.#db.prepare('SELECT day, SUM(count) AS n, SUM(again) AS a, SUM(seconds) AS s FROM reviews WHERE user_id = ? AND device <> ? GROUP BY day').all(userId, device) as { day: string; n: number; a: number; s: number }[]
@@ -563,7 +580,7 @@ export class Store {
   }
   removeToken(userId: number, id: number) { this.#db.prepare('DELETE FROM access_tokens WHERE user_id = ? AND id = ?').run(userId, id) }
   /** For a password that someone else may have known: they could have made passkeys, tokens and links with it. */
-  removeAllKeys(userId: number) { for (const table of ['passkeys', 'access_tokens', 'shares', 'shared_decks']) this.#db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId) }
+  removeAllKeys(userId: number) { this.#tx(() => { for (const table of ['passkeys', 'access_tokens', 'shares', 'shared_decks']) this.#db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId) }) }
 
   // ---- Reminders ----
   /** The key pair that proves to push services that messages come from this server. */
@@ -609,16 +626,20 @@ export class Store {
 
   /** Saves an AI service and uses it from now on. The others stay saved. */
   setAi(userId: number, c: SavedAi) {
-    for (const table of ['ai', 'ai_saved']) this.#db.prepare(`INSERT OR REPLACE INTO ${table} VALUES (?, ?, ?, ?, ?)`).run(userId, c.id, c.model, c.baseUrl, this.#encrypt(c.apiKey))
-    if (c.name) this.#db.prepare('INSERT OR REPLACE INTO ai_names VALUES (?, ?, ?)').run(userId, c.id, c.name)
+    this.#tx(() => {
+      for (const table of ['ai', 'ai_saved']) this.#db.prepare(`INSERT OR REPLACE INTO ${table} VALUES (?, ?, ?, ?, ?)`).run(userId, c.id, c.model, c.baseUrl, this.#encrypt(c.apiKey))
+      if (c.name) this.#db.prepare('INSERT OR REPLACE INTO ai_names VALUES (?, ?, ?)').run(userId, c.id, c.name)
+    })
   }
   savedAis(userId: number): SavedAi[] {
     const ids = this.#db.prepare('SELECT provider AS id FROM ai_saved LEFT JOIN ai_names ON ai_names.user_id = ai_saved.user_id AND id = provider WHERE ai_saved.user_id = ? ORDER BY name COLLATE NOCASE, provider').all(userId) as { id: string }[]
     return ids.map(r => this.getAi(userId, r.id)!)
   }
   removeAi(userId: number, id: string) {
-    for (const table of ['ai', 'ai_saved']) this.#db.prepare(`DELETE FROM ${table} WHERE user_id = ? AND provider = ?`).run(userId, id)
-    this.#db.prepare('DELETE FROM ai_names WHERE user_id = ? AND id = ?').run(userId, id)
+    this.#tx(() => {
+      for (const table of ['ai', 'ai_saved']) this.#db.prepare(`DELETE FROM ${table} WHERE user_id = ? AND provider = ?`).run(userId, id)
+      this.#db.prepare('DELETE FROM ai_names WHERE user_id = ? AND id = ?').run(userId, id)
+    })
   }
   /** The service in use, or a certain saved one. */
   getAi(userId: number, id?: string): SavedAi | null {

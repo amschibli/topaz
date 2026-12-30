@@ -155,8 +155,10 @@ function occlusionHtml(text: string, img: (target: string) => string | null, inn
   return `${o.before && inner(o.before)}<div class="occlusion" style="position:relative;display:inline-block;max-width:100%">${picture}${boxes}</div>${said}`
 }
 
-const clozeHtml = (html: string, spans: Record<'ask' | 'answer' | 'hidden', string>) => html
-  .replaceAll(CLOZE.ask, spans.ask).replaceAll(CLOZE.answer, spans.answer).replaceAll(CLOZE.hidden, spans.hidden).replaceAll(CLOZE.end, '</span>')
+const clozeHtml = (html: string, spans: Record<'ask' | 'answer' | 'hidden', string>) => html.replace(/(<[^>]*>)|([\uE000-\uE003])/g, (all, tag?: string, mark?: string) => {
+  if (tag) return tag.replace(/[\uE000-\uE003]/g, '')
+  return mark === CLOZE.ask ? spans.ask : mark === CLOZE.answer ? spans.answer : mark === CLOZE.hidden ? spans.hidden : '</span>'
+})
 
 /** Markdown to safe HTML. */
 export function render(text: string, links: Links = {}): string {
@@ -194,12 +196,14 @@ export const dollarMath = (s: string) => s.replace(/\\\[([\s\S]+?)\\\]/g, (_, x)
 
 /** Keeps Markdown from reading formulas like a_1 * b_1 as formatting. */
 function renderWithMath(text: string, env: Env, math: (s: string) => string): string {
+  const safe = text.replace(/[\uE010\uE011]/g, '')
   const kept: string[] = []
   let out = ''
   let at = 0
-  for (const { start, end } of findMathSpans(text)) {
-    out += text.slice(at, start) + `\uE010${kept.push(text.slice(start, end)) - 1}\uE011`
+  for (const { start, end } of findMathSpans(safe)) {
+    out += safe.slice(at, start) + `\uE010${kept.push(safe.slice(start, end)) - 1}\uE011`
     at = end
   }
-  return md.render(out + text.slice(at), env).replace(/\uE010(\d+)\uE011/g, (_, i) => math(kept[Number(i)] ?? ''))
+  return md.render(out + safe.slice(at), env).replace(/(<[^>]*>)|\uE010(\d+)\uE011/g, (all, tag?: string, i?: string) =>
+    tag ? all.replace(/\uE010(\d+)\uE011/g, (_, k) => escape(kept[Number(k)] ?? '')) : math(kept[Number(i)] ?? ''))
 }

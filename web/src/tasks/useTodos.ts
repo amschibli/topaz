@@ -43,8 +43,8 @@ export function useTodos({ vault, tasks, day, doneDate, changeNote, addTasks, se
             if (problem) throw new Error(problem)
           } catch (e) { if (e instanceof ApiError && e.status === 409) continue; throw e }
         }
-        // A line that has changed in the meantime is left alone. The next look finds it again.
-        for (const e of plan.edits) if (vault.notes.has(e.path)) changeNote(e.path, text => replaceLine(text, e.line, e.raw, e.next.replaceAll('\n', text.includes('\r\n') ? '\r\n' : '\n')) ?? text)
+        // Apply from bottom to top so multi-line replacements (repeating tasks) do not shift lower line numbers.
+        for (const e of [...plan.edits].sort((a, b) => b.line - a.line)) if (vault.notes.has(e.path)) changeNote(e.path, text => replaceLine(text, e.line, e.raw, e.next.replaceAll('\n', text.includes('\r\n') ? '\r\n' : '\n')) ?? text)
         if (plan.add.length) await addTasks(plan.add)
         if (plan.ask && plan.ask !== s.asked) setNotice({ text: t`${plan.ask} tasks are no longer in your notes. Remove them from Nextcloud too?`, action: { label: t`Remove`, run: () => void run({ sure: true }) } })
         s.asked = plan.ask

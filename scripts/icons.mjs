@@ -1,9 +1,10 @@
 // Draws the logo and makes all icons from it: node scripts/icons.mjs
 // A topaz in an emerald cut, seen from above. Its table is a page with lines of text.
 import { writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-const out = new URL('../web/public/', import.meta.url).pathname
+const out = fileURLToPath(new URL('../web/public/', import.meta.url))
 const octagon = (x0, y0, x1, y1, c) => [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]]
 const d = points => `M${points.map(p => p.join(' ')).join('L')}Z`
 /** From the top one clockwise. The light comes from the upper left. */
@@ -27,35 +28,38 @@ const plain = `<path fill="#fff" fill-rule="evenodd" d="${d(octagon(8, 2, 56, 62
 const back = more => `<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#17544a"/><stop offset="1" stop-color="#0b2f29"/></linearGradient></defs><rect width="64" height="64" ${more}fill="url(#b)"/>`
 
 const browser = await chromium.launch()
-const page = await browser.newPage()
-async function png(body, size) {
-  await page.setViewportSize({ width: size, height: size })
-  await page.setContent(`<style>*{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${svg(body)}`)
-  return page.screenshot({ omitBackground: true })
-}
-writeFileSync(out + 'logo.svg', svg(logo))
-writeFileSync(out + 'favicon.svg', svg(small))
-for (const [name, body, size] of [
-  ['app-192.png', back('rx="14" ') + at(logo, 0.74), 192], ['app-512.png', back('rx="14" ') + at(logo, 0.74), 512],
-  // Android and iOS cut these into their own shape.
-  ['app-maskable.png', back('') + at(logo, 0.6), 512], ['apple-touch-icon.png', back('') + at(logo, 0.72), 180],
-  ['app-monochrome.png', at(plain, 0.56), 512], ['badge.png', at(plain, 0.92), 96],
-]) writeFileSync(out + name, await png(body, size))
+try {
+  const page = await browser.newPage()
+  async function png(body, size) {
+    await page.setViewportSize({ width: size, height: size })
+    await page.setContent(`<style>*{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${svg(body)}`)
+    return page.screenshot({ omitBackground: true })
+  }
+  writeFileSync(out + 'logo.svg', svg(logo))
+  writeFileSync(out + 'favicon.svg', svg(small))
+  for (const [name, body, size] of [
+    ['app-192.png', back('rx="14" ') + at(logo, 0.74), 192], ['app-512.png', back('rx="14" ') + at(logo, 0.74), 512],
+    // Android and iOS cut these into their own shape.
+    ['app-maskable.png', back('') + at(logo, 0.6), 512], ['apple-touch-icon.png', back('') + at(logo, 0.72), 180],
+    ['app-monochrome.png', at(plain, 0.56), 512], ['badge.png', at(plain, 0.92), 96],
+  ]) writeFileSync(out + name, await png(body, size))
 
-// An .ico is a list of PNG files with a short header.
-const sizes = [16, 32, 48]
-const images = []
-for (const size of sizes) images.push(await png(small, size))
-const head = Buffer.alloc(6 + 16 * sizes.length)
-head.writeUInt16LE(1, 2)
-head.writeUInt16LE(sizes.length, 4)
-let offset = head.length
-images.forEach((image, i) => {
-  const o = 6 + 16 * i
-  head.writeUInt8(sizes[i], o); head.writeUInt8(sizes[i], o + 1)
-  head.writeUInt16LE(1, o + 4); head.writeUInt16LE(32, o + 6)
-  head.writeUInt32LE(image.length, o + 8); head.writeUInt32LE(offset, o + 12)
-  offset += image.length
-})
-writeFileSync(out + 'favicon.ico', Buffer.concat([head, ...images]))
-await browser.close()
+  // An .ico is a list of PNG files with a short header.
+  const sizes = [16, 32, 48]
+  const images = []
+  for (const size of sizes) images.push(await png(small, size))
+  const head = Buffer.alloc(6 + 16 * sizes.length)
+  head.writeUInt16LE(1, 2)
+  head.writeUInt16LE(sizes.length, 4)
+  let offset = head.length
+  images.forEach((image, i) => {
+    const o = 6 + 16 * i
+    head.writeUInt8(sizes[i], o); head.writeUInt8(sizes[i], o + 1)
+    head.writeUInt16LE(1, o + 4); head.writeUInt16LE(32, o + 6)
+    head.writeUInt32LE(image.length, o + 8); head.writeUInt32LE(offset, o + 12)
+    offset += image.length
+  })
+  writeFileSync(out + 'favicon.ico', Buffer.concat([head, ...images]))
+} finally {
+  await browser.close()
+}

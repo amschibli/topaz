@@ -33,9 +33,10 @@ export function restore(dataDir: string): boolean {
   const copy = join(dataDir, 'before-update', 'topaz.db'), to = join(dataDir, 'topaz.db')
   if (!existsSync(copy)) return false
   copyFileSync(copy, to + '.new')
+  chmodSync(to + '.new', 0o600)
+  renameSync(to + '.new', to)
   // What is still in the log of the other database does not belong to this one.
   for (const end of ['-wal', '-shm']) rmSync(to + end, { force: true })
-  renameSync(to + '.new', to)
   return true
 }
 

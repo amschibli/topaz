@@ -8,6 +8,7 @@ services:
     restart: unless-stopped
     # Topaz does not run as root and needs no special rights.
     cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     ports:
       # Only this computer. Without "127.0.0.1:" others in your network can reach it, too. That needs HTTPS, see docs/install.md.
       - "127.0.0.1:18000:18000"

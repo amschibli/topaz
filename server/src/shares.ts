@@ -57,12 +57,12 @@ export function shareRoutes(app: FastifyInstance, { store, trees, vaultOf, davOf
     const { id, days, deck, name, cards, anki, media } = req.body ?? {}
     const valid = isText(deck, 2000) && isText(name, 200) && name.trim() !== '' && (id === undefined ? Number.isInteger(days) && Number(days) >= 1 && Number(days) <= 366 : Number.isSafeInteger(id))
       && Array.isArray(cards) && cards.length > 0 && cards.length <= 20_000 && cards.every(isCard)
-      && isExport(anki) && Array.isArray(media) && media.every(m => isText(m?.name, 1000) && isText(m.path, 2000))
+      && isExport(anki) && Array.isArray(media) && media.length <= 5000 && media.every(m => isText(m?.name, 1000) && isText(m.path, 2000))
     if (!valid) return reply.code(400).send({ error: 'The settings are invalid' })
     if (id === undefined && store.sharedDecks(user, vault).length >= 100) return reply.code(400).send({ error: 'There are too many shared decks. Stop sharing some first' })
     const data: DeckData = {
       cards: cards.map(c => ({ front: hide(c.front), back: hide(c.back), cloze: c.cloze, files: { ...c.files } })),
-      anki: anki.map(n => ({ ...n, schedules: n.schedules.map(() => null) })), media: media.map(m => ({ name: m.name, path: checkAttachmentPath(m.path) })),
+      anki: anki.map(n => ({ ...n, front: hide(n.front), back: hide(n.back), schedules: n.schedules.map(() => null) })), media: media.map(m => ({ name: m.name, path: checkAttachmentPath(m.path) })),
     }
     const saved = store.saveSharedDeck(user, vault, { deck, name: name.trim(), expires: Date.now() + Number(days) * 86_400_000, data }, id as number | undefined)
     return saved ?? reply.code(404).send({ error: 'This link is no longer valid' })
@@ -109,6 +109,7 @@ export function shareRoutes(app: FastifyInstance, { store, trees, vaultOf, davOf
       found = new Map([...embeddedFiles(text, path, all.keys())].map(([target, path]) => [target, { path, size: all.get(path)! }]))
     }
     for (const [id, f] of files) if (Date.now() - f.at > FILES_MS) files.delete(id)
+    if (files.size >= 500) files.delete(files.keys().next().value!)
     files.set(`${share.id}\n${path}`, { at: Date.now(), path, found })
     return [text, found]
   }
@@ -152,9 +153,10 @@ export function shareRoutes(app: FastifyInstance, { store, trees, vaultOf, davOf
     if (!deck) throw GONE()
     const [{ data }, dav] = deck
     const files: { name: string; data: Buffer }[] = []
+    let total = 0
     for (const m of data.media) {
-      const bytes = await cleanFile(dav, m.path).then(all, e => { if (e instanceof DavError && e.status === 404) return null; throw e })
-      if (bytes) files.push({ name: m.name, data: bytes })
+      const bytes = await cleanFile(dav, m.path).then(x => all(x, 150 * 1024 * 1024 - total), e => { if (e instanceof DavError && e.status === 404) return null; throw e })
+      if (bytes) { total += bytes.length; files.push({ name: m.name, data: bytes }) }
     }
     return reply.type('application/octet-stream').headers({ 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${exportName()}"` }).send(Buffer.from(writeApkg(data.anki, files)))
   })
@@ -165,10 +167,18 @@ async function cleanFile(dav: WebDav, path: string): Promise<Buffer | AsyncItera
   const res = await dav.stream(path)
   return res.body ? withoutInfo(res.body as unknown as AsyncIterable<Uint8Array>) : Buffer.alloc(0)
 }
-async function all(data: Buffer | AsyncIterable<Buffer>): Promise<Buffer> {
-  if (Buffer.isBuffer(data)) return data
+async function all(data: Buffer | AsyncIterable<Buffer>, max = 150 * 1024 * 1024): Promise<Buffer> {
+  if (Buffer.isBuffer(data)) {
+    if (data.length > max) throw Object.assign(new Error('This deck is too large'), { statusCode: 413 })
+    return data
+  }
   const parts: Buffer[] = []
-  for await (const p of data) parts.push(p)
+  let size = 0
+  for await (const p of data) {
+    size += p.length
+    if (size > max) throw Object.assign(new Error('This deck is too large'), { statusCode: 413 })
+    parts.push(p)
+  }
   return Buffer.concat(parts)
 }
 async function sendFile(reply: FastifyReply, dav: WebDav, path: string) {

@@ -1,3 +1,4 @@
+import { onForget } from '../forget.ts'
 import { t } from '../i18n.ts'
 import { cardOf, inDeck, type Item } from './deck.ts'
 import { CLOZE, type Card, type Question } from './parse.ts'
@@ -12,6 +13,7 @@ const PREFIX = 'topaz-exam:'
 const MAX_AGE = 30 * 86_400_000
 /** The round as it is on the screen. A card whose question was corrected meanwhile is only found here. */
 const running = new Map<string, { saved: number; exam: Exam }>()
+onForget(() => running.clear())
 
 /** A short stand-in for the text of a question. */
 export function shortKey(s: string): string {

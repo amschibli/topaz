@@ -101,7 +101,11 @@ const LONGEST = 60_000
 const hopeless = (e: unknown): boolean => !(e instanceof ApiError) || e.status === 0 || e.status === 401
 const isNote = (path: string) => /\.md$/i.test(path)
 const within = (folder: string) => (path: string) => path.startsWith(folder + '/')
-const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', pdf: 'application/pdf' }
+const TYPES: Record<string, string> = Object.assign(Object.create(null) as Record<string, string>, {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', pdf: 'application/pdf',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac',
+  mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+})
 
 interface Message {
   puts: Note[]; deletes: Map<string, number>; moved: [from: string, to: string][]
@@ -270,8 +274,14 @@ export class Vault {
   }
   #typeOf(id: string, file: Blob): string {
     const path = this.#planned('up').find(([, i]) => i === id)?.[0] ?? (file as File).name ?? ''
+    const ext = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase()
+    if (ext && TYPES[ext]) return TYPES[ext]!
     const kind = mediaKind(path)
-    return TYPES[path.split('.').at(-1)!.toLowerCase()] ?? (kind === 'audio' || kind === 'video' ? file.type || kind + '/' + path.split('.').at(-1) : 'application/octet-stream')
+    if (kind === 'audio' || kind === 'video') {
+      const clean = file.type.split(';')[0]!.trim().toLowerCase()
+      return clean.startsWith(kind + '/') && /^[a-z]+\/[a-z0-9.+-]+$/.test(clean) ? clean : `${kind}/${ext ?? 'octet-stream'}`
+    }
+    return 'application/octet-stream'
   }
   /** Notes and other changes that are only on this device. */
   get waiting(): number {
@@ -711,7 +721,7 @@ export class Vault {
       const folders = this.#planned('old').map(([f]) => f).filter(f => f === from || within(from)(f))
       if (this.#closed) throw new ApiError(0, '')
       this.#note('went', from, to)
-      this.#storeNow()
+      await this.persist()
       try { await this.#remote.moveFolder(from, to) } catch (e) {
         if (hopeless(e)) throw e
         if ((e as ApiError).status < 500) this.#note('went', from, null)
@@ -725,7 +735,7 @@ export class Vault {
       this.#foldersFor(to)
     }
     for (const [path] of this.#planned('new').sort(([a], [b]) => a.length - b.length)) {
-      if (await step(path, () => { if (this.#plan.has('new ' + path)) this.#note('new', path, 'asked'); this.#storeNow(); return this.#remote.createFolder(path) })) this.#folderMade(path)
+      if (await step(path, async () => { if (this.#plan.has('new ' + path)) this.#note('new', path, 'asked'); await this.persist(); return this.#remote.createFolder(path) })) this.#folderMade(path)
     }
 
     const stuck = new Set<string>()
@@ -741,7 +751,7 @@ export class Vault {
       const to = aside ? next.to.replace(/(\.[^./]*)?$/, end => ` (moving ${Date.now().toString(36)})${end}`) : next.to
       let there: string | null = to
       this.#note('went', next.from, to)
-      this.#storeNow()
+      await this.persist()
       const settled = await step(next.to, async () => { await this.#remote.move(next.from, to); this.#note('went', next.from, null) }, status => {
         if (status < 500) this.#note('went', next.from, null)
         // Either the answer got lost, or it was moved or deleted elsewhere. The next look at the server will tell.
@@ -772,7 +782,7 @@ export class Vault {
       // What is still in it goes first, in the next round.
       if ([...this.#held()].some(within(path))) continue
       // If there is something else in it, it stays, and the next look at the server brings it back here.
-      if (await step(path, () => { this.#note('old', path, 'asked'); this.#storeNow(); return this.#remote.removeFolder(path) }, status => status === 404 || status === 409 || undefined)) this.#folderGone(path)
+      if (await step(path, async () => { this.#note('old', path, 'asked'); await this.persist(); return this.#remote.removeFolder(path) }, status => status === 404 || status === 409 || undefined)) this.#folderGone(path)
     }
 
     for (const [path, id] of this.#planned('up')) {
@@ -785,7 +795,7 @@ export class Vault {
       let there = at
       if (file) {
         this.#note('sent', at, `${id} ${file.size}`)
-        this.#storeNow()
+        await this.persist()
         if (!await step(path, async () => { there = (await this.#remote.attach(at, file)).path }, status => { if (status < 500) this.#note('sent', at, null); return false })) continue
         this.#note('sent', at, null)
         // Deleted here meanwhile. The next look at the server tells which version it has.
@@ -819,7 +829,7 @@ export class Vault {
     const before = sent.tried?.at === path ? sent.tried.of : []
     this.notes.set(path, { ...sent, tried: { at: path, of: [...before.filter(x => x !== markOf(sent.text)), markOf(sent.text)].slice(-MOST_TRIED) } })
     this.#touch(path)
-    this.#storeNow()
+    await this.persist()
     const sending = (this.#sending = { path } as { path: string | null })
     let r: SaveResult
     try {
@@ -862,6 +872,7 @@ export class Vault {
 
   async #pull() {
     const before = new Map(this.notes)
+    const beforeFiles = new Map(this.files)
     const full = this.#fullWanted
     const tree = await this.#remote.tree(full)
     if (full) this.#fullWanted = false
@@ -877,7 +888,15 @@ export class Vault {
     const files: FileList = new Map(there.filter(e => !isNote(e.path)).map(e => [e.path, e.etag]))
     for (const [path, at] of this.#planned('file')) if (etags.has(at)) files.set(path, etags.get(at)!); else this.#note('file', path, null)
     for (const [path] of this.#planned('up')) files.set(path, null)
-    this.sizes = new Map(tree.filter(e => e.type === 'file').map(e => [e.path, e.size]))
+    const sizes = new Map(tree.filter(e => e.type === 'file').map(e => [e.path, e.size]))
+    // Keep file ETags updated locally via fileSaved() while tree() was in flight.
+    for (const [p, cur] of this.files) {
+      if (cur && cur !== beforeFiles.get(p) && files.get(p) === beforeFiles.get(p)) {
+        files.set(p, cur)
+        if (this.sizes.has(p)) sizes.set(p, this.sizes.get(p)!)
+      }
+    }
+    this.sizes = sizes
     if (files.size !== this.files.size || [...files].some(([p, etag]) => this.files.get(p) !== etag)) listChanged = true
     this.files = files
 
@@ -998,8 +1017,10 @@ export class Vault {
       const { folders, files, times } = this
       try {
         await this.#db.write({ puts, deletes, folders, files, times, plan })
+        const putByPath = new Map(puts.map(n => [n.path, n]))
         for (const p of paths) {
-          if (this.notes.get(p) === puts.find(n => n.path === p)) this.#unwritten.delete(p)
+          const cur = this.notes.get(p)
+          if (cur ? cur === putByPath.get(p) : !putByPath.has(p) && (this.#left.get(p) ?? 0) === deletes.get(p)) this.#unwritten.delete(p)
         }
         for (const [key, value] of plan) if (this.#planChanges.get(key) === value) this.#planChanges.delete(key)
         this.#writeFailed = false
@@ -1014,12 +1035,24 @@ export class Vault {
   }
 
   async #fromOtherWindow(m: Message) {
+    const oldUps = new Map(this.#planned('up'))
     applyPlan(this.#plan, m.plan)
     // Shown further down as soon as they are known.
     const added = [...m.plan].filter(([key, id]) => id !== null && key.startsWith('up ') && !this.#blobs.has(id))
+    const activeIds = new Set(this.#planned('up').map(([, id]) => id))
+    for (const [key, id] of m.plan) {
+      if (id === null && key.startsWith('up ')) {
+        const oldId = oldUps.get(key.slice(3))
+        if (oldId && !activeIds.has(oldId)) {
+          const url = this.#blobs.get(oldId)
+          this.#blobs.delete(oldId)
+          if (url) setTimeout(() => URL.revokeObjectURL(url), 60_000)
+        }
+      }
+    }
     const sending = this.#sending?.path
     if (sending) this.#sending!.path = new Map(m.moved).get(sending) ?? (m.deletes.has(sending) && (this.notes.get(sending)?.rev ?? 0) <= m.deletes.get(sending)! ? null : sending)
-    let list = m.folders.join('\n') !== this.folders.join('\n') || m.files.size !== this.files.size
+    let list = m.folders.join('\n') !== this.folders.join('\n') || m.files.size !== this.files.size || [...m.files].some(([p, etag]) => this.files.get(p) !== etag)
     this.folders = m.folders
     this.files = m.files
     for (const n of m.puts) {

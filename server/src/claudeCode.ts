@@ -5,7 +5,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
@@ -27,14 +27,15 @@ export const NOT_FOUND = 'Claude Code was not found where Topaz runs. Install it
 
 /** A program that was started from a menu often does not know the folders that a terminal knows. */
 export function findClaudeCode(path?: string): string | null {
-  if (path) return existsSync(path) ? path : null
+  const isFile = (f: string) => { try { return statSync(f).isFile() } catch { return false } }
+  if (path) return isFile(path) ? path : null
   const home = homedir()
   const nvm = join(home, '.nvm/versions/node')
   const folders = [
     ...(process.env.PATH ?? '').split(delimiter), join(home, '.local/bin'), join(home, '.claude/local'), '/usr/local/bin', '/opt/homebrew/bin', join(home, '.npm-global/bin'),
-    ...(existsSync(nvm) ? readdirSync(nvm).map(v => join(nvm, v, 'bin')) : []),
+    ...(existsSync(nvm) ? readdirSync(nvm).sort().reverse().map(v => join(nvm, v, 'bin')) : []),
   ]
-  return folders.filter(Boolean).map(f => join(f, process.platform === 'win32' ? 'claude.exe' : 'claude')).find(f => existsSync(f)) ?? null
+  return folders.filter(Boolean).map(f => join(f, process.platform === 'win32' ? 'claude.exe' : 'claude')).find(isFile) ?? null
 }
 
 /** Only what the program needs. Keys and settings of Topaz stay here, and so does an API key that would cost money. */
@@ -209,7 +210,7 @@ export async function checkClaudeCode(program?: string): Promise<string[]> {
   const p = start(program, ['auth', 'status'], tmpdir())
   p.child.stdin.end()
   let out = ''
-  p.child.stdout.setEncoding('utf8').on('data', (s: string) => { out += s })
+  p.child.stdout.setEncoding('utf8').on('data', (s: string) => { if (out.length < 65_536) out += s.slice(0, 65_536 - out.length) })
   const timer = setTimeout(p.stop, 20_000)
   await p.closed
   clearTimeout(timer)

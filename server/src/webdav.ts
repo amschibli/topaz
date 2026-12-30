@@ -119,23 +119,28 @@ export class WebDav {
     // The parser also takes half a document. What is missing from it would look deleted.
     const cut = () => new DavError(502, 'The WebDAV server sent an incomplete list')
     if (!/<\/([\w.-]+:)?multistatus\s*>/.test(body)) throw cut()
-    const doc = xml.parse(body)
+    let doc: any
+    try { doc = xml.parse(body) } catch { throw cut() }
     const root = decodeURIComponent(new URL(this.#cfg.baseUrl).pathname)
+    const prefix = folder ? folder + '/' : ''
     const items: Item[] = []
     let self: Listing['self'] = null
-    for (const r of asArray<any>(doc.multistatus.response)) {
-      const pathname = decodeURIComponent(new URL(r.href, this.#cfg.baseUrl).pathname)
+    for (const r of asArray<any>(doc?.multistatus?.response)) {
+      if (typeof r?.href !== 'string') continue
+      let pathname: string
+      try { pathname = decodeURIComponent(new URL(r.href, this.#cfg.baseUrl).pathname) } catch { continue }
       if (!pathname.startsWith(root)) continue
       const path = pathname.slice(root.length).replace(/\/$/, '')
-      const prop = asArray<any>(r.propstat).find(s => String(s.status).includes(' 200'))?.prop ?? {}
-      // A name with ".." would lead out of the folder, and out of the place where someone unpacks a backup.
-      if (path && path.split('/').some(p => p === '' || p === '.' || p === '..')) continue
-      const isFolder = typeof prop.resourcetype === 'object' && 'collection' in prop.resourcetype
+      const prop = asArray<any>(r.propstat).find(s => String(s?.status).includes(' 200'))?.prop ?? {}
+      // A name with ".." or "\" would lead out of the folder, and out of the place where someone unpacks a backup.
+      if (path && (/[\\\x00-\x1f]/.test(path) || path.split('/').some(p => p === '' || p === '.' || p === '..'))) continue
+      const isFolder = typeof prop.resourcetype === 'object' && prop.resourcetype !== null && 'collection' in prop.resourcetype
       // Without this a file would look like an empty folder.
       if (path !== '' && path === folder && !isFolder) throw new DavError(409, 'That is not a folder')
       const etag = prop.getetag ? cleanEtag(String(prop.getetag)) : null
       const deep = isFolder && isDeep(prop)
       if (path === '' || path === folder) { if (path === folder && isFolder) self = { etag, deep }; continue }
+      if (!path.startsWith(prefix)) continue
       const modified = Date.parse(String(prop.getlastmodified ?? ''))
       items.push({ deep, entry: {
         path,
@@ -156,15 +161,17 @@ export class WebDav {
    */
   async tree(folder = '', itemsOf: (f: Folder) => Promise<Item[]> = async f => (await this.look(f.path, 1)).items): Promise<Entry[]> {
     const all: Entry[] = []
+    const seen = new Set<string>([folder])
     let level: Folder[] = [{ path: folder, etag: null, deep: false }]
-    while (level.length) {
+    for (let depth = 0; level.length && depth < 64; depth++) {
       const next: Folder[] = []
       for (let i = 0; i < level.length; i += 6) {
         const lists = await Promise.all(level.slice(i, i + 6).map(itemsOf))
         for (const { entry: e, deep } of lists.flat()) {
           if (e.path.split('/').at(-1)!.startsWith('.')) continue
+          if (all.length >= 100_000) throw new DavError(502, 'The WebDAV folder has too many files')
           all.push(e)
-          if (e.type === 'folder') next.push({ path: e.path, etag: e.etag, deep })
+          if (e.type === 'folder' && !seen.has(e.path)) { seen.add(e.path); next.push({ path: e.path, etag: e.etag, deep }) }
         }
       }
       level = next

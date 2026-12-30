@@ -19,13 +19,21 @@ const inTime = (work: Promise<unknown>) => new Promise<void>((resolve, reject) =
   const timer = setTimeout(() => reject(new Error('It took too long')), PATIENCE)
   work.then(() => resolve(), reject).finally(() => clearTimeout(timer))
 })
+const cleanups = new Set<() => void>()
+/** Registers an in-memory cache cleanup to run on logout without pulling lazy modules into the main bundle. */
+export function onForget(fn: () => void) { cleanups.add(fn) }
+
+const ACCOUNT_KEYS = ['topaz-logins', 'topaz-hidden-calendars', 'topaz-last-calendar', 'topaz-theme']
+
 /** Whatever is kept for a vault has its name at the end. */
 export function forgetStored(dbName: string) {
   for (const store of [localStorage, sessionStorage]) for (const key of Object.keys(store)) if (key.endsWith(':' + dbName)) store.removeItem(key)
+  for (const key of ACCOUNT_KEYS) localStorage.removeItem(key)
 }
 
 /** Everything is tried, also if something before it fails. Answers whether all of it is gone. */
 export async function forgetDevice(dbName: string): Promise<boolean> {
+  for (const fn of cleanups) try { fn() } catch { /* ignore */ }
   try { localStorage.setItem(LEFT, dbName) } catch { /* no space; then there is just no second try */ }
   const steps: (() => unknown)[] = [
     () => forgetStored(dbName),

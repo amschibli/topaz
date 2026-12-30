@@ -16,7 +16,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY web/package.json web/
-RUN npm ci --omit=dev -w server && mkdir /data
+RUN npm ci --omit=dev --ignore-scripts -w server && mkdir /data
 
 FROM node:24-slim AS topaz
 WORKDIR /app
@@ -29,13 +29,13 @@ COPY --from=build /app/web/dist web/dist
 USER node
 VOLUME /data
 EXPOSE 18000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --start-interval=1s CMD ["node", "-e", "fetch('http://127.0.0.1:18000/api/session').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --start-interval=1s CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT ?? 18000) + '/api/session').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "--disable-warning=ExperimentalWarning", "server/src/main.ts"]
 
 # Only made if compose.override.yaml asks for it: with Claude Code, see docs/install.md.
 FROM topaz AS with-claude-code
 USER root
-RUN npm install -g @anthropic-ai/claude-code
+RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 USER node
 
 # What is made otherwise.

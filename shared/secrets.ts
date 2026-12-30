@@ -9,7 +9,8 @@ const KNOWN: RegExp[] = [
   // JSON web tokens, and hashes as in /etc/shadow and .htpasswd.
   /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/dg,
   /\$(?:1|2[aby]|5|6|y|apr1)\$[./A-Za-z0-9$=]{20,}/dg,
-  /\bBearer\s+(?<s>[\w.~+/-]{16,}=*)/dg,
+  /\bBearer\s+(?<s>[\w.~+/-]{16,}=*)/dgi,
+  /\bBasic\s+(?<s>[A-Za-z0-9+/]{12,}={0,2})/dg,
   /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@]{1,100}:(?<s>[^\s/@]{3,200})@/dgi,
   /\bcurl\b[^\n]{0,300}?\s(?:-u|--user)[ =]?["']?[^\s:"']{1,100}:(?<s>[^\s"']{3,200})/dg,
   /\bsshpass\s+-p\s*["']?(?<s>[^\s"']{3,200})/dg,
@@ -23,12 +24,12 @@ const NAMED = [
 
 /** The patterns above are slow, and most notes have none of these words. */
 const WORDS = /passw|kennwort|passphrase|pwd|secret|token|key/i
-const SIGNS = /-----BEGIN|\b(?:tpz|sam)_|gh[pousr]_|github_pat_|glpat-|xox|npm_|AKIA|ASIA|AIza|k_live_|sk-|eyJ|\$\w{1,4}\$|Bearer|:\/\/[^\s/:@]+:|curl|sshpass/i
+const SIGNS = /-----BEGIN|\b(?:tpz|sam)_|gh[pousr]_|github_pat_|glpat-|xox|npm_|AKIA|ASIA|AIza|k_live_|sk-|eyJ|\$\w{1,4}\$|Bearer|Basic\s+[A-Za-z0-9+/]{12}|:\/\/[^\s/:@]+:|curl|sshpass/i
 
 /** Values that stand for something else: variables, examples, and words like "none". */
 const HARMLESS = new RegExp([
   String.raw`\$(?:[A-Z_][A-Z0-9_]*|[a-z_]+)["')]*$|\$[{(]|\{\{|<[^>]*>|\[[[a-z]|%\w+%|\.\.\.|…|=|https?:|x{3,}|\*{3,}|!(?:vault|secret|ref|env|sub)|~?\/[\w./-]+$`,
-  String.raw`(?:changeme|change[-_]|your[-_]?|deine?[-_]|example|beispiel|required|optional|none|null|undefined|true|false|pass(?:word|wort|wd)?|secret|token)(?![a-z0-9])|(?:process|os|env|secrets?|vault|config|var)\.[a-z]`,
+  String.raw`(?:changeme|change[-_]|your[-_]?|deine?[-_]|example|beispiel)(?![a-z0-9])|(?:required|optional|none|null|undefined|true|false|pass(?:word|wort|wd)?|secret|token)$|(?:process|os|env|secrets?|vault|config|var)\.[a-z]`,
 ].map(x => `^(?:${x})`).join('|'), 'i')
 function looksReal(value: string, sign: string, rest: string | undefined): boolean {
   if (HARMLESS.test(value)) return false

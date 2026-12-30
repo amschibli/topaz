@@ -1,3 +1,4 @@
+import { onForget } from '../forget.ts'
 import { locale, notesText, t } from '../i18n.ts'
 import { hashOf, nameOf } from '../links.ts'
 import { live, type BaseHost } from '../queries.ts'
@@ -34,6 +35,7 @@ export function cell(v: BaseValue, id: string, source: string, host: BaseHost): 
 
 /** The view that was chosen last, by the place of the table. A table is drawn anew whenever its note changes. */
 const chosen = new Map<string, number>()
+onForget(() => chosen.clear())
 /** Fills `el` with a table of notes, and keeps it up to date. `source` is the note it is in. A `file` is a table of its own, and cannot be changed here. */
 export function showBase(el: HTMLElement, code: string, source: string | undefined, place: 'note' | 'preview' | 'file' = 'note') {
   el.className = 'live-list base'

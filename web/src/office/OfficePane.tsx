@@ -186,7 +186,7 @@ function Pages({ vault, dbName, path, active, target, quoteInto, onQuote, onCopy
       if (!range || !page) return setPicked(null)
       // A link can only mean one part, so what is in the next one is left out.
       const section = sections()[page - 1]!
-      if (!section.contains(range.endContainer)) range.setEndAfter(section.lastChild!)
+      if (!section.contains(range.endContainer) && section.lastChild) range.setEndAfter(section.lastChild)
       const text = textOfRange(range).trim()
       setPicked(text ? { page, text } : null)
     }

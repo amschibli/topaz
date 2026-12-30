@@ -212,4 +212,5 @@ export class InkStore {
   }
   /** For tests and for closing the app. */
   get waiting() { return [...this.#pages.values()].some(p => p.dirty && p.drawing?.strokes.length) }
+  close() { clearTimeout(this.#timer); this.#timer = undefined }
 }

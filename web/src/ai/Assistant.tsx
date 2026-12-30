@@ -249,7 +249,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
     const id = call.id
     const set = (change: { status: Status; before?: string; after?: string; cards?: number; deck?: string }) =>
       setItems(list => list.map(i => (i.kind === 'proposal' && i.id === id ? { ...i, ...change } : i)))
-    const together = allCards.current && proposal.kind === 'cards'
+    const together = allCards.current && proposal.kind === 'cards' && !proposal.create
     show({ kind: 'proposal', id, proposal, before, after, status: 'open', ...newCards(path, before, after, s), ...(together && { together }) })
     const approved = together || await new Promise<boolean | 'all'>(resolve => {
       decide.current = resolve
@@ -324,7 +324,8 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
           break
         }
         const results = []
-        for (const call of calls) {
+        for (const [i, call] of calls.entries()) {
+          if (i >= 25) { results.push({ id: call.id, text: 'Too many tool calls at once.', failed: true }); continue }
           try {
             results.push({ id: call.id, text: stop.signal.aborted ? 'The user stopped before this ran.' : await useTool(call, stop.signal) })
             if (call.name === 'propose_cards') step = 0

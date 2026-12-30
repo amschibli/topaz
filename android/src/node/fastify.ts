@@ -100,7 +100,7 @@ function api(scope: Scope) {
 export type FastifyInstance = ReturnType<typeof api>
 
 function cookiesOf(header = ''): Record<string, string> {
-  const out: Record<string, string> = {}
+  const out: Record<string, string> = Object.create(null) as Record<string, string>
   for (const part of header.split(/; */)) {
     const at = part.indexOf('=')
     if (at < 1) continue
@@ -147,15 +147,24 @@ async function parse(route: Route, req: FastifyRequest, data: Uint8Array | null 
 
 const NOTHING = Symbol('nothing sent')
 async function handle(root: Root, top: Scope, asked: Asked): Promise<Answer> {
-  const url = new URL(asked.url, 'http://localhost')
+  let url: URL
+  let path: string
+  try {
+    url = new URL(asked.url, 'http://localhost')
+    path = decodeURI(url.pathname)
+  } catch {
+    return { status: 400, headers: { 'content-type': 'application/json; charset=utf-8' }, body: (async function* () { yield Buffer.from('{"statusCode":400,"error":"Bad Request","message":"Invalid URL"}') })() }
+  }
   const headers: Headers = {}
   for (const [k, v] of Object.entries(asked.headers ?? {})) if (v !== undefined) headers[k.toLowerCase()] = [v].flat().join(', ')
-  const path = decodeURI(url.pathname)
   const route = root.routes.get(`${asked.method} ${path}`) ?? (asked.method === 'HEAD' ? root.routes.get(`GET ${path}`) : undefined)
   // One that does not fit any route still belongs to the part with its beginning.
   const scope = route?.scope ?? top
   const ended: (() => void)[] = []
-  const raw = { on(name: string, fn: () => void) { if (name === 'close') ended.push(fn) } }
+  const over = () => { for (const fn of ended.splice(0)) fn() }
+  if (asked.signal?.aborted) over()
+  else asked.signal?.addEventListener('abort', over, { once: true })
+  const raw = { on(name: string, fn: () => void) { if (name === 'close') { if (asked.signal?.aborted) fn(); else ended.push(fn) } } }
   const query: Record<string, string> = Object.create(null) as Record<string, string>
   for (const [k, v] of url.searchParams) query[k] = v
   const req: FastifyRequest = { method: asked.method, url: asked.url, headers, query, params: {}, body: undefined, cookies: cookiesOf(headers.cookie), ip: asked.ip ?? '127.0.0.1', log: root.log, routeOptions: route ? { url: route.path } : {}, raw }
@@ -202,8 +211,6 @@ async function handle(root: Root, top: Scope, asked: Asked): Promise<Answer> {
   }
   for (const s of scopes) for (const hook of s.hooks.onSend) await hook(req, reply, payload)
 
-  const over = () => { for (const fn of ended.splice(0)) fn() }
-  asked.signal?.addEventListener('abort', over)
   const [type, body] = bodyOf(payload)
   if (type && !out['content-type']) out['content-type'] = type
   if (body instanceof Uint8Array) out['content-length'] ??= String(body.length)
@@ -214,7 +221,7 @@ async function handle(root: Root, top: Scope, asked: Asked): Promise<Answer> {
         if (asked.method === 'HEAD') return
         if (body instanceof Uint8Array) { if (body.length) yield body; return }
         for await (const piece of body) { if (asked.signal?.aborted) return; yield typeof piece === 'string' ? Buffer.from(piece) : piece as Uint8Array }
-      } finally { over() }
+      } finally { asked.signal?.removeEventListener('abort', over); over() }
     })(),
   }
 }

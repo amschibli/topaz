@@ -23,6 +23,15 @@ export function randomBytes(size: number): Buffer {
   for (let at = 0; at < size; at += 65_536) globalThis.crypto.getRandomValues(b.subarray(at, Math.min(size, at + 65_536)))
   return b
 }
+export function randomInt(max: number): number {
+  if (!Number.isInteger(max) || max <= 0 || max > 0xffffffff) throw new RangeError('Invalid range')
+  const limit = Math.floor(0x100000000 / max) * max
+  const buf = new Uint32Array(1)
+  for (;;) {
+    globalThis.crypto.getRandomValues(buf)
+    if (buf[0]! < limit) return buf[0]! % max
+  }
+}
 export const randomUUID = () => globalThis.crypto.randomUUID()
 
 function digester(h: { update(d: Uint8Array): unknown; digest(): Uint8Array }) {
@@ -44,7 +53,7 @@ export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 export function scrypt(password: Data, salt: Data, length: number, { N, r, p, maxmem }: { N: number; r: number; p: number; maxmem?: number }, done: (e: Error | null, key: Buffer) => void) {
-  scryptAsync(bytes(password), bytes(salt), { N, r, p, dkLen: length, maxmem: Math.max(maxmem ?? 0, 256 * N * r) }).then(k => done(null, Buffer.from(k)), (e: Error) => done(e, Buffer.alloc(0)))
+  scryptAsync(bytes(password), bytes(salt), { N, r, p, dkLen: length, maxmem: maxmem ?? 256 * N * r }).then(k => done(null, Buffer.from(k)), (e: Error) => done(e, Buffer.alloc(0)))
 }
 
 const TAG = 16
@@ -58,7 +67,11 @@ export function createCipheriv(name: string, key: Uint8Array, nonce: Uint8Array,
   const parts: Uint8Array[] = []
   let tag: Buffer | null = null
   return {
-    update(d: Data, _encoding?: string) { parts.push(Uint8Array.from(bytes(d))); return Buffer.alloc(0) },
+    update(d: Data, encoding?: string) {
+      if (encoding && encoding !== 'utf8' && encoding !== 'utf-8') throw new Error(`Unsupported encoding: ${encoding}`)
+      parts.push(Uint8Array.from(bytes(d)))
+      return Buffer.alloc(0)
+    },
     final() {
       const all = Buffer.from(cipherOf(name, key, nonce).encrypt(Buffer.concat(parts)))
       tag = all.subarray(all.length - TAG)

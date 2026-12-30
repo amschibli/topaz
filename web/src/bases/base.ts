@@ -114,7 +114,7 @@ function scopeOf(file: BaseFile, base: Base, now: Date): Scope {
       }
     },
     formula: name => {
-      const code = base.formulas[name]
+      const code = Object.hasOwn(base.formulas, name) ? base.formulas[name] : undefined
       if (code === undefined || busy.has(name)) throw new BaseProblem(code === undefined ? t`There is no formula “${name}”` : t`The formula “${name}” uses itself`)
       busy.add(name)
       try { return evaluate(parseExpression(code), s) } finally { busy.delete(name) }

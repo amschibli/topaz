@@ -133,7 +133,7 @@ export const PdfPage = memo(function PdfPage({ doc, number, width, shape, marks,
       </div>
       <div className="pdf-text" ref={text} />
       {links.map((l, i) => (l.url
-        ? <a key={i} className="pdf-link" href={l.url} target="_blank" rel="noopener noreferrer" title={l.url} aria-label={l.url} style={styleOf(l)} />
+        ? (/^(https?:|mailto:|tel:)/i.test(l.url) ? <a key={i} className="pdf-link" href={l.url} target="_blank" rel="noopener noreferrer" title={l.url} aria-label={l.url} style={styleOf(l)} /> : null)
         : <a key={i} className="pdf-link" href="#" aria-label={t`Link to another page`} style={styleOf(l)} onClick={e => { e.preventDefault(); onDest(l.dest) }} />))}
       {view && <MarkupLayer {...layer} number={number} view={view} pieces={pieces} />}
       {failed && <p className="error" role="alert">{t`This page cannot be shown.`}</p>}

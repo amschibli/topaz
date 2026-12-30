@@ -98,17 +98,17 @@ async function start() {
           let last = ''
           placeQuestion = r => {
             // The page may be zoomed.
-            const zoom = page.getZoomFactor(), [w = 0, h = 0] = window.getContentSize()
+            const zoom = Math.min(2, Math.max(0.5, page.getZoomFactor())), [w = 0, h = 0] = window.getContentSize()
             const at = r && { x: Math.round(r.x * zoom), y: Math.round(r.y * zoom), width: Math.round(r.width * zoom), height: Math.round(r.height * zoom) }
             // Never so small, or so far outside, that somebody could not see what they allow.
-            const seen = !!at && at.width >= 240 && at.height >= 120 && at.x >= 0 && at.y >= 0 && at.x + at.width <= w + 1 && at.y + at.height <= h + 1
+            const seen = !!at && !!r && r.width >= 240 && r.height >= 120 && at.width >= 240 && at.height >= 120 && at.x >= 0 && at.y >= 0 && at.x + at.width <= w + 1 && at.y + at.height <= h + 1
             if (at && seen) {
               view.webContents.setZoomFactor(zoom)
               view.setBounds(at)
               done(true)
             }
             view.setVisible(seen)
-            const now = JSON.stringify([seen, at?.x, at && at.y + at.height])
+            const now = JSON.stringify([seen, at?.x, at?.y, at?.width, at?.height, zoom])
             if (now !== last) view.webContents.send('moved')
             last = now
           }
@@ -133,7 +133,7 @@ async function start() {
       }
     }
     const answer = window && window.isVisible() && !window.isMinimized() ? await inChat(window) : null
-    if (answer || signal.aborted) return answer ?? 'no'
+    if (answer || signal.aborted || !window || window.isDestroyed()) return answer ?? 'no'
 
     // The chat is closed or another one is open.
     const area = (window ? screen.getDisplayMatching(window.getBounds()) : screen.getPrimaryDisplay()).workArea
@@ -153,7 +153,9 @@ async function start() {
         show(win.webContents, false, height => {
           if (win.isVisible()) return
           const high = Math.round(Math.min(Math.max(height, 180), most)), over = window?.getBounds() ?? area
-          win.setPosition(Math.max(area.x, Math.round(over.x + (over.width - width) / 2)), Math.max(area.y, Math.round(over.y + (over.height - high) / 2)))
+          const x = Math.min(area.x + area.width - width, Math.max(area.x, Math.round(over.x + (over.width - width) / 2)))
+          const y = Math.min(area.y + area.height - high, Math.max(area.y, Math.round(over.y + (over.height - high) / 2)))
+          win.setPosition(x, y)
           win.setContentSize(width, high)
           win.show()
         }),
@@ -164,7 +166,12 @@ async function start() {
     }
   }
   const user = store.firstUser() ?? await store.createUser(USER, randomBytes(32).toString('base64url'))
-  const origin = `http://127.0.0.1:${await listen()}`
+  let boundPort = 0
+  server.addHook('onRequest', async (req, reply) => {
+    if (boundPort && req.headers.host !== `127.0.0.1:${boundPort}`) return reply.code(403).send({ error: 'Not allowed' })
+  })
+  boundPort = await listen()
+  const origin = `http://127.0.0.1:${boundPort}`
 
   /**
    * The browser part keeps its copy of the notes under the address. So the port must stay the same, once there is one.
@@ -172,7 +179,13 @@ async function start() {
    */
   async function listen(): Promise<number> {
     const file = join(dataDir, 'desktop.json')
-    const known = existsSync(file) ? Number((JSON.parse(readFileSync(file, 'utf8')) as { port?: unknown }).port) : 0
+    let known = 0
+    if (existsSync(file)) {
+      try {
+        const p = Number((JSON.parse(readFileSync(file, 'utf8')) as { port?: unknown }).port)
+        if (Number.isInteger(p) && p >= 1024 && p <= 65535) known = p
+      } catch { /* ignore corrupted desktop.json and pick a fresh port */ }
+    }
     for (let port = known || FIRST_PORT; ; port++) {
       try { await server.listen({ host: '127.0.0.1', port }) } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE' && (e as NodeJS.ErrnoException).code !== 'EACCES') throw e
@@ -204,10 +217,13 @@ async function start() {
 
   // The page may use the microphone, notifications and the clipboard. Nobody else gets anything.
   const ALLOWED = new Set(['media', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'persistent-storage', 'speaker-selection'])
-  session.defaultSession.setPermissionCheckHandler((_contents, permission, from, details) => ALLOWED.has(permission) && isOwn(from) && details.mediaType !== 'video')
-  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer, details) => {
+  session.defaultSession.setPermissionCheckHandler((contents, permission, from, details) =>
+    contents === window?.webContents && details.isMainFrame && ALLOWED.has(permission) && isOwn(from) && details.mediaType !== 'video')
+  session.defaultSession.setPermissionRequestHandler((contents, permission, answer, details) => {
     const media = 'mediaTypes' in details ? details.mediaTypes ?? [] : []
-    if (!ALLOWED.has(permission) || !isOwn(details.requestingUrl) || media.includes('video')) return answer(false)
+    const secOrigin = 'securityOrigin' in details && typeof details.securityOrigin === 'string' ? details.securityOrigin : details.requestingUrl
+    if (contents !== window?.webContents || !details.isMainFrame || !ALLOWED.has(permission) || !isOwn(details.requestingUrl) || !isOwn(secOrigin)) return answer(false)
+    if (permission === 'media' && (!media.length || !media.every(m => m === 'audio'))) return answer(false)
     if (permission === 'media' && process.platform === 'darwin') return void systemPreferences.askForMediaAccess('microphone').then(answer, () => answer(false))
     answer(true)
   })
@@ -267,6 +283,7 @@ async function start() {
     // Without this, it could be cleaned up before anybody clicks on it.
     shown.add(n)
     n.on('close', () => shown.delete(n))
+    n.on('failed', () => shown.delete(n))
     n.on('click', () => {
       shown.delete(n)
       show()
@@ -348,6 +365,8 @@ async function start() {
     setTimeout(end, 5000)
     // What the page remembers, such as the widths of the side bars and the size of everything.
     session.defaultSession.flushStorageData()
+    // End open streams (e.g. AI responses) immediately so server.close() runs onClose and closes SQLite cleanly.
+    server.server.closeAllConnections?.()
     void Promise.allSettled([server.close(), session.defaultSession.cookies.flushStore()]).then(end)
   })
   await window.loadURL(origin + '/')

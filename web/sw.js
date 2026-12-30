@@ -44,11 +44,19 @@ async function shared(request) {
   try {
     const form = await request.formData()
     const cache = await caches.open('topaz-shared')
+    const existing = await cache.keys()
+    // Keep the shared inbox bounded so cross-site form posts cannot fill device storage.
+    if (existing.length > 40) for (const req of existing.slice(0, existing.length - 40)) await cache.delete(req)
     const id = '/shared/' + Date.now()
-    const text = Object.fromEntries(['title', 'text', 'url'].map(k => [k, String(form.get(k) ?? '')]))
+    const text = Object.fromEntries(['title', 'text', 'url'].map(k => [k, String(form.get(k) ?? '').slice(0, 100_000)]))
     if (Object.values(text).some(Boolean)) await cache.put(id + '-text', Response.json(text))
     let n = 0
-    for (const f of form.getAll('files')) if (f instanceof File) await cache.put(`${id}-${n++}`, new Response(f, { headers: { 'X-Name': encodeURIComponent(f.name), 'Content-Type': f.type || 'application/octet-stream' } }))
+    let bytes = 0
+    for (const f of form.getAll('files')) {
+      if (!(f instanceof File) || n >= 20 || f.size > 25 * 1024 * 1024 || bytes + f.size > 50 * 1024 * 1024) continue
+      bytes += f.size
+      await cache.put(`${id}-${n++}`, new Response(f, { headers: { 'X-Name': encodeURIComponent(f.name), 'Content-Type': f.type || 'application/octet-stream' } }))
+    }
     return Response.redirect('/?share', 303)
   } catch { return Response.redirect('/?share=failed', 303) }
 }

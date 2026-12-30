@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.ts'
 import { render } from '../cards/markdown.ts'
 import { toClipboard } from '../clipboard.ts'
+import { onForget } from '../forget.ts'
 import { propertyValues } from '../Fill.tsx'
 import { Html } from '../Html.tsx'
 import { t, translateMessage } from '../i18n.ts'
@@ -16,6 +17,7 @@ export interface Source { path: string | null; text: string; selection: string; 
 
 /** What was typed the last time for each tool. Only in memory, because it may be a password. */
 const typed = new Map<number, Record<string, string>>()
+onForget(() => typed.clear())
 
 /** Starts one of the user's tools and shows what it answers. Without `start`, the user chooses one first. */
 export function RunTool({ tools, start, source, onPlace, onTask, onNote, onSettings, onClose }: {

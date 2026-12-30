@@ -4,7 +4,7 @@
  * so nothing in a note or in the page can give the permission. In the auto mode, which the program asks about once in each chat,
  * Claude Code checks its changes and commands itself. Topaz still keeps the notes from before.
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { cp, rm } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { AiError } from './ai.ts'
@@ -68,10 +68,36 @@ export function inFolder(folder: string, path: string): string | null {
   return !rel || isAbsolute(rel) || rel.split(sep).some(p => p.startsWith('.')) ? null : rel.split(sep).join('/')
 }
 
+/** Rejects any path inside `folder` that traverses or targets a symlink on disk. */
+function noSymlinkIn(folder: string, rel: string): boolean {
+  let cur = folder
+  for (const part of rel.split('/')) {
+    cur = join(cur, part)
+    try {
+      if (lstatSync(cur).isSymbolicLink()) return false
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return true
+      return false
+    }
+  }
+  return true
+}
+
 /** Copies all notes before a command can touch them. The last five copies are kept. */
 async function copyNotes(folder: string, copies: string) {
-  const name = new Date().toISOString().slice(0, 19).replaceAll(':', '-')
-  await cp(folder, join(copies, name), { recursive: true, filter: from => from === folder || (!basename(from).startsWith('.') && (!/\.[^.\\/]+$/.test(from) || /\.md$/i.test(from))) })
+  const name = new Date().toISOString().replaceAll(':', '-').replace('.', '-')
+  await cp(folder, join(copies, name), {
+    recursive: true,
+    filter: from => {
+      if (from === folder) return true
+      if (basename(from).startsWith('.')) return false
+      try {
+        const s = lstatSync(from)
+        if (s.isSymbolicLink()) return false
+        return s.isDirectory() || (s.isFile() && /\.md$/i.test(from))
+      } catch { return false }
+    },
+  })
   for (const old of readdirSync(copies).sort().slice(0, -5)) await rm(join(copies, old), { recursive: true, force: true })
 }
 
@@ -98,29 +124,35 @@ export async function* askFull(o: FullOptions, question: string, signal: AbortSi
     if (tool === 'Bash') {
       const command = text(input.command)
       if (!command.trim() || command.length > MOST_TEXT || command.split('\n').length > MOST_LINES) return deny('This command is too long for the user to check. Write a script into a file first, and then run it.')
-      if (await o.approve({ kind: 'command', text: visible(command), about: visible(text(input.description)).slice(0, 300) }, signal) === 'no') return deny('The user did not allow this command.')
+      const description = text(input.description)
+      if (await o.approve({ kind: 'command', text: visible(command), about: visible(description).slice(0, 300) }, signal) === 'no') return deny('The user did not allow this command.')
       await (copied ??= copyNotes(o.folder, o.copies))
-      return { behavior: 'allow', updatedInput: input }
+      return { behavior: 'allow', updatedInput: { command, ...(description && { description }) } }
     }
     if (tool !== 'Write' && tool !== 'Edit') return deny('This is not possible here.')
-    const path = inFolder(root, text(input.file_path))
-    if (!path) return deny('Only files in the folder of the notes can be changed, and no hidden ones.')
+    const filePath = text(input.file_path)
+    const path = inFolder(root, filePath)
+    if (!path || !noSymlinkIn(o.folder, path)) return deny('Only files in the folder of the notes can be changed, and no hidden ones.')
+    const replaceAll = tool === 'Edit' && input.replace_all === true
     if (!allFiles) {
-      const all = visible(tool === 'Write' ? text(input.content) : `− ${text(input.old_string).replaceAll('\n', '\n− ')}\n+ ${text(input.new_string).replaceAll('\n', '\n+ ')}`)
+      const all = visible(tool === 'Write' ? text(input.content) : `${replaceAll ? '(replace all occurrences)\n' : ''}− ${text(input.old_string).replaceAll('\n', '\n− ')}\n+ ${text(input.new_string).replaceAll('\n', '\n+ ')}`)
       const answer = await o.approve({ kind: 'write', path: visible(path), text: all, ...(tool === 'Edit' && { edit: true as const }) }, signal)
       if (answer === 'no') return deny('The user did not allow this change.')
       if (answer === 'files') allFiles = true
     }
     if (!auto) keep(path)
-    return { behavior: 'allow', updatedInput: input }
+    const updatedInput = tool === 'Write'
+      ? { file_path: filePath, content: text(input.content) }
+      : { file_path: filePath, old_string: text(input.old_string), new_string: text(input.new_string), ...(replaceAll && { replace_all: true }) }
+    return { behavior: 'allow', updatedInput }
   }
-  const keep = (path: string) => { if (/\.md$/i.test(path)) { try { o.onNote(path, readFileSync(join(o.folder, path), 'utf8')) } catch { /* it is new */ } } }
+  const keep = (path: string) => { if (/\.md$/i.test(path) && noSymlinkIn(o.folder, path)) { try { o.onNote(path, readFileSync(join(o.folder, path), 'utf8')) } catch { /* it is new */ } } }
   /** In the auto mode nobody is asked, but the notes are kept all the same. */
   const before = async (tool: string, input: any): Promise<string | null> => {
     if (!root) return 'This is not possible here.'
     if (tool === 'Bash') { await (copied ??= copyNotes(o.folder, o.copies)); return null }
     const path = inFolder(root, text(input.file_path))
-    if (!path) return 'Only files in the folder of the notes can be changed, and no hidden ones.'
+    if (!path || !noSymlinkIn(o.folder, path)) return 'Only files in the folder of the notes can be changed, and no hidden ones.'
     keep(path)
     return null
   }
@@ -181,7 +213,7 @@ export async function* askFull(o: FullOptions, question: string, signal: AbortSi
       throw problem(kind, said, o.model)
     }
     if (result.stop_reason === 'refusal') throw new AiError('The AI declined to answer this')
-    if (session && auto) allowed.add(session)
+    if (session && auto) { if (allowed.size >= 100) allowed.clear(); allowed.add(session) }
     if (session) yield { session }
   } finally {
     running = false

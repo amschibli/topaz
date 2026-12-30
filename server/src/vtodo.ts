@@ -31,7 +31,7 @@ function parts(ics: string): { before: string[]; todo: Line[]; after: string[] }
   return { before: lines.slice(0, start + 1), todo, after: lines.slice(end) }
 }
 const unescape = (s: string) => s.replace(/\\([nN\\,;])/g, (_, c: string) => (c.toLowerCase() === 'n' ? '\n' : c))
-const escape = (s: string) => s.replace(/[\\,;]/g, '\\$&').replace(/\r?\n/g, '\\n')
+const escape = (s: string) => s.replace(/[\\,;]/g, '\\$&').replace(/\r\n|\r|\n/g, '\\n')
 const DAY_MS = 86_400_000
 const dashed = (s: string) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`
 const bare = (day: string) => day.replaceAll('-', '')
@@ -118,6 +118,7 @@ export function changeTodo(ics: string, c: TodoChange, tz: string, now = new Dat
 }
 
 export function newTodo(uid: string, t: { title: string; due: string | null; priority: number; note?: string }, now = new Date()): string {
-  const empty = join(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Topaz//EN', 'BEGIN:VTODO', `UID:${uid}`, `CREATED:${stamp(now)}`, 'STATUS:NEEDS-ACTION', ...(t.note ? [`DESCRIPTION:${escape(t.note)}`] : []), 'END:VTODO', 'END:VCALENDAR'])
-  return changeTodo(empty, { title: t.title, due: t.due, priority: t.priority }, 'UTC', now)!.replace('SEQUENCE:1', 'SEQUENCE:0')
+  const safeUid = uid.replace(/[\r\n\x00-\x1f]/g, '')
+  const empty = join(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Topaz//EN', 'BEGIN:VTODO', `UID:${safeUid}`, `CREATED:${stamp(now)}`, 'STATUS:NEEDS-ACTION', ...(t.note ? [`DESCRIPTION:${escape(t.note)}`] : []), 'END:VTODO', 'END:VCALENDAR'])
+  return changeTodo(empty, { title: t.title, due: t.due, priority: t.priority }, 'UTC', now)!.replace(/\r\nSEQUENCE:1\r\n/, '\r\nSEQUENCE:0\r\n')
 }

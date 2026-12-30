@@ -75,8 +75,8 @@ export async function tryPlace(place: DavConfig) {
   }
   const probe = `topaz-test-${Date.now()}`
   await own.write(probe, Buffer.from('ok'), null)
-  const back = (await own.readBinary(probe)).toString()
-  await own.removeFolder(probe)
+  let back = ''
+  try { back = (await own.readBinary(probe)).toString() } finally { await own.removeFolder(probe).catch(() => {}) }
   if (back !== 'ok') throw new OffsiteError('What was written there could not be read back')
 }
 
@@ -99,7 +99,7 @@ export async function sendCopy(o: Omit<Offsite, 'form'>, dir: string, files: Rec
     }
     async function* back() { for (const n of sent) for await (const c of (await dav.stream(n)).body as unknown as AsyncIterable<Uint8Array>) yield c }
     const read = createHash('sha256')
-    try { for await (const c of unlock(back(), o.passphrase)) read.update(c) } catch (e) { throw e instanceof DavError ? e : new OffsiteError('The encrypted copy could not be read back') }
+    try { for await (const c of unlock(back(), o.passphrase, 17)) read.update(c) } catch (e) { throw e instanceof DavError ? e : new OffsiteError('The encrypted copy could not be read back') }
     if (sent.length !== names.length || read.digest('hex') !== plain.digest('hex')) throw new OffsiteError('The encrypted copy could not be read back')
   } catch (e) {
     for (const n of sent) await dav.removeFolder(n).catch(() => {})

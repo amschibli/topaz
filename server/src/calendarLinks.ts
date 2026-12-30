@@ -4,6 +4,7 @@
  */
 import { createHash } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
+import { request as httpsRequest } from 'node:https'
 import { BlockList, isIP } from 'node:net'
 import { CalendarError, checkName, type EventFile } from './caldav.ts'
 import type { Loaded } from './calendarAccounts.ts'
@@ -32,11 +33,17 @@ export function linkUrl(typed: string): URL {
 
 const inside = new BlockList()
 for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]] as const) inside.addSubnet(net, bits, 'ipv4')
-for (const [net, bits] of [['::', 127], ['64:ff9b::', 96], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]] as const) inside.addSubnet(net, bits, 'ipv6')
+for (const [net, bits] of [['::', 96], ['::ffff:0:0:0', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]] as const) inside.addSubnet(net, bits, 'ipv6')
 /** Whether an address belongs to this computer or its own network. */
 export const isInside = (address: string) => {
   const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1]
-  return v4 ? inside.check(v4, 'ipv4') : isIP(address) === 0 || inside.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4')
+  if (v4) return inside.check(v4, 'ipv4')
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(address)
+  if (hex) {
+    const [hi, lo] = [parseInt(hex[1]!, 16), parseInt(hex[2]!, 16)]
+    return inside.check(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`, 'ipv4')
+  }
+  return isIP(address) === 0 || inside.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4')
 }
 /** Links often lead to another address. The owner of a link must not be able to send Topaz to the devices next to it that way. */
 async function mayFollow(from: URL, to: URL): Promise<boolean> {
@@ -45,30 +52,66 @@ async function mayFollow(from: URL, to: URL): Promise<boolean> {
   try { return (await lookup(to.hostname.replace(/^\[|\]$/g, ''), { all: true })).every(a => !isInside(a.address)) } catch { return false }
 }
 
+/** Fetches a cross-origin HTTPS redirect while validating the resolved IP at connect time (defeating DNS rebinding). */
+function fetchOutsideHttps(url: URL, signal: AbortSignal): Promise<{ status: number; location: string | null; body: AsyncIterable<Uint8Array>; cancel: () => void }> {
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(url, {
+      method: 'GET',
+      signal,
+      headers: { Accept: 'text/calendar, */*;q=0.5' },
+      lookup: (host, opts, cb) => {
+        void lookup(host, { all: true }).then(list => {
+          const first = list[0]
+          if (!first || list.some(a => isInside(a.address))) return cb(new CalendarError('The link leads to an address that is not allowed'), '', 4)
+          if (opts && typeof opts === 'object' && opts.all) (cb as unknown as (e: null, a: typeof list) => void)(null, list)
+          else cb(null, first.address, first.family)
+        }, e => cb(e as NodeJS.ErrnoException, '', 4))
+      },
+    }, res => {
+      const loc = res.headers.location
+      resolve({ status: res.statusCode ?? 0, location: Array.isArray(loc) ? loc[0] ?? null : loc ?? null, body: res, cancel: () => res.destroy() })
+    })
+    req.on('error', reject)
+    req.end()
+  })
+}
+
 async function load(link: URL, only: string | undefined): Promise<string> {
   const signal = AbortSignal.timeout(TIMEOUT)
   let at = link
+  let crossOrigin = false
   try {
     for (let i = 0; i < 5; i++) {
       if (only && at.origin !== only) throw new CalendarError('Development mode only uses the made-up school calendar')
-      const res = await fetch(at, { redirect: 'manual', signal, headers: { Accept: 'text/calendar, */*;q=0.5' } })
-      if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
-        await res.body?.cancel()
-        const next = new URL(res.headers.get('location')!, at)
+      let status: number
+      let location: string | null
+      let body: AsyncIterable<Uint8Array>
+      let cancel: () => Promise<void> | void
+      if (crossOrigin) {
+        const r = await fetchOutsideHttps(at, signal)
+        status = r.status; location = r.location; body = r.body; cancel = r.cancel
+      } else {
+        const res = await fetch(at, { redirect: 'manual', signal, headers: { Accept: 'text/calendar, */*;q=0.5' } })
+        status = res.status; location = res.headers.get('location'); body = res.body ?? []; cancel = () => res.body?.cancel()
+      }
+      if (status >= 300 && status < 400 && location) {
+        await cancel()
+        const next = new URL(location, at)
         if (!await mayFollow(at, next)) throw new CalendarError('The link leads to an address that is not allowed')
+        if (next.origin !== link.origin) crossOrigin = true
         at = next
         continue
       }
-      if (!res.ok) {
-        await res.body?.cancel()
-        throw new CalendarError(res.status === 401 || res.status === 403 || res.status === 404 || res.status === 410 ? 'This link does not work, or no longer. Publish the calendar again and copy the new link' : 'The server of the link reported a problem. Try again later')
+      if (status < 200 || status >= 300) {
+        await cancel()
+        throw new CalendarError(status === 401 || status === 403 || status === 404 || status === 410 ? 'This link does not work, or no longer. Publish the calendar again and copy the new link' : 'The server of the link reported a problem. Try again later')
       }
       let size = 0
       let text = ''
       const decoder = new TextDecoder()
-      for await (const part of res.body ?? []) {
+      for await (const part of body) {
         size += part.length
-        if (size > MAX) throw new CalendarError('This calendar is too large')
+        if (size > MAX) { await cancel(); throw new CalendarError('This calendar is too large') }
         text += decoder.decode(part, { stream: true })
       }
       return text + decoder.decode()
@@ -161,14 +204,20 @@ export class CalendarLinks {
   async look(typed: string): Promise<{ url: string; name: string }> {
     const url = linkUrl(typed)
     const feed = readFeed(await load(url, this.#only))
+    this.#trim()
     this.#kept.set(url.href, { at: Date.now(), feed, error: false, loading: null })
     return { url: url.href, name: feed.name }
   }
   forget(url: string) { this.#kept.delete(url) }
+  #trim() {
+    const now = Date.now()
+    for (const [u, k] of this.#kept) if (!k.loading && now - k.at > 6 * FRESH_MS) this.#kept.delete(u)
+    while (this.#kept.size >= 200) this.#kept.delete(this.#kept.keys().next().value!)
+  }
 
   async #feed(url: string): Promise<{ feed: Feed | null; error: boolean }> {
     let k = this.#kept.get(url)
-    if (!k) this.#kept.set(url, (k = { at: 0, feed: null, error: false, loading: null }))
+    if (!k) { this.#trim(); this.#kept.set(url, (k = { at: 0, feed: null, error: false, loading: null })) }
     if (Date.now() - k.at >= (k.error ? RETRY_MS : FRESH_MS)) {
       const mine = k
       mine.loading ??= load(new URL(url), this.#only).then(readFeed).then(feed => { mine.feed = feed; mine.error = false }, () => { mine.error = true }).finally(() => { mine.at = Date.now(); mine.loading = null })

@@ -76,7 +76,7 @@ export async function readMail(uid: number, source: Buffer, cut: boolean): Promi
     text: text ? text.slice(0, MAX_TEXT) : null, html: !text && m.html ? m.html.slice(0, 2 * MAX_TEXT) : null, cut,
     // Pictures that belong to the design of the mail are mostly logos.
     files: cut ? [] : m.attachments.filter(a => !(a.related && a.mimeType.startsWith('image/')) && typeof a.content !== 'string').slice(0, 30)
-      .map((a, i) => ({ name: one(a.filename, 150).replace(/[/\\:*?"<>|]/g, '-') || `file ${i + 1}`, type: one(a.mimeType, 100), data: Buffer.from(a.content as ArrayBuffer) })),
+      .map((a, i) => ({ name: one(a.filename, 150).replace(/[/\\:*?"<>|]/g, '-').replace(/^\.+/, '') || `file ${i + 1}`, type: one(a.mimeType, 100), data: Buffer.from(a.content as ArrayBuffer) })),
   }
 }
 

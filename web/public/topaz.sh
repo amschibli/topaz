@@ -75,8 +75,7 @@ case $command in
     case $token in *[!A-Za-z0-9_-]*) fail "this is not an access token";; tpz_*) ;; *) fail "this is not an access token";; esac
     mkdir -p "$(dirname "$config")"
     old=$config
-    config=$config.new
-    rm -f "$config"
+    config=$(umask 077; mktemp "$(dirname "$old")/.topaz.XXXXXX")
     (umask 077; printf '# server: %s\nheader = "Authorization: Bearer %s"\n' "$url" "$token" > "$config")
     if (call GET /); then mv "$config" "$old"; else rm -f "$config"; exit 1; fi;;
   status) call GET /;;

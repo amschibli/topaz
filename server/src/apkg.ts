@@ -74,9 +74,9 @@ export function protobuf(buf: Uint8Array): Map<number, (Uint8Array | number)[]> 
     let value: Uint8Array | number
     switch (tag % 8) {
       case 0: value = varint(); break
-      case 1: value = buf.subarray(i, (i += 8)); break
-      case 2: { const n = varint(); value = buf.subarray(i, (i += n)); break }
-      case 5: value = buf.subarray(i, (i += 4)); break
+      case 1: if (i + 8 > buf.length) throw new ApkgError('This Anki file is damaged'); value = buf.subarray(i, (i += 8)); break
+      case 2: { const n = varint(); if (n < 0 || i + n > buf.length) throw new ApkgError('This Anki file is damaged'); value = buf.subarray(i, (i += n)); break }
+      case 5: if (i + 4 > buf.length) throw new ApkgError('This Anki file is damaged'); value = buf.subarray(i, (i += 4)); break
       default: throw new ApkgError('This Anki file is damaged')
     }
     const list = out.get(field)
@@ -92,9 +92,11 @@ interface NoteType { cloze: boolean; fields: string[]; templates: { ord: number;
 function dropAnkiSortOrder(path: string) {
   const sql = new DatabaseSync(path)
   try {
+    sql.exec('PRAGMA trusted_schema = OFF')
+    if (!sql.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND sql LIKE '%COLLATE unicase%' LIMIT 1").get()) return
     // Newer Node versions protect the schema by default.
     ;(sql as { enableDefensive?: (on: boolean) => void }).enableDefensive?.(false)
-    sql.exec("PRAGMA writable_schema = ON; UPDATE sqlite_schema SET sql = replace(sql, 'COLLATE unicase', '') WHERE sql LIKE '%COLLATE unicase%'")
+    sql.exec("PRAGMA writable_schema = ON; UPDATE sqlite_schema SET sql = replace(sql, 'COLLATE unicase', '') WHERE type = 'table' AND sql LIKE '%COLLATE unicase%'")
   } finally { sql.close() }
 }
 
@@ -158,6 +160,7 @@ export function readApkg(file: Uint8Array): Apkg {
     try { db = zstdDecompressSync(packed, { maxOutputLength: MAX_DB }) } catch { throw new ApkgError('This Anki file is damaged or too large') }
   }
   if (!db) throw new ApkgError('This file contains no Anki deck')
+  if (db.length > MAX_DB) throw new ApkgError('This deck is too large')
   const index = mediaIndex(files.media, !!packed)
   const notes = readDatabase(db)
   return {
@@ -166,13 +169,14 @@ export function readApkg(file: Uint8Array): Apkg {
       let all = 0
       const count = (n: number) => { if ((all += n) > MAX_ALL) throw new ApkgError('This deck is too large') }
       // Mostly known before the first file is stored.
-      for (const n of names) count(sizes.get(index.get(n)!) ?? 0)
+      for (const n of names) { const e = index.get(n); if (e !== undefined) count(sizes.get(e) ?? 0) }
       all = 0
       for (let i = 0; i < names.length;) {
         const batch = new Map<string, string>()
         // As many as fit into a part of the memory, at least one.
         for (let bytes = 0; i < names.length && batch.size < 20; i++) {
-          const entry = index.get(names[i]!)!
+          const entry = index.get(names[i]!)
+          if (entry === undefined) continue
           const size = sizes.get(entry) ?? 0
           if (size > MAX_MEDIA) continue
           if (batch.size && bytes + size > MAX_MEDIA) break
@@ -183,6 +187,7 @@ export function readApkg(file: Uint8Array): Apkg {
         for (const [entry, data] of Object.entries(found)) {
           let plain = data
           if (packed) try { plain = zstdDecompressSync(data, { maxOutputLength: MAX_MEDIA }) } catch { continue }
+          if (plain.length > MAX_MEDIA) continue
           count(plain.length)
           yield { name: batch.get(entry)!, data: plain }
         }
@@ -195,13 +200,20 @@ function readDatabase(db: Uint8Array): ImportedNote[] {
   return withTemp(dir => {
     const path = join(dir, 'collection.db')
     writeFileSync(path, db)
+    // Validate tables/views/generated columns strictly read-only before touching sqlite_schema.
+    const check = new DatabaseSync(path, { readOnly: true })
+    try {
+      check.exec('PRAGMA trusted_schema = OFF')
+      // Anki has nothing but plain tables. A view or a calculated column could go on forever, and the whole server with it.
+      const odd = (t: { name: string; type: string }) => t.type !== 'table' || check.prepare('SELECT 1 FROM pragma_table_xinfo(?) WHERE hidden > 1').get(t.name)
+      if ((check.prepare("SELECT name, type FROM pragma_table_list WHERE schema = 'main'").all() as { name: string; type: string }[]).some(odd)) throw new ApkgError('This Anki file could not be read')
+    } catch (e) {
+      throw e instanceof ApkgError ? e : new ApkgError('This Anki file could not be read')
+    } finally { check.close() }
     try { dropAnkiSortOrder(path) } catch { throw new ApkgError('This Anki file could not be read') }
     const sql = new DatabaseSync(path, { readOnly: true })
     try {
       sql.exec('PRAGMA trusted_schema = OFF')
-      // Anki has nothing but plain tables. A view or a calculated column could go on forever, and the whole server with it.
-      const odd = (t: { name: string; type: string }) => t.type !== 'table' || sql.prepare('SELECT 1 FROM pragma_table_xinfo(?) WHERE hidden > 1').get(t.name)
-      if ((sql.prepare("SELECT name, type FROM pragma_table_list WHERE schema = 'main'").all() as { name: string; type: string }[]).some(odd)) throw new ApkgError('This Anki file could not be read')
       return readCollection(sql)
     } catch (e) {
       throw e instanceof ApkgError ? e : new ApkgError('This Anki file could not be read')
@@ -359,32 +371,33 @@ export function writeApkg(notes: ExportNote[], media: MediaFile[] = [], now = ne
   return withTemp(dir => {
     const path = join(dir, 'collection.anki2')
     const sql = new DatabaseSync(path)
-    sql.exec(SCHEMA)
-    sql.exec('BEGIN')
-    sql.prepare('INSERT INTO col VALUES (1, ?, ?, ?, 11, 0, 0, 0, ?, ?, ?, ?, ?)').run(
-      crt, now.getTime(), now.getTime(), JSON.stringify(conf),
-      JSON.stringify(Object.fromEntries(Object.values(models).map(m => [m.id, m]))),
-      JSON.stringify({ 1: deck(1, 'Default'), ...Object.fromEntries([...deckIds].map(([name, id]) => [id, deck(id, name)])) }),
-      JSON.stringify(dconf), '{}')
-    const addNote = sql.prepare("INSERT INTO notes VALUES (?, ?, ?, ?, -1, '', ?, ?, ?, 0, '')")
-    const addCard = sql.prepare("INSERT INTO cards VALUES (?, ?, ?, ?, ?, -1, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, '')")
-    let id = now.getTime()
-    notes.forEach((n, position) => {
-      const nid = id++
-      const plain = n.front.replace(/<[^>]*>/g, '')
-      // This must stay as it is: with another text, Anki would take every card for a new one.
-      addNote.run(nid, sha1('topaz ' + n.id).toString('base64url').slice(0, 12), models[n.kind].id, secs,
-        // This character separates fields, so it must not appear inside one.
-        [n.front, n.back].map(f => f.replaceAll('\x1f', ' ')).join('\x1f'), plain, sha1(plain).readUInt32BE(0))
-      for (let ord = 0; ord < (n.kind === 'cloze' ? n.schedules.length : n.kind === 'reversed' ? 2 : 1); ord++) {
-        const s = n.schedules[ord]
-        const due = s ? Math.round((Date.parse(s.due) / 1000 - crt) / DAY) : position + 1
-        addCard.run(id++, nid, deckIds.get(n.deck)!, ord, secs, s ? 2 : 0, s ? 2 : 0, due,
-          s ? Math.max(1, Math.round(s.interval)) : 0, s ? s.ease * 10 : 0, s ? 1 : 0)
-      }
-    })
-    sql.exec('COMMIT')
-    sql.close()
+    try {
+      sql.exec(SCHEMA)
+      sql.exec('BEGIN')
+      sql.prepare('INSERT INTO col VALUES (1, ?, ?, ?, 11, 0, 0, 0, ?, ?, ?, ?, ?)').run(
+        crt, now.getTime(), now.getTime(), JSON.stringify(conf),
+        JSON.stringify(Object.fromEntries(Object.values(models).map(m => [m.id, m]))),
+        JSON.stringify({ 1: deck(1, 'Default'), ...Object.fromEntries([...deckIds].map(([name, id]) => [id, deck(id, name)])) }),
+        JSON.stringify(dconf), '{}')
+      const addNote = sql.prepare("INSERT INTO notes VALUES (?, ?, ?, ?, -1, '', ?, ?, ?, 0, '')")
+      const addCard = sql.prepare("INSERT INTO cards VALUES (?, ?, ?, ?, ?, -1, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, '')")
+      let id = now.getTime()
+      notes.forEach((n, position) => {
+        const nid = id++
+        const plain = n.front.replace(/<[^>]*>/g, '')
+        // This must stay as it is: with another text, Anki would take every card for a new one.
+        addNote.run(nid, sha1('topaz ' + n.id).toString('base64url').slice(0, 12), models[n.kind].id, secs,
+          // This character separates fields, so it must not appear inside one.
+          [n.front, n.back].map(f => f.replaceAll('\x1f', ' ')).join('\x1f'), plain, sha1(plain).readUInt32BE(0))
+        for (let ord = 0; ord < (n.kind === 'cloze' ? n.schedules.length : n.kind === 'reversed' ? 2 : 1); ord++) {
+          const s = n.schedules[ord]
+          const due = s ? Math.round((Date.parse(s.due) / 1000 - crt) / DAY) : position + 1
+          addCard.run(id++, nid, deckIds.get(n.deck)!, ord, secs, s ? 2 : 0, s ? 2 : 0, due,
+            s ? Math.max(1, Math.round(s.interval)) : 0, s ? s.ease * 10 : 0, s ? 1 : 0)
+        }
+      })
+      sql.exec('COMMIT')
+    } finally { sql.close() }
     return zipSync({
       'collection.anki2': readFileSync(path),
       media: new TextEncoder().encode(JSON.stringify(Object.fromEntries(media.map((m, i) => [i, m.name])))),

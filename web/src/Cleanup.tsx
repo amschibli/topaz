@@ -62,12 +62,16 @@ export function Cleanup({ scratch, expiries, today, checks, onChecked, vault, te
           </li>
         )} />
         <Part title={t`Empty notes`} list={f.empty} row={p => note(p, <button className="danger" aria-label={t`Delete ${nameOf(p)}`} onClick={() => onDeleteNote(p)}>{t`Delete`}</button>)} />
-        <Part title={t`Unused files`} about={[t`Pictures, recordings, videos and documents whose name is in no note.`, f.canvas && t`You also have canvas files. Topaz does not look for names in them, so check those first.`].filter(Boolean).join(' ')} list={f.unused} row={p => (
-          <li key={p}>
-            <a href={vault.fileUrl(p)} target="_blank" rel="noopener noreferrer">{p.split('/').at(-1)} <small>{folderOf(p)}</small></a>
-            <button className="danger" aria-label={t`Delete ${p.split('/').at(-1)}`} onClick={() => onDeleteFile(p)}>{t`Delete`}</button>
-          </li>
-        )} />
+        <Part title={t`Unused files`} about={[t`Pictures, recordings, videos and documents whose name is in no note.`, f.canvas && t`You also have canvas files. Topaz does not look for names in them, so check those first.`].filter(Boolean).join(' ')} list={f.unused} row={p => {
+          const url = vault.fileUrl(p)
+          const download = url.startsWith('blob:') && /\.svg$/i.test(p) ? p.split('/').at(-1) : undefined
+          return (
+            <li key={p}>
+              <a href={url} download={download} target={download ? undefined : '_blank'} rel={download ? undefined : 'noopener noreferrer'}>{p.split('/').at(-1)} <small>{folderOf(p)}</small></a>
+              <button className="danger" aria-label={t`Delete ${p.split('/').at(-1)}`} onClick={() => onDeleteFile(p)}>{t`Delete`}</button>
+            </li>
+          )
+        }} />
         <Part title={t`Notes without links`} about={t`No other note links to them, and they link to none. Daily notes and templates are left out.`} list={f.alone} row={p => note(p)} />
       </div>
     </div>

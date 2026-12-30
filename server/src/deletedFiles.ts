@@ -36,8 +36,11 @@ export async function clearFiles(dav: WebDav, store: Store, [user, vault]: [numb
   if (!list.length) return
   const there = await waiting(dav)
   for (const f of list) {
-    const etag = there.get(f.place)?.etag
-    if (etag) await dav.remove(f.place, etag).catch(e => { if (!missing(e)) throw e })
+    const entry = there.get(f.place)
+    if (entry) {
+      if (!entry.etag) continue
+      await dav.remove(f.place, entry.etag).catch(e => { if (!missing(e)) throw e })
+    }
     store.forgetDeletedFile(user, f.id)
   }
 }

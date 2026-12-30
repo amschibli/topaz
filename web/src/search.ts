@@ -1,4 +1,5 @@
 import { byName, flat, fold, insteadOf, placeIn, Words, wordsIn, type Mark } from './fuzzy.ts'
+import { onForget } from './forget.ts'
 import { nameOf } from './links.ts'
 import { aliasesOf, metaOf } from './meta.ts'
 
@@ -144,6 +145,7 @@ function fits(n: Text, filters: Filter[], o: SearchOptions, now: Date): boolean 
 const ownWords = new WeakMap<object, Set<string>>()
 /** Of the notes, and of the pictures and documents. */
 const vocabularies = new Map<string, { version: string; words: Words }>()
+onForget(() => { cache.clear(); vocabularies.clear() })
 function allWords(notes: Text[], { version, kind = '' }: SearchOptions): Words {
   const kept = version === undefined ? undefined : vocabularies.get(kind)
   if (kept && kept.version === version) return kept.words

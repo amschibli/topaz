@@ -1,4 +1,5 @@
 import { copyButton } from './clipboard.ts'
+import { onForget } from './forget.ts'
 import { t } from './i18n.ts'
 import { showBase } from './bases/showBase.ts'
 import { showInk } from './ink/show.ts'
@@ -26,6 +27,7 @@ const dark = () => { const { theme } = document.documentElement.dataset; return 
 /** Draws all diagrams again, in the colors of the theme. */
 export function redrawDiagrams() { for (const el of document.querySelectorAll<HTMLElement>('.diagram[data-source]')) void showDiagram(el, el.dataset.source!) }
 const diagrams = new Map<string, string>()
+onForget(() => diagrams.clear())
 let counter = 0
 // Mermaid can only draw one diagram at a time.
 let queue: Promise<unknown> = Promise.resolve()

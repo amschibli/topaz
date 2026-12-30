@@ -99,6 +99,7 @@ export class Backups {
   #keep: number
   #running: Promise<void> | null = null
   #sending: Promise<void> | null = null
+  #pendingSend = new Set<number>()
   #failed: { at: number; message: string } | null = null
   #onGood: (userId: number, at: number) => void
   /** `keep` is the number of days to keep, 0 for no backups at all. */
@@ -147,26 +148,34 @@ export class Backups {
   }
   /** Sends the newest backup to the places of these users. */
   send(users: number[], now = new Date()): Promise<void> {
+    for (const id of users) this.#pendingSend.add(id)
     return this.#sending ??= (async () => {
-      const [newest] = this.list()
+      if (this.#running) await this.#running.catch(() => {})
       let problem: unknown
-      for (const id of newest ? users : []) {
-        const o = this.#store.getOffsite(id)
-        if (!o) continue
-        // If it is the account with the notes, a new password for them counts here, too.
-        const vault = this.#store.getVault(id)
-        if (vault && vault.username === o.username && new URL(vault.baseUrl).origin === new URL(o.baseUrl).origin) o.password = vault.password
-        // With several accounts, nobody gets the passwords of the others.
-        const alone = this.#store.vaultUsers().length === 1
-        const files = Object.fromEntries(Object.entries(newest!.info.files).filter(([f]) => alone || f === `vault-${id}.zip`))
-        if (alone) files['README.txt'] = statSync(join(this.#dir, newest!.name, 'README.txt')).size
-        try {
-          const { name, bytes } = await sendCopy(o, join(this.#dir, newest!.name), files, now)
-          this.#store.setOffsiteState(id, { last: { at: newest!.info.at, bytes, name }, failed: null })
-        } catch (e) {
-          problem = e
-          const message = e instanceof OffsiteError || e instanceof DavError ? e.message : 'The encrypted copy could not be made'
-          this.#store.setOffsiteState(id, { last: o.last, failed: { at: now.getTime(), message } })
+      while (this.#pendingSend.size) {
+        const batch = [...this.#pendingSend]
+        this.#pendingSend.clear()
+        const [newest] = this.list()
+        if (!newest) break
+        for (const id of batch) {
+          const o = this.#store.getOffsite(id)
+          if (!o) continue
+          // If it is the account with the notes, a new password for them counts here, too.
+          const vault = this.#store.getVault(id)
+          if (vault && vault.username === o.username && new URL(vault.baseUrl).origin === new URL(o.baseUrl).origin) o.password = vault.password
+          // With several accounts, nobody gets the passwords or vaults of the others.
+          const alone = this.#store.users().length === 1 && Object.keys(newest.info.vaults).every(k => Number(k) === id)
+          const allowed = new Set(['topaz.db', 'secret.key', 'README.txt', `vault-${id}.zip`])
+          const files = Object.fromEntries(Object.entries(newest.info.files).filter(([f]) => (alone ? allowed.has(f) : f === `vault-${id}.zip`)))
+          if (alone) files['README.txt'] = statSync(join(this.#dir, newest.name, 'README.txt')).size
+          try {
+            const { name, bytes } = await sendCopy(o, join(this.#dir, newest.name), files, now)
+            this.#store.setOffsiteState(id, { last: { at: newest.info.at, bytes, name }, failed: null })
+          } catch (e) {
+            problem = e
+            const message = e instanceof OffsiteError || e instanceof DavError ? e.message : 'The encrypted copy could not be made'
+            this.#store.setOffsiteState(id, { last: o.last, failed: { at: now.getTime(), message } })
+          }
         }
       }
       if (problem) throw problem
@@ -208,7 +217,8 @@ export class Backups {
       try { checkCopy(work) } catch { throw new BackupError('The backup could not be read back') }
       const users = this.#users()
       for (const id of users) {
-        const dav = this.#store.openVault(id)!
+        const dav = this.#store.openVault(id)
+        if (!dav) continue
         const all = this.#store.getPreferences(id).backup !== 'notes'
         const files = (await listAll(dav)).filter(f => f.type === 'file' && (all || isNote(f)))
         const problem = zipProblem(files)
@@ -229,9 +239,16 @@ export class Backups {
       writeFileSync(join(work, 'info.json'), JSON.stringify(info), { mode: 0o600 })
       const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
       // A second one on the same day takes the place of the first, which stays until the new one is there.
+      const target = join(this.#dir, day)
       const before = join(this.#dir, 'unfinished-0')
-      if (existsSync(join(this.#dir, day))) renameSync(join(this.#dir, day), before)
-      renameSync(work, join(this.#dir, day))
+      const movedOld = existsSync(target)
+      if (movedOld) renameSync(target, before)
+      try {
+        renameSync(work, target)
+      } catch (e) {
+        if (movedOld && existsSync(before) && !existsSync(target)) try { renameSync(before, target) } catch { /* keep before for recovery */ }
+        throw e
+      }
       rmSync(before, { recursive: true, force: true })
       const old = readdirSync(this.#dir).filter(n => DAY.test(n)).sort().reverse().slice(this.#keep)
       for (const n of old) rmSync(join(this.#dir, n), { recursive: true })

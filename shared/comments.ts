@@ -73,7 +73,7 @@ export function withoutComments(text: string): string {
     } else {
       const html = m[0] === '<!--'
       const end = html ? find('-->', at) : find('%%', at)
-      const open = end < 0 && /(?:^|\n)[ >]*$/.test(text.slice(Math.max(0, m.index - 20), m.index))
+      const open = end < 0 && /(?:^|\n)[ \t>]*$/.test(text.slice(Math.max(0, m.index - 20), m.index))
       if (end < 0 && !open) continue
       out += text.slice(kept, m.index)
       kept = at = open ? text.length : end + (html ? 3 : 2)

@@ -11,46 +11,63 @@ const MINUTES_5 = 300_000
 export function passkeyOrigin(origin: string | undefined): { origin: string; rpID: string } {
   let u: URL | null = null
   try { u = new URL(origin ?? '') } catch { /* below */ }
-  if (!u || (u.protocol !== 'https:' && u.hostname !== 'localhost') || isIP(u.hostname.replace(/^\[|\]$/g, ''))) {
+  if (!u || (u.protocol !== 'https:' && !(u.protocol === 'http:' && u.hostname === 'localhost')) || isIP(u.hostname.replace(/^\[|\]$/g, ''))) {
     throw new PasskeyError('Passkeys need an address with HTTPS and a name, not an IP address')
   }
   return { origin: u.origin, rpID: u.hostname }
 }
 
+const MAX_PASSKEYS = 50
+
 export class Passkeys {
   #store: Store
-  /** Each question may be answered once. The value is the user who is adding a passkey, or 0 for a login. */
-  #open = new Map<string, { user: number; until: number }>()
+  /** Separate pools so unauthenticated login requests cannot evict registration challenges. */
+  #regOpen = new Map<string, { user: number; until: number }>()
+  #loginOpen = new Map<string, { until: number }>()
   constructor(store: Store) { this.#store = store }
 
-  #ask(challenge: string, user: number, now = Date.now()) {
-    for (const [c, x] of this.#open) if (x.until < now) this.#open.delete(c)
-    // Anyone can ask to log in, so old questions have to make room.
-    if (this.#open.size >= 1000) this.#open.delete(this.#open.keys().next().value!)
-    this.#open.set(challenge, { user, until: now + MINUTES_5 })
+  #askReg(challenge: string, user: number, now = Date.now()) {
+    for (const [c, x] of this.#regOpen) if (x.until < now) this.#regOpen.delete(c)
+    if (this.#regOpen.size >= 500) this.#regOpen.delete(this.#regOpen.keys().next().value!)
+    this.#regOpen.set(challenge, { user, until: now + MINUTES_5 })
   }
-  #take(challenge: string, user: number, now = Date.now()): boolean {
-    const x = this.#open.get(challenge)
+  #takeReg(challenge: string, user: number, now = Date.now()): boolean {
+    const x = this.#regOpen.get(challenge)
     if (!x || x.user !== user) return false
-    this.#open.delete(challenge)
+    this.#regOpen.delete(challenge)
+    return x.until >= now
+  }
+  #askLogin(challenge: string, now = Date.now()) {
+    for (const [c, x] of this.#loginOpen) if (x.until < now) this.#loginOpen.delete(c)
+    // Anyone can ask to log in, so old questions have to make room.
+    if (this.#loginOpen.size >= 1000) this.#loginOpen.delete(this.#loginOpen.keys().next().value!)
+    this.#loginOpen.set(challenge, { until: now + MINUTES_5 })
+  }
+  #takeLogin(challenge: string, now = Date.now()): boolean {
+    const x = this.#loginOpen.get(challenge)
+    if (!x) return false
+    this.#loginOpen.delete(challenge)
     return x.until >= now
   }
 
   async addOptions(user: User, from: string | undefined) {
     const { rpID } = passkeyOrigin(from)
+    const existing = this.#store.passkeys(user.id)
+    if (existing.length >= MAX_PASSKEYS) throw new PasskeyError('There are too many passkeys. Remove one first')
     const options = await generateRegistrationOptions({
       rpName: 'Topaz', rpID, userName: user.username, userID: this.#store.userHandle(user.id), attestationType: 'none',
-      excludeCredentials: this.#store.passkeys(user.id).filter(k => new URL(k.origin).hostname === rpID).map(k => ({ id: k.id, transports: k.transports })),
+      excludeCredentials: existing.filter(k => new URL(k.origin).hostname === rpID).map(k => ({ id: k.id, transports: k.transports })),
       // It takes the place of name and password, so the device has to know the user and ask for a fingerprint, face or PIN.
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
     })
-    this.#ask(options.challenge, user.id)
+    this.#askReg(options.challenge, user.id)
     return options
   }
   async add(user: User, from: string | undefined, name: string, response: unknown) {
     const { origin, rpID } = passkeyOrigin(from)
+    if (this.#store.passkeys(user.id).length >= MAX_PASSKEYS) throw new PasskeyError('There are too many passkeys. Remove one first')
     const result = await verifyRegistrationResponse({
-      response: response as RegistrationResponseJSON, expectedChallenge: c => this.#take(c, user.id), expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
+      response: response as RegistrationResponseJSON, expectedChallenge: c => this.#takeReg(c, user.id), expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
     }).catch(() => null)
     if (!result?.verified) throw new PasskeyError('The passkey could not be added. Try again')
     const { id, publicKey, counter, transports } = result.registrationInfo.credential
@@ -60,7 +77,7 @@ export class Passkeys {
 
   async loginOptions(from: string | undefined) {
     const options = await generateAuthenticationOptions({ rpID: passkeyOrigin(from).rpID, userVerification: 'required' })
-    this.#ask(options.challenge, 0)
+    this.#askLogin(options.challenge)
     return options
   }
   /** Who owns the passkey, or null if it was not accepted. */
@@ -69,7 +86,7 @@ export class Passkeys {
     const key = typeof response?.id === 'string' ? this.#store.passkey(response.id) : null
     if (!key) return null
     const result = await verifyAuthenticationResponse({
-      response: response!, expectedChallenge: c => this.#take(c, 0), expectedOrigin: key.origin, expectedRPID: new URL(key.origin).hostname, requireUserVerification: true,
+      response: response!, expectedChallenge: c => this.#takeLogin(c), expectedOrigin: key.origin, expectedRPID: new URL(key.origin).hostname, requireUserVerification: true,
       credential: { id: key.id, publicKey: key.publicKey, counter: key.counter, transports: key.transports },
     }).catch(() => null)
     if (!result?.verified) return null

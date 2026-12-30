@@ -70,22 +70,24 @@ export async function* lock(source: AsyncIterable<Uint8Array>, passphrase: strin
 }
 
 /** Throws if the passphrase is wrong, or if anything is missing, changed or in another order. */
-export async function* unlock(source: AsyncIterable<Uint8Array>, passphrase: string): AsyncGenerator<Buffer> {
+export async function* unlock(source: AsyncIterable<Uint8Array>, passphrase: string, maxWork = MAX_WORK): AsyncGenerator<Buffer> {
   const damaged = () => new AgeError('The locked file is damaged')
   const input = source[Symbol.asyncIterator]()
   let start = Buffer.alloc(0)
   let m: RegExpExecArray | null = null
   while (!m) {
     const { value, done } = await input.next()
-    if (done || start.length > 4096) throw damaged()
+    if (done || start.length + value.length > 4096) throw damaged()
     start = Buffer.concat([start, value])
-    m = /^(age-encryption\.org\/v1\n-> scrypt ([\w+/]{22}) (\d{1,2})\n([\w+/]{43})\n---) ([\w+/]{43})\n/.exec(start.toString('latin1'))
+    m = /^(age-encryption\.org\/v1\n-> scrypt ([A-Za-z0-9+/]{22}) (\d{1,2})\n([A-Za-z0-9+/]{43})\n---) ([A-Za-z0-9+/]{43})\n/.exec(start.toString('latin1'))
   }
   const [whole, head, salt, work, body, sum] = m as unknown as [string, string, string, string, string, string]
-  if (Number(work) < 1 || Number(work) > MAX_WORK) throw damaged()
+  if (Number(work) < 1 || Number(work) > maxWork) throw damaged()
+  const [saltBuf, bodyBuf, sumBuf] = [Buffer.from(salt, 'base64'), Buffer.from(body, 'base64'), Buffer.from(sum, 'base64')]
+  if (saltBuf.length !== 16 || bodyBuf.length !== 32 || sumBuf.length !== 32) throw damaged()
   let fileKey: Buffer
-  try { fileKey = unseal(await wrapKey(passphrase, Buffer.from(salt, 'base64'), Number(work)), Buffer.alloc(12), Buffer.from(body, 'base64')) } catch { throw new AgeError('The passphrase is wrong') }
-  if (!timingSafeEqual(mac(fileKey, head), Buffer.from(sum, 'base64'))) throw damaged()
+  try { fileKey = unseal(await wrapKey(passphrase, saltBuf, Number(work)), Buffer.alloc(12), bodyBuf) } catch { throw new AgeError('The passphrase is wrong') }
+  if (!timingSafeEqual(mac(fileKey, head), sumBuf)) throw damaged()
   async function* rest() {
     yield start.subarray(whole.length)
     for (;;) { const { value, done } = await input.next(); if (done) return; yield value }

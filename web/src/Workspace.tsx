@@ -471,7 +471,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     if (matchMedia('(pointer: coarse)').matches) view.current?.contentDOM.blur()
     inkTools.set({ on: true })
   }
-  useEffect(() => { void ink.recover(); const again = () => void ink.save(); addEventListener('online', again); return () => { removeEventListener('online', again); stopInk() } }, [ink, stopInk])
+  useEffect(() => { void ink.recover(); const again = () => void ink.save(); addEventListener('online', again); return () => { removeEventListener('online', again); ink.close(); stopInk() } }, [ink, stopInk])
   useEffect(() => { if (inkOn) return () => void ink.finish() }, [ink, inkOn, openPath])
 
   // ---- Drawings ----
@@ -616,7 +616,16 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       else if (isAttachment(target)) {
         const file = vault.findFile(target, source)
         if (file && isPage(file)) open(file, { place: readPlace(heading) ?? undefined }, how)
-        else if (file) window.open(inNextcloud && isEditable(file) ? nextcloudLink(file) : vault.fileUrl(file), '_blank', 'noopener')
+        else if (file) {
+          const url = inNextcloud && isEditable(file) ? nextcloudLink(file) : vault.fileUrl(file)
+          // Never navigate a top-level same-origin tab to an unsandboxed blob: SVG.
+          if (url.startsWith('blob:') && /\.svg$/i.test(file)) {
+            const a = document.createElement('a')
+            a.href = url
+            a.download = file.split('/').at(-1)!
+            a.click()
+          } else window.open(url, '_blank', 'noopener')
+        }
         else setNotice({ text: t`There is no file “${target}” in this vault.` })
       }
       else askNew(target)
@@ -725,7 +734,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     void vault.sync()
     const poll = () => { if (document.visibilityState === 'visible') void vault.sync() }
     const visibility = () => { if (document.visibilityState === 'hidden') { void vault.persist(); void vault.sync(false) } else { poll(); void settings.sync(); void syncReviews(dbName) } }
-    const unload = (e: BeforeUnloadEvent) => { if (vault.atRisk) { void vault.persist(); e.preventDefault() } }
+    const unload = (e: BeforeUnloadEvent) => { if (vault.atRisk || ink.waiting) { void vault.persist(); void ink.save(); e.preventDefault() } }
     const onHash = () => { const path = pathFromHash(); if (path && exists(path)) setTabs(o => visit(o, path)); setHashPath(path); setPdfPlace(placeFromHash()); setCards(cardsFromHash()); setGraph(graphFromHash()); setPage(pageFromHash()) }
     void settings.sync()
     void syncReviews(dbName)
@@ -733,7 +742,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     window.addEventListener('hashchange', onHash)
     window.addEventListener('beforeunload', unload)
     // The last time is for what the sync has changed. Otherwise the program would say that something is not saved.
-    if (desktop) beforeClosing(async () => { await vault.persist(); await vault.sync(false); await syncReviews(dbName); await vault.persist() })
+    if (desktop) beforeClosing(async () => { await ink.save(); await vault.persist(); await vault.sync(false); await syncReviews(dbName); await vault.persist() })
     document.addEventListener('visibilitychange', visibility)
     onUpdateReady(apply => setUpdateReady(() => apply))
     return () => {
@@ -754,16 +763,17 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     localStorage.setItem('topaz-details', on ? 'shown' : 'hidden')
   }, [])
   const logout = async () => {
+    await ink.save()
     await vault.sync(false)
     await syncReviews(dbName)
     await outbox.flush()
-    const n = vault.waiting + outbox.waiting + pending.count
+    const n = vault.waiting + outbox.waiting + pending.count + (ink.waiting ? 1 : 0)
     if (n && !confirm(n === 1 ? t`1 change is only on this device. Logging out deletes it. Log out anyway?` : t`${n} changes are only on this device. Logging out deletes them. Log out anyway?`)) return
     if (await recorder.unsaved(dbName) && !confirm(t`A recording is not saved yet and only on this device. Logging out deletes it. Log out anyway?`)) return
     try {
       await onLogout(async () => {
         history.replaceState(null, '', location.pathname)
-        const ends = [() => vault.close(), () => offlineFiles.erase(), () => meaning?.close(), () => texts.close(), () => pending.erase(), () => outbox.close(), forgetIssues, forgetOwnTools, () => forgetReviews(dbName)]
+        const ends = [() => ink.close(), () => vault.close(), () => offlineFiles.erase(), () => meaning?.close(), () => texts.close(), () => pending.erase(), () => outbox.close(), forgetIssues, forgetOwnTools, () => forgetReviews(dbName)]
         // One that fails, for example because the storage is full, must not keep the others from ending. None may take forever.
         await Promise.race([Promise.allSettled(ends.map(async end => { await end() })), new Promise(r => setTimeout(r, 5000))])
       })

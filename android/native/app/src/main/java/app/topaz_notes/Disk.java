@@ -50,7 +50,8 @@ final class Disk {
         T run() throws IOException, Problem;
     }
 
-    private static final Pattern INO = Pattern.compile("ino=(\\d+)");
+    private static final Pattern INO = Pattern.compile("ino=(-?\\d+)");
+    private static final int MAX_READ = 8 * 1024 * 1024;
     private final Path root;
 
     Disk(File root) throws IOException {
@@ -60,9 +61,22 @@ final class Disk {
 
     /** Never leaves the folder. The server has checked the path already. */
     Path at(String path) throws Problem {
-        if (path == null || path.startsWith("/") || path.indexOf('\0') >= 0) throw new Problem("EACCES", "This path is not allowed");
-        for (String part : path.split("/")) if (part.equals("..") || part.equals(".")) throw new Problem("EACCES", "This path is not allowed");
-        return path.isEmpty() ? root : root.resolve(path);
+        if (path == null || path.startsWith("/") || path.indexOf('\0') >= 0 || path.indexOf('\\') >= 0) throw new Problem("EACCES", "This path is not allowed");
+        Path cur = root;
+        if (!path.isEmpty()) {
+            for (String part : path.split("/")) {
+                if (part.isEmpty() || part.equals("..") || part.equals(".")) throw new Problem("EACCES", "This path is not allowed");
+                cur = cur.resolve(part);
+                if (Files.isSymbolicLink(cur)) throw new Problem("EACCES", "This path is not allowed");
+            }
+        }
+        return cur;
+    }
+
+    private Path nonRoot(String path) throws Problem {
+        Path p = at(path);
+        if (p.equals(root)) throw new Problem("EACCES", "This folder has to stay");
+        return p;
     }
 
     Entry stat(String path) throws Problem {
@@ -89,8 +103,9 @@ final class Disk {
     }
 
     byte[] read(String path, long from, int length) throws Problem {
+        if (from < 0 || length < 0 || length > MAX_READ) throw new Problem("EINVAL", "Invalid read bounds");
         return named(() -> {
-            Path p = at(path);
+            Path p = nonRoot(path);
             if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) throw new Problem("EISDIR", "This is a folder");
             try (FileChannel f = FileChannel.open(p, StandardOpenOption.READ)) {
                 long left = Math.max(0, Math.min(length, f.size() - from));
@@ -106,7 +121,8 @@ final class Disk {
     /** Adds to the end. With "create", the file must not be there yet. */
     void append(String path, byte[] data, boolean create) throws Problem {
         named(() -> {
-            try (FileChannel f = create ? FileChannel.open(at(path), StandardOpenOption.WRITE, StandardOpenOption.CREATE_NEW) : FileChannel.open(at(path), StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
+            Path p = nonRoot(path);
+            try (FileChannel f = create ? FileChannel.open(p, StandardOpenOption.WRITE, StandardOpenOption.CREATE_NEW) : FileChannel.open(p, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
                 ByteBuffer b = ByteBuffer.wrap(data);
                 while (b.hasRemaining()) f.write(b);
             }
@@ -126,12 +142,12 @@ final class Disk {
 
     /** Takes the place of what has this name, in one step. There is never a moment without a file. */
     void rename(String from, String to) throws Problem {
-        named(() -> Files.move(at(from), at(to), StandardCopyOption.ATOMIC_MOVE));
+        named(() -> Files.move(nonRoot(from), nonRoot(to), StandardCopyOption.ATOMIC_MOVE));
     }
 
     void unlink(String path) throws Problem {
         named(() -> {
-            Path p = at(path);
+            Path p = nonRoot(path);
             if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) throw new Problem("EISDIR", "This is a folder");
             Files.delete(p);
             return null;
@@ -139,14 +155,13 @@ final class Disk {
     }
 
     void mkdir(String path) throws Problem {
-        named(() -> Files.createDirectory(at(path)));
+        named(() -> Files.createDirectory(nonRoot(path)));
     }
 
     /** Only an empty one. */
     void rmdir(String path) throws Problem {
         named(() -> {
-            Path p = at(path);
-            if (p.equals(root)) throw new Problem("EACCES", "This folder has to stay");
+            Path p = nonRoot(path);
             if (!entry(p).dir) throw new Problem("ENOTDIR", "This is not a folder");
             Files.delete(p);
             return null;

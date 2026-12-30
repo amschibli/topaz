@@ -3,7 +3,7 @@ import { PIECE, theDisk, type Stat } from './disk.ts'
 import { createReadStream } from './fs.ts'
 import { normalize } from './path.ts'
 
-const withChecks = (s: Stat) => ({ ino: s.ino, mtimeMs: s.mtimeMs, size: s.size, isFile: () => s.file, isDirectory: () => s.dir })
+const withChecks = (s: Stat) => ({ ino: s.ino, mtimeMs: s.mtimeMs, size: s.size, isFile: () => s.file, isDirectory: () => s.dir, isSymbolicLink: () => false })
 export type FileHandle = Awaited<ReturnType<typeof open>>
 
 export const stat = async (path: string) => withChecks(await theDisk().stat(normalize(path)))
@@ -24,12 +24,22 @@ export async function rm(path: string, options?: { force?: boolean }) {
 
 export async function open(path: string, flags = 'r') {
   const p = normalize(path)
+  let opened: Stat | null = null
   if (flags === 'wx') await theDisk().append(p, new Uint8Array(), true)
   else if (flags !== 'r') throw new Error(`Files cannot be opened with "${flags}" here`)
-  else await theDisk().stat(p)
+  else opened = await theDisk().stat(p)
   return {
-    stat: () => stat(p),
+    async stat() { opened = await theDisk().stat(p); return withChecks(opened) },
     async readFile(): Promise<Buffer> {
+      // Retry if the file was atomically replaced mid-read so content always matches the latest stat().
+      for (let tries = 0; tries < 3; tries++) {
+        const before = opened ?? await theDisk().stat(p)
+        const pieces: Buffer[] = []
+        for await (const piece of createReadStream(p)) pieces.push(piece)
+        const after = await theDisk().stat(p)
+        if (before.ino === after.ino && before.mtimeMs === after.mtimeMs && before.size === after.size) return Buffer.concat(pieces)
+        opened = after
+      }
       const pieces: Buffer[] = []
       for await (const piece of createReadStream(p)) pieces.push(piece)
       return Buffer.concat(pieces)

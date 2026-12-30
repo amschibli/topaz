@@ -1,6 +1,6 @@
 /** What the security check of December 2026 found, so that it does not come back. */
 import { scryptSync } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +9,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readApkg } from '../src/apkg.ts'
 import { buildApp } from '../src/app.ts'
+import { mediaType } from '../src/attachments.ts'
+import { LocalVault } from '../src/localVault.ts'
 import { MockDav } from '../src/mock-dav.ts'
 import { Store } from '../src/store.ts'
 
@@ -68,9 +70,10 @@ afterEach(async () => { await ctx.app.close(); await mock.close(); rmSync(dir, {
 
 describe('without a login', () => {
   it('every address is closed that is not meant to be open', async () => {
-    const source = ['app.ts', 'shares.ts', 'accounts.ts', 'deletedFiles.ts'].map(f => readFileSync(join(import.meta.dirname, '../src', f), 'utf8')).join('\n')
+    const srcDir = join(import.meta.dirname, '../src')
+    const source = readdirSync(srcDir).filter(f => f.endsWith('.ts') && !/^(?:mock-|main|dev)/.test(f)).map(f => readFileSync(join(srcDir, f), 'utf8')).join('\n')
     const routes = [...source.matchAll(/app\.(get|post|put|patch|delete)(?:<.*>)?\('(\/api[^']*)'/g)].map(m => [m[1]!.toUpperCase(), m[2]!] as const)
-    expect(routes.length).toBeGreaterThan(60)
+    expect(routes.length).toBeGreaterThan(80)
     const open: string[] = []
     for (const [method, url] of routes) if ((await call(method as 'GET', url, method === 'GET' ? undefined : {}, {}, {})).status !== 401) open.push(url)
     expect([...new Set(open)].sort()).toEqual(['/api/invite', '/api/login', '/api/login/passkey', '/api/login/passkey/options', '/api/logout', '/api/session', '/api/setup', '/api/shared', '/api/shared/deck', '/api/shared/file'])
@@ -147,9 +150,26 @@ it('still knows passwords from before, and stores new ones with more work', asyn
 })
 
 it('leaves out names that lead out of the folder', async () => {
-  mock.spoil = (_path, body) => body.replace('</d:multistatus>', ['a%2F..%2F..%2Fevil.md', '..%2Fevil.md', 'a%2F%2Fb.md', 'a%2F.%2Fc.md'].map(name =>
+  mock.spoil = (_path, body) => body.replace('</d:multistatus>', ['a%2F..%2F..%2Fevil.md', '..%2Fevil.md', '..%5C..%5Cevil.md', 'a%2F%2Fb.md', 'a%2F.%2Fc.md'].map(name =>
     `<d:response><d:href>/remote.php/dav/files/demo/${name}</d:href><d:propstat><d:prop><d:getetag>"1"</d:getetag><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`).join('') + '</d:multistatus>')
   expect((await call('GET', '/api/tree')).body.map((e: { path: string }) => e.path)).toEqual(['Note.md'])
+})
+
+it('does not treat prototype names or extensionless names as inline media types', () => {
+  for (const name of ['constructor', 'foo.constructor', 'toString', 'svg', 'dir/png', 'mp4']) expect(mediaType(name), name).toBeNull()
+  expect(mediaType('photo.png')).toBe('image/png')
+})
+
+it('refuses symlinks in local vaults', async () => {
+  const outside = join(dir, 'outside.md')
+  writeFileSync(outside, 'secret')
+  const vaultDir = join(dir, 'local-vault')
+  LocalVault.create(vaultDir)
+  symlinkSync(outside, join(vaultDir, 'link.md'))
+  const local = new LocalVault('local://test/', vaultDir)
+  await expect(local.read('link.md')).rejects.toThrow(/does not allow/)
+  await expect(local.stream('link.md')).rejects.toThrow(/does not allow/)
+  await expect(local.write('link.md', 'x', null)).rejects.toThrow(/does not allow/)
 })
 
 describe('harmful Anki decks', () => {

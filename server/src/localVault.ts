@@ -57,6 +57,19 @@ export class LocalVault extends WebDav {
     if (parts.some(p => p === '' || p === '.' || p === '..') || /[\\\0]/.test(path) || (WINDOWS && parts.some(badOnWindows))) throw new DavError(403, 'The server does not allow this name')
     return join(this.#root, path)
   }
+  /** Rejects symlinks anywhere inside the vault folder so no operation can escape it. */
+  async #noLinks(path: string): Promise<string> {
+    const at = this.#at(path)
+    if (!path) return at
+    let cur = this.#root
+    for (const part of path.split('/')) {
+      cur = join(cur, part)
+      const s = await lstat(cur).catch(e => { if (codeOf(e) === 'ENOENT') return null; throw e })
+      if (!s) break
+      if (s.isSymbolicLink()) throw new DavError(403, 'The server does not allow this name')
+    }
+    return at
+  }
   async #do<T>(run: () => Promise<T>): Promise<T> {
     try { return await run() } catch (e) {
       const code = codeOf(e)
@@ -85,10 +98,10 @@ export class LocalVault extends WebDav {
 
   override look(folder: string, depth: 0 | 1): Promise<Listing> {
     return this.#do(async () => {
-      const at = this.#at(folder)
+      const at = await this.#noLinks(folder)
       const self = { etag: null, deep: false }
       if (depth === 0) {
-        if (!(await stat(at)).isDirectory()) throw new DavError(409, 'That is not a folder')
+        if (!(await lstat(at)).isDirectory()) throw new DavError(409, 'That is not a folder')
         return { self, items: [] }
       }
       const items = await Promise.all((await readdir(at, { withFileTypes: true })).map(async (d): Promise<Item | null> => {
@@ -97,8 +110,8 @@ export class LocalVault extends WebDav {
         // Links could lead out of the folder.
         if (!d.isFile()) return null
         // It may have been deleted since the list was made.
-        const s = await stat(join(at, d.name)).catch(e => { if (codeOf(e) === 'ENOENT') return null; throw e })
-        return s && { deep: false, entry: { path, type: 'file', etag: etagOf(s), size: s.size, modified: Math.round(s.mtimeMs) } }
+        const s = await lstat(join(at, d.name)).catch(e => { if (codeOf(e) === 'ENOENT') return null; throw e })
+        return s && s.isFile() ? { deep: false, entry: { path, type: 'file', etag: etagOf(s), size: s.size, modified: Math.round(s.mtimeMs) } } : null
       }))
       return { self, items: items.filter(i => i !== null) }
     })
@@ -106,17 +119,20 @@ export class LocalVault extends WebDav {
 
   override read(path: string): Promise<RemoteFile> {
     return this.#do(async () => {
-      const file = await open(this.#at(path))
+      const at = await this.#noLinks(path)
+      if (!(await lstat(at)).isFile()) throw new DavError(409, 'That is not a file')
+      const file = await open(at)
       try {
         const s = await file.stat()
+        if (!s.isFile()) throw new DavError(409, 'That is not a file')
         return { content: textOf(await file.readFile()), etag: etagOf(s) }
       } finally { await file.close() }
     })
   }
   override stream(path: string): Promise<Response> {
     return this.#do(async () => {
-      const at = this.#at(path)
-      const s = await stat(at)
+      const at = await this.#noLinks(path)
+      const s = await lstat(at)
       if (!s.isFile()) throw new DavError(409, 'That is not a file')
       return new Response(Readable.toWeb(createReadStream(at)) as unknown as ConstructorParameters<typeof Response>[0], { headers: { ETag: etagOf(s), 'Content-Length': String(s.size) } })
     })
@@ -130,7 +146,7 @@ export class LocalVault extends WebDav {
   /** Written beside it first and then put in its place, so that nobody ever finds half a file, not even after a power cut. */
   override write(path: string, content: string | Buffer, ifMatch: string | null): Promise<string> {
     return this.#do(async () => {
-      const at = this.#at(path)
+      const at = await this.#noLinks(path)
       const temp = join(this.#root, unfinished())
       try {
         const file = await open(temp, 'wx')
@@ -141,6 +157,7 @@ export class LocalVault extends WebDav {
         // Only now, because Windows may set the time of the change when the file is closed.
         const etag = etagOf(await stat(temp))
         await this.#alone(async () => {
+          await this.#noLinks(path)
           await patient(async () => {
             if (await this.#etag(at) !== ifMatch) throw new PreconditionFailed()
             await rename(temp, at)
@@ -156,7 +173,8 @@ export class LocalVault extends WebDav {
   }
   override mkdir(path: string): Promise<void> {
     return this.#do(async () => {
-      try { await mkdir(this.#at(path)) } catch (e) {
+      const at = await this.#noLinks(path)
+      try { await mkdir(at) } catch (e) {
         if (codeOf(e) === 'EEXIST') throw new DavError(405, 'This folder exists already')
         throw e
       }
@@ -165,7 +183,7 @@ export class LocalVault extends WebDav {
   override async move(from: string, to: string): Promise<void> {
     if (to.includes('/')) await this.mkdirs(to.split('/').slice(0, -1).join('/'))
     await this.#do(() => this.#alone(async () => {
-      const [a, b] = [this.#at(from), this.#at(to)]
+      const [a, b] = [await this.#noLinks(from), await this.#noLinks(to)]
       const source = await lstat(a)
       const taken = await lstat(b).catch(e => { if (codeOf(e) === 'ENOENT') return null; throw e })
       // Where "note" and "Note" are the same file, it may get another spelling.
@@ -177,17 +195,17 @@ export class LocalVault extends WebDav {
   override async discard(path: string, ifMatch: string, to: string): Promise<void> {
     await this.mkdirs(to.split('/').slice(0, -1).join('/'))
     await this.#do(() => this.#alone(async () => {
-      const at = this.#at(path)
+      const [at, target] = [await this.#noLinks(path), await this.#noLinks(to)]
       const etag = await this.#etag(at)
       if (etag === null) throw new DavError(404, 'Not found on the server')
       if (etag !== ifMatch) throw new PreconditionFailed()
-      await patient(() => rename(at, this.#at(to)))
+      await patient(() => rename(at, target))
       await syncFolder(join(at, '..'))
     }))
   }
   override remove(path: string, ifMatch: string): Promise<void> {
     return this.#do(() => this.#alone(async () => {
-      const at = this.#at(path)
+      const at = await this.#noLinks(path)
       const etag = await this.#etag(at)
       if (etag === null) throw new DavError(404, 'Not found on the server')
       if (etag !== ifMatch) throw new PreconditionFailed()
@@ -207,7 +225,7 @@ export class LocalVault extends WebDav {
   override removeFolder(path: string): Promise<void> {
     return this.#do(async () => {
       if (!path) throw new DavError(403, 'The server does not allow this name')
-      const at = this.#at(path)
+      const at = await this.#noLinks(path)
       await patient(() => rmdir(at))
     })
   }

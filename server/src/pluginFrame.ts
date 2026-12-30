@@ -81,7 +81,9 @@ function frame(start: string) {
     const tell = (text: string) => parent.postMessage({ failed: text }, '*')
     try {
       // The new line before the plugin ends a comment, should there be one.
-      const worker = new Worker(URL.createObjectURL(new Blob([start, '\n', String(e.data)], { type: 'text/javascript' })))
+      const url = URL.createObjectURL(new Blob([start, '\n', String(e.data)], { type: 'text/javascript' }))
+      const worker = new Worker(url)
+      URL.revokeObjectURL(url)
       worker.onerror = (x: any) => { x.preventDefault(); tell(String(x.message || 'The plugin could not start')) }
       worker.postMessage(null, [e.ports[0]])
     } catch (x) { tell(String(x)) }

@@ -1,5 +1,9 @@
 # Topaz behind Caddy, which gets the certificate by itself. Change the name, and the address if Topaz runs on another machine.
 # The login limit needs TOPAZ_TRUST_PROXY, see docs/install.md.
 topaz.example.com {
-	reverse_proxy 127.0.0.1:18000
+	header Strict-Transport-Security "max-age=63072000; includeSubDomains"
+	reverse_proxy 127.0.0.1:18000 {
+		# AI answers arrive bit by bit as NDJSON.
+		flush_interval -1
+	}
 }

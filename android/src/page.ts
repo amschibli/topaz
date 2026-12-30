@@ -90,14 +90,21 @@ globalThis.fetch = async (input, init) => {
 
 // ---- Files that leave the app ----
 /** The path of a file of the notes, if the address belongs to one. */
-const fileAt = (href: string) => { const u = new URL(href, location.href); return u.origin === location.origin && u.pathname === '/api/attachment' ? u.searchParams.get('path') : null }
+const fileAt = (href: string) => {
+  try {
+    const u = new URL(href, location.href)
+    return u.origin === location.origin && u.pathname === '/api/attachment' ? u.searchParams.get('path') : null
+  } catch { return null }
+}
 
 async function save(href: string, name: string) {
   try {
     const r = await fetch(href)
     if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? String(r.status))
     const given = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(r.headers.get('content-disposition') ?? '')?.[1]
-    const { id } = await native.saveAs({ name: name || (given ? decodeURIComponent(given) : 'topaz'), type: (r.headers.get('content-type') ?? '').split(';')[0] || 'application/octet-stream' })
+    let fallback = 'topaz'
+    if (given) { try { fallback = decodeURIComponent(given) } catch { fallback = given } }
+    const { id } = await native.saveAs({ name: name || fallback, type: (r.headers.get('content-type') ?? '').split(';')[0] || 'application/octet-stream' })
     if (id === undefined) return void await r.body?.cancel()
     await pour(r.body!, id)
   } catch (e) {

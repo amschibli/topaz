@@ -2,7 +2,7 @@ import cookie from '@fastify/cookie'
 import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { AiError, chat, DEFAULT_MODEL, checkObjectives, draftCards, writeMinutes, writeSummary, improveCard, listModels, readPicture, readStyle, transcribe, tutorSystem, type AiConfig, type ChatMessage } from './ai.ts'
@@ -121,7 +121,11 @@ export async function buildApp(opts: AppOptions) {
       if (users.length) void backups.send(users).catch(e => app.log.error(e))
     }, 60_000).unref()
     tidyTimer = setInterval(() => void (async () => {
-      for (const id of store.vaultUsers()) await clearFiles(store.openVault(id)!, store, [id, store.getVault(id)!.baseUrl], tooOld()).catch(e => app.log.error(e))
+      for (const id of store.vaultUsers()) {
+        const vault = store.getVault(id)
+        const dav = store.openVault(id)
+        if (vault && dav) await clearFiles(dav, store, [id, vault.baseUrl], tooOld()).catch(e => app.log.error(e))
+      }
     })(), 6 * 3600_000).unref()
   })
   app.addHook('onClose', async () => { clearInterval(reminderTimer); clearInterval(backupTimer); clearInterval(tidyTimer); store.close() })
@@ -187,13 +191,15 @@ export async function buildApp(opts: AppOptions) {
   }
   /** When each device was last written down. Not at each request, because the app sends many. */
   const noted = new Map<string, { at: number; address: string }>()
+  const noteKey = (token: string) => createHash('sha256').update(token).digest('hex')
   const note = (req: FastifyRequest) => {
     const token = req.cookies[COOKIE]!
-    const last = noted.get(token)
+    const key = noteKey(token)
+    const last = noted.get(key)
     const now = Date.now()
     if (last && last.address === req.ip && now - last.at < 5 * 60_000) return
     if (noted.size > 1000) noted.clear()
-    noted.set(token, { at: now, address: req.ip })
+    noted.set(key, { at: now, address: req.ip })
     store.noteLogin(token, deviceOf(req.headers['user-agent']), req.ip, now)
   }
   const small = { bodyLimit: 64 * 1024 }
@@ -204,7 +210,7 @@ export async function buildApp(opts: AppOptions) {
     if (!url.startsWith('/api/') || WITH_TOKEN.test(url)) return
     // The cookie goes along with requests from other websites under the same domain. Browsers say where a request comes from.
     const from = req.headers['sec-fetch-site']
-    if (!['GET', 'HEAD'].includes(req.method) && (from === 'same-site' || from === 'cross-site')) throw new HttpError(403, 'This request came from another website')
+    if (!['GET', 'HEAD'].includes(req.method) && (from === 'same-site' || from === 'cross-site' || (from === undefined && req.headers.origin === 'null'))) throw new HttpError(403, 'This request came from another website')
     if (OPEN.has(url)) return
     requireUser(req)
     note(req)
@@ -230,7 +236,9 @@ export async function buildApp(opts: AppOptions) {
     if (code.length !== expected.length || !timingSafeEqual(code, expected)) throw new HttpError(403, 'Wrong setup code')
     if (!username) throw new HttpError(400, 'Username is missing or invalid')
     if (password.length < 10) throw new HttpError(400, 'Use at least 10 characters for the password')
-    return startSession(req, reply, await store.createUser(username, password))
+    const user = await store.setupFirstUser(username, password)
+    if (!user) throw new HttpError(403, 'Topaz is already set up')
+    return startSession(req, reply, user)
   })
   app.post<{ Body: Body }>('/api/login', strict, async (req, reply) => {
     const user = await store.verifyUser(text(req.body?.username, 'Username'), text(req.body?.password, 'Password'))
@@ -239,7 +247,7 @@ export async function buildApp(opts: AppOptions) {
   })
   app.post('/api/logout', small, async (req, reply) => {
     const token = req.cookies[COOKIE]
-    if (token) store.deleteSession(token)
+    if (token) { store.deleteSession(token); noted.delete(noteKey(token)) }
     reply.clearCookie(COOKIE, { path: '/' })
     // Images of the vault stay in the browser's cache otherwise.
     reply.header('Clear-Site-Data', '"cache"')
@@ -254,6 +262,7 @@ export async function buildApp(opts: AppOptions) {
     if (!await store.verifyUser(user.username, text(req.body?.current, 'Current password'))) throw new HttpError(403, 'The current password is wrong')
     await store.setPassword(user.id, next)
     store.keepOnlySession(user.id, req.cookies[COOKIE]!)
+    noted.clear()
     store.trustLogin(req.cookies[COOKIE]!)
     if (req.body?.removeKeys === true) store.removeAllKeys(user.id)
     // It goes on with a new password, so the user should look whether the place is really theirs.
@@ -261,6 +270,7 @@ export async function buildApp(opts: AppOptions) {
   })
   app.post('/api/logout-others', async req => {
     store.keepOnlySession(requireUser(req).id, req.cookies[COOKIE]!)
+    noted.clear()
     return { ok: true }
   })
 
@@ -703,7 +713,7 @@ export async function buildApp(opts: AppOptions) {
 
   // ---- Attachments ----
   const large = { bodyLimit: 200 * 1024 * 1024 }
-  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', ...large }, (_req, body, done) => done(null, body))
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
   app.get<{ Querystring: { path?: string; v?: string } }>('/api/attachment', async (req, reply) => {
     const path = checkAttachmentPath(req.query.path)
     const file = await requireDav(req).stream(path)
@@ -823,13 +833,19 @@ export async function buildApp(opts: AppOptions) {
     if (media.length) {
       const dav = requireDav(req)
       const wanted = media.map(m => ({ name: String(m.name), path: checkAttachmentPath(m.path) }))
+      let total = 0
       for (let i = 0; i < wanted.length; i += 4) {
-        files.push(...(await Promise.all(wanted.slice(i, i + 4).map(async m => {
+        const batch = (await Promise.all(wanted.slice(i, i + 4).map(async m => {
           try { return [{ name: m.name, data: await dav.readBinary(m.path) }] } catch (e) {
             if (e instanceof DavError && e.status === 404) return []
             throw e
           }
-        }))).flat())
+        }))).flat()
+        for (const f of batch) {
+          total += f.data.length
+          if (total > 150 * 1024 * 1024) throw new HttpError(413, 'This deck is too large')
+          files.push(f)
+        }
       }
     }
     return reply.type('application/octet-stream').header('Content-Disposition', `attachment; filename="${exportName()}"`)
@@ -978,7 +994,7 @@ export async function buildApp(opts: AppOptions) {
     return { text: await transcribe(c, (req.query.model ?? '').trim().slice(0, 200) || 'whisper-1', req.body, language, abortOnClose(reply)) }
   })
   /** A picture or a scanned page as JPEG. The app has made it small enough before. */
-  app.post<{ Querystring: { ai?: string; model?: string } }>('/api/ai/read-picture', async (req, reply) => {
+  app.post<{ Querystring: { ai?: string; model?: string } }>('/api/ai/read-picture', { bodyLimit: 7_000_000 }, async (req, reply) => {
     const c = chosenAi(req, req.query.ai)
     if (!Buffer.isBuffer(req.body) || req.body.length > 7_000_000 || req.body.subarray(0, 3).toString('hex') !== 'ffd8ff') throw new HttpError(400, 'The picture is missing or too large')
     return { text: await readPicture(c, (req.query.model ?? '').trim().slice(0, 200), req.body, abortOnClose(reply)) }

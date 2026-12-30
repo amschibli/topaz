@@ -1,6 +1,6 @@
 import { cardsText, t } from '../i18n.ts'
 import { FileText, Keyboard, Mic, Pause, Pencil, Sparkles, Undo2 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Html } from '../Html.tsx'
 import { nameOf } from '../links.ts'
 import { goalOf, secondsFor } from '../learn/goal.ts'
@@ -78,9 +78,12 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings,
   }, [queue, loading, problem, vault, deck, day, s])
 
   // Cards that vanished or were answered elsewhere in the meantime are passed over.
-  let at = 0
-  let turn = null
-  if (queue && s) while (at < queue.length && !(turn = turnFor(vault, queue[at]!, s, day))) at++
+  const { at, turn } = useMemo(() => {
+    let i = 0
+    let found = null
+    if (queue && s) while (i < queue.length && !(found = turnFor(vault, queue[i]!, s, day))) i++
+    return { at: i, turn: found }
+  }, [vault, vault.textVersion, queue, s, day])
   const item = turn ? queue![at]! : null
 
   const rate = useCallback((r: Rating) => {
@@ -229,7 +232,7 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings,
         setQueue(list => list && withEdited(list, editing, now, was))
         setHistory(list => list.map(h => ({ ...h, queue: withEdited(h.queue, editing, now, was) })))
       }} />}
-      {asking && <AskAi key={idOf(item) + (asking.first ?? '') + (asking.talk ?? '')} first={asking.first} talkNow={asking.talk} q={q} card={card} text={vault.notes.get(q.path)!.text} onClose={() => setAsking(null)} onAiSettings={onAiSettings} onShown={onAsking} />}
+      {asking && <AskAi key={idOf(item) + (asking.first ?? '') + (asking.talk ?? '')} first={asking.first} talkNow={asking.talk} q={q} card={card} text={vault.notes.get(q.path)?.text ?? ''} onClose={() => setAsking(null)} onAiSettings={onAiSettings} onShown={onAsking} />}
     </div>
   )
 }

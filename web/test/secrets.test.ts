@@ -16,7 +16,10 @@ it.each([
   ['password: %9sK!x2q', '%9sK!x2q'], ['PASSWORD=ab"c,d;e|f', 'ab"c,d;e|f'], ['pwd: $ecret1!x', '$ecret1!x'],
   ['postgres://app:s3cr3t@db/x', 's3cr3t'], ['curl -s -u admin:s3cr3t https://x', 's3cr3t'], ['sshpass -p s3cr3t ssh x', 's3cr3t'],
   ['PrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=', 'yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk='],
-  ['Authorization: Bearer abcdefghij0123456789', 'abcdefghij0123456789'], ['root:$6$saltsalt$abcdefghijklmnopqrstuvwxyz:1', '$6$saltsalt$abcdefghijklmnopqrstuvwxyz'],
+  ['Authorization: Bearer abcdefghij0123456789', 'abcdefghij0123456789'], ['Authorization: bearer abcdefghij0123456789', 'abcdefghij0123456789'],
+  ['Authorization: Basic dXNlcjpwYXNzMTIzNA==', 'dXNlcjpwYXNzMTIzNA=='], ['secret: secret_prod_9f8a7b6c', 'secret_prod_9f8a7b6c'],
+  ['token: token-a1b2c3d4e5f6', 'token-a1b2c3d4e5f6'], ['password: password!2026#Prod', 'password!2026#Prod'],
+  ['root:$6$saltsalt$abcdefghijklmnopqrstuvwxyz:1', '$6$saltsalt$abcdefghijklmnopqrstuvwxyz'],
 ])('finds a secret in %j', (text, secret) => {
   expect(findSecrets(text).map(s => text.slice(s.from, s.to))).toEqual([secret])
   expect(redact(text)).toBe(text.replace(secret, () => HIDDEN))
@@ -48,6 +51,9 @@ it('the AI never gets a secret from a note', () => {
   const vault = { notes, links, connections: connect(notes as never, links) } as never
   const all = [readNote(vault, { path: 'Box' }).text, searchNotes(vault, { query: 'password hunter2x b3BlbnNzaC1rZXktdjEAAAAA' }).text, noteFor(text, 0).note, noteFor('long\n'.repeat(8000) + text, 40_000).note]
   for (const s of all) { expect(s).toContain(HIDDEN); expect(s).not.toMatch(/hunter2x|b3Blbn|QyNTUx/) }
+  // Neither search_notes nor propose_edit can probe hidden secrets.
+  expect(searchNotes(vault, { query: 'hunter2x' }).found).toBe(0)
+  expect(() => readProposal(vault, 'propose_edit', { path: 'Box', edits: [{ old_text: 'password: h', new_text: 'password: x' }] })).toThrow(/not in the note/)
   // The marker must not end up in the note.
   expect(() => readProposal(vault, 'propose_edit', { path: 'Box', edits: [{ old_text: `password: ${HIDDEN}`, new_text: 'x' }] })).toThrow(/cannot see/)
   expect(() => readProposal(vault, 'propose_edit', { path: 'Box', edits: [{ old_text: 'port is 22', new_text: HIDDEN }] })).toThrow(/cannot see/)

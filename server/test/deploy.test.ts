@@ -67,7 +67,7 @@ describe.skipIf(process.platform !== 'linux')('deploy.sh', () => {
   })
   it('says what is missing or wrong before it connects', () => {
     expect(deploy()).toEqual({ code: 1, out: 'deploy/deploy.conf is missing. Copy deploy/deploy.conf.example to it and fill in your server.\n' })
-    for (const [line, name] of [['TARGET=', 'TARGET'], ['TARGET=-oProxyCommand=x', 'TARGET'], ['DIR=topaz', 'DIR'], ['DIR=/', 'DIR'], [`DIR="/opt/a b"`, 'DIR'], [`DIR="/opt/x';id;'"`, 'DIR'], ['BIND=localhost', 'BIND'], ['PORT=80a', 'PORT'], ['PROXY=proxy.example.com', 'PROXY'], ['BACKUP_KEEP=-1', 'BACKUP_KEEP']]) {
+    for (const [line, name] of [['TARGET=', 'TARGET'], ['TARGET=-oProxyCommand=x', 'TARGET'], ['JUMP=-oProxyCommand=x', 'JUMP'], ['DIR=topaz', 'DIR'], ['DIR=/', 'DIR'], ['DIR=/opt/../etc', 'DIR'], [`DIR="/opt/a b"`, 'DIR'], [`DIR="/opt/x';id;'"`, 'DIR'], ['BIND=localhost', 'BIND'], ['PORT=80a', 'PORT'], ['PROXY=proxy.example.com', 'PROXY'], ['BACKUP_KEEP=-1', 'BACKUP_KEEP']]) {
       conf(`TARGET=topaz.example.com\n${line}\n`)
       const r = deploy()
       expect(r.code, line).toBe(1)

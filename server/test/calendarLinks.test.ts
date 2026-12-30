@@ -44,8 +44,8 @@ it('takes links as they are copied', () => {
   for (const bad of ['', 'x', 'ftp://x.example/a', 'file:///etc/passwd', 'https://a:b@x.example/']) expect(() => linkUrl(bad), bad).toThrow()
 })
 it('knows the addresses of the own network', () => {
-  for (const a of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', 'nonsense']) expect(isInside(a), a).toBe(true)
-  for (const a of ['93.184.215.14', '2606:4700::1111', '::ffff:93.184.215.14']) expect(isInside(a), a).toBe(false)
+  for (const a of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '::ffff:a00:1', '::ffff:0:127.0.0.1', '64:ff9b:1::1', '100::1', '2002:7f00:1::', 'nonsense']) expect(isInside(a), a).toBe(true)
+  for (const a of ['93.184.215.14', '2606:4700::1111', '::ffff:93.184.215.14', '::ffff:5db8:d70e']) expect(isInside(a), a).toBe(false)
 })
 it('gives the events of a time, and those that repeat into it', async () => {
   const links = new CalendarLinks()

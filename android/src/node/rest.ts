@@ -9,6 +9,7 @@ export const isIP = (s: string) => (V4.test(s) ? 4 : /^[0-9a-f:.]+$/i.test(s) &&
 export class BlockList { addSubnet() {} addAddress() {} addRange() {} check() { return true } }
 const missing = (): never => { throw new Error('This is not possible in the app') }
 export const lookup = async () => missing()
+export { missing as request }
 
 // Claude Code, which is a program on a computer. The app never offers it.
 export { missing as spawn, missing as createInterface }

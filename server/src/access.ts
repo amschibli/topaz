@@ -211,13 +211,22 @@ export class Access {
       if ('content' in r) texts.set(r.path, { etag: r.etag, text: change(r.content) })
       else texts.delete(r.path)
     }
-    if (!token.folder) for (const path of texts.keys()) if (!all.some(e => e.path === path)) texts.delete(path)
+    if (!token.folder) {
+      const present = new Set(all.map(e => e.path))
+      for (const path of texts.keys()) if (!present.has(path)) texts.delete(path)
+    }
+    let bytes = 0
+    for (const [path, t] of texts) {
+      bytes += t.text.length
+      if (bytes > MAX_KEPT_BYTES) texts.delete(path)
+    }
     return entries.flatMap(e => { const t = texts.get(e.path); return t ? [{ name: nameOf(e), modified: e.modified, text: t.text }] : [] })
   }
   close() { for (const k of this.#kept.values()) clearTimeout(k.timer); this.#kept.clear() }
 }
 const KEEP = 15 * 60_000
 const MAX_SEARCHED = 1024 * 1024
+const MAX_KEPT_BYTES = 32 * 1024 * 1024
 const nameOf = (e: Entry) => e.path.slice(0, -3)
 
 /** For curl: everything is plain text. */

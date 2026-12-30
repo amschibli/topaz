@@ -38,9 +38,20 @@ export function App() {
   const leaving = useRef(false)
   const load = useCallback(async () => {
     try {
+      const oldRaw = localStorage.getItem(REMEMBERED)
       const s = await loadSession()
-      if (s.state !== 'ready') setLeft(!await finishForgetting())
-      else if (s.vault) keepDevice(dbNameOf({ username: s.username, vault: s.vault }))
+      if (s.state !== 'ready') {
+        let wiped = true
+        if (oldRaw) {
+          localStorage.removeItem(REMEMBERED)
+          settings.forget()
+          try {
+            const old = JSON.parse(oldRaw) as Session
+            if (old.state === 'ready' && old.vault) wiped = await forgetDevice(dbNameOf({ username: old.username, vault: old.vault }))
+          } catch { /* ignore malformed entry */ }
+        }
+        setLeft(!(await finishForgetting() && wiped))
+      } else if (s.vault) keepDevice(dbNameOf({ username: s.username, vault: s.vault }))
       setSession(s)
       setError('')
       setExpired(false)

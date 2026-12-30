@@ -3,9 +3,10 @@ import type { FileKind } from '../book/save.ts'
 import type { Links } from '../cards/markdown.ts'
 import { dollarMath, render } from '../cards/markdown.ts'
 import { phoneApp } from '../desktop.ts'
+import { linksFor } from '../embeds.ts'
 import { Html } from '../Html.tsx'
 import { t } from '../i18n.ts'
-import { nameOf } from '../links.ts'
+import { fileName, nameOf } from '../links.ts'
 import { problemOf } from '../problem.ts'
 import type { Vault } from '../vault.ts'
 import { sourceOf, type Paper } from './document.ts'
@@ -31,7 +32,7 @@ export function PaperCard({ paper, vault, tags, links, saved, onSave, onOpen }: 
     <section className="change paper" aria-label={t`Document “${paper.title}”`}>
       <p><strong>{t`Document`}: </strong>{paper.title}</p>
       {paper.paths ? <ul>{paper.paths.map(p => <li key={p}><button onClick={() => onOpen(p)}>{nameOf(p)}</button></li>)}</ul>
-        : <details><summary>{t`Preview`}</summary><Html className="md" html={render(dollarMath(paper.content!), links)} /></details>}
+        : <details><summary>{t`Preview`}</summary><Html className="md" html={render(dollarMath(paper.content!), { ...links, ...linksFor(vault, `${fileName(paper.title)}.md`) })} /></details>}
       {said && <p className={said.error ? 'error' : 'muted'} role={said.error ? 'alert' : 'status'}>{said.text}</p>}
       {saved && <p className="step">{t`Saved in`} <button onClick={() => onOpen(saved)}>{nameOf(saved)}</button></p>}
       <div className="actions">

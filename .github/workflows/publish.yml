@@ -33,11 +33,13 @@ jobs:
     with:
       version: ${{ needs.number.outputs.version }}
     # The key that the app is signed with.
-    secrets: inherit
+    secrets:
+      ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   release:
     name: Offer the programs for download
-    needs: [checks, desktop, android]
+    needs: [checks, try, desktop, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -96,7 +98,7 @@ jobs:
 
   publish:
     name: Publish the image
-    needs: [checks, try]
+    needs: [checks, try, desktop, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

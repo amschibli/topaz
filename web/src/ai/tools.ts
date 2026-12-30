@@ -3,7 +3,7 @@ import { HIDDEN } from '../secrets.ts'
 import { lineSeparatorOf } from '../lines.ts'
 import { folderOf, nameOf, pathProblem } from '../links.ts'
 import { metaOf } from '../meta.ts'
-import { flat, foldedText } from '../search.ts'
+import { flat } from '../search.ts'
 import type { FileDoc } from '../fileTexts.ts'
 import type { Near } from '../meaning.ts'
 import type { Vault } from '../vault.ts'
@@ -34,7 +34,7 @@ export function findNote(vault: Notes, path: string): string {
 export function rank(notes: Iterable<{ path: string; text: string }>, query: string, limit = 10): { path: string; lines: string[] }[] {
   const terms = [...new Set((flat(query).match(/[\p{L}\p{N}]+/gu) ?? []).filter(t => t.length > 1).map(t => (t.length > 4 ? t.replace(/s$/, '') : t)))]
   const docs = [...notes].map(n => {
-    const text = foldedText(n.path, n.text)
+    const text = flat(forAi(n.text))
     const path = flat(n.path)
     return { n, text, path, counts: terms.map(t => Math.min(20, text.split(t).length - 1)) }
   })
@@ -155,6 +155,9 @@ export function readProposal(vault: Notes, name: string, input: Record<string, u
   // An empty note has no text that could be replaced.
   if (edits.some(e => e.old_text === '') && (text !== '' || edits.length > 1)) throw new ToolError('old_text must not be empty.')
   if (!text.includes(HIDDEN) && edits.some(e => (e.old_text + e.new_text).includes(HIDDEN))) throw new ToolError(`“${HIDDEN}” is not in the note, it stands for something you cannot see. Edit only the text around it.`)
+  // Check against the redacted view first so edits cannot probe hidden secrets character by character.
+  const shown = forAi(text)
+  if (applyEdits(shown, edits) === shown) throw new ToolError('This would change nothing.')
   if (applyEdits(text, edits) === text) throw new ToolError('This would change nothing.')
   return { kind: 'edit', path, summary: string(input, 'summary'), edits }
 }

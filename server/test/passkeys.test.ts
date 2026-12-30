@@ -123,5 +123,5 @@ it('does not trip over nonsense', async () => {
 it('only works where browsers allow it', () => {
   expect(passkeyOrigin('https://notes.example.org:8443')).toEqual({ origin: 'https://notes.example.org:8443', rpID: 'notes.example.org' })
   expect(passkeyOrigin('http://localhost:18000').rpID).toBe('localhost')
-  for (const o of [undefined, 'null', 'http://notes.example.org', 'https://10.0.0.5', 'https://[::1]']) expect(() => passkeyOrigin(o), o).toThrow()
+  for (const o of [undefined, 'null', 'http://notes.example.org', 'ftp://localhost:18000', 'https://10.0.0.5', 'https://[::1]']) expect(() => passkeyOrigin(o), o).toThrow()
 })

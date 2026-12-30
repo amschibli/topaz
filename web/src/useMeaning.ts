@@ -23,7 +23,8 @@ export function useMeaning(vault: Vault, dbName: string, s: Settings): Meaning |
   }, [vault, dbName, s.meaningAi, s.meaningModel, s.aiHideSecrets])
   return meaning
 }
-export const useMeaningState = (m: Meaning | null) => useSyncExternalStore(m?.subscribe ?? (() => () => {}), () => m?.state ?? null)
+const noopSubscribe = () => () => {}
+export const useMeaningState = (m: Meaning | null) => useSyncExternalStore(m?.subscribe ?? noopSubscribe, () => m?.state ?? null)
 
 /** What is close to the text of the search, a moment after the last letter. */
 export function useNear(m: Meaning | null, vault: Vault, query: string): { near: Near[]; problem: string } {

@@ -31,16 +31,19 @@ export function startClip() {
   inbox.set({ url, title: q.get('title') ?? '', html: '', selection: text.textContent ? text.outerHTML : '', state: from ? 'waiting' : 'address' })
   history.replaceState(null, '', location.pathname + location.hash)
   if (!from) return
+  let origin = ''
+  try { origin = url ? new URL(url).origin : '' } catch { /* invalid URL */ }
+  if (!origin) return inbox.set({ ...clip!, state: 'address' })
   const take = (e: MessageEvent) => {
     const d = e.data as { topazClip?: unknown; html?: unknown; selection?: unknown } | null
-    if (e.source !== from || !d?.topazClip || typeof d.html !== 'string' || typeof d.selection !== 'string' || d.html.length > 3e7) return
+    if (e.source !== from || !d?.topazClip || typeof d.html !== 'string' || typeof d.selection !== 'string' || d.html.length > 3e7 || d.selection.length > 3e7) return
     // The page says what its address is, so that has to be true at least for the website.
-    if (!clip || !url || new URL(url).origin !== e.origin) return
+    if (!clip || origin !== e.origin) return
     window.removeEventListener('message', take)
     inbox.set({ ...clip, html: d.html, selection: d.selection, state: 'here' })
   }
   window.addEventListener('message', take)
   // It says nothing but that Topaz is ready.
   from.postMessage(HELLO, '*')
-  setTimeout(() => { if (clip?.state === 'waiting') inbox.set({ ...clip, state: 'address' }) }, 5000)
+  setTimeout(() => { window.removeEventListener('message', take); if (clip?.state === 'waiting') inbox.set({ ...clip, state: 'address' }) }, 5000)
 }

@@ -66,9 +66,10 @@ export class Outbox {
   }
   /** At logout. Otherwise the changes that were just deleted would be there again after the next login. */
   close() { this.#key = ''; this.#list = []; this.problem = ''; this.#tell() }
-  #read(): Change[] { try { const v: unknown = JSON.parse(localStorage.getItem(this.#key) ?? '[]'); return Array.isArray(v) ? v.filter(isChange) : [] } catch { return [] } }
+  #read(): Change[] { if (!this.#key) return []; try { const v: unknown = JSON.parse(localStorage.getItem(this.#key) ?? '[]'); return Array.isArray(v) ? v.filter(isChange) : [] } catch { return [] } }
   /** Another window may have changed the list as well, so each step begins with what is stored. */
   #update(change: (list: Change[]) => Change[]) {
+    if (!this.#key) return
     const next = change(this.#read())
     try { if (next.length) localStorage.setItem(this.#key, JSON.stringify(next)); else localStorage.removeItem(this.#key) } catch { throw new Error(t`There is no space left on this device to keep the change.`) }
     this.#list = next
@@ -165,7 +166,7 @@ export class Outbox {
       if (old.sent) return put({ ...c, etag: old.etag ?? '', was: old.ics ?? c.was })
       // It never was in the calendar, or somebody else has deleted it already, so nobody has to hear of it.
       if (c.ics === null && (old.other === null || (old.etag === null && !old.tried))) return all.filter(x => x !== old)
-      const { error: _, ...rest } = old
+      const { error: _, other: _other, ...rest } = old
       return put({ ...rest, ics: c.ics, ...(old.etag === null && c.ics === null && { etag: '', was: old.tried?.at(-1) }) })
     }, list))
   }

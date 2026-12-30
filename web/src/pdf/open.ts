@@ -1,5 +1,6 @@
 import { getDocument, GlobalWorkerOptions, PasswordResponses, version, VerbosityLevel, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist'
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { onForget } from '../forget.ts'
 import { t } from '../i18n.ts'
 
 GlobalWorkerOptions.workerSrc = workerSrc
@@ -12,7 +13,7 @@ export interface Opened {
   shapes: number[]
 }
 export type AskPassword = (answer: (password: string) => void, wrong: boolean) => void
-interface Entry { task: PDFDocumentLoadingTask | null; opened: Promise<Opened>; users: number }
+interface Entry { task: PDFDocumentLoadingTask | null; opened: Promise<Opened>; users: number; ready: boolean }
 /** The files opened last, so that changing between tabs does not load them again. */
 const files = new Map<string, Entry>()
 const KEEP = 3
@@ -22,6 +23,7 @@ const MEASURE = 600
 /** The file that was saved last, so that it need not come back from the server when it is opened again. */
 let written: { url: string; bytes: Uint8Array<ArrayBuffer> } | null = null
 export function remember(url: string, bytes: Uint8Array<ArrayBuffer>) { written = bytes.length < 60_000_000 ? { url, bytes } : null }
+onForget(() => { for (const key of [...files.keys()]) drop(key); written = null })
 
 async function bytesOf(url: string): Promise<Uint8Array<ArrayBuffer>> {
   // pdf.js takes the bytes away, so it gets a copy.
@@ -50,15 +52,24 @@ export function openPdf(url: string, onPassword: AskPassword): { opened: Promise
   let entry = files.get(url)
   if (entry) files.delete(url)
   else {
-    entry = { task: null, opened: null!, users: 0 }
-    entry.opened = load(url, entry, onPassword)
+    entry = { task: null, opened: null!, users: 0, ready: false }
+    const created = entry
+    created.opened = load(url, created, onPassword).then(o => { created.ready = true; return o })
     // Next time it is tried again.
-    entry.opened.catch(() => drop(url))
+    created.opened.catch(() => drop(url))
   }
   files.set(url, entry)
   entry.users++
   const mine = entry
-  return { opened: entry.opened, done: () => { mine.users--; for (const [key, e] of files) { if (files.size <= KEEP) break; if (!e.users) drop(key) } } }
+  return {
+    opened: entry.opened,
+    done: () => {
+      mine.users--
+      // Drop unresolved entries (e.g. closed password prompt) immediately so reopening asks again instead of hanging.
+      if (!mine.users && !mine.ready) drop(url)
+      for (const [key, e] of files) { if (files.size <= KEEP) break; if (!e.users) drop(key) }
+    },
+  }
 }
 function drop(url: string) {
   const e = files.get(url)

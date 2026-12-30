@@ -60,7 +60,7 @@ function cut(line: string, at: number): string {
 }
 
 export function searchNotes(notes: { name: string; text: string; modified?: number }[], query: string, limit: number): { total: number; hits: string[] } {
-  const terms = [...lower(query).matchAll(/"([^"]+)"|(\S+)/g)].map(m => m[1] ?? m[2]!)
+  const terms = [...lower(query.slice(0, 500)).matchAll(/"([^"]+)"|(\S+)/g)].map(m => m[1] ?? m[2]!).slice(0, 25)
   if (!terms.length) throw new Refused(400, 'There is nothing to search for')
   const found = notes.flatMap(n => {
     const [name, text] = [lower(n.name), lower(n.text)]
@@ -122,6 +122,7 @@ const TOOLS: Record<string, Tool> = {
     required: ['query'],
     async run(access, token, a, hide) {
       const query = string(a.query, 'query')
+      if (query.length > 500) throw new Refused(400, 'query is too long')
       const limit = whole(a.limit, 'limit', 10, 50)
       const notes = await access.texts(token, inside(a.folder), t => clean(t, hide), hide ? 'hidden' : 'plain')
       const files = (await access.files(token)).filter(f => inside(a.folder)(f.name)).map(f => ({ ...f, text: clean(f.text, hide) }))

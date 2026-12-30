@@ -235,7 +235,10 @@ export function evaluate(node: Node, s: Scope): BaseValue {
       }
       if (of.kind !== 'name') throw unknown('()')
       switch (of.name) {
-        case 'if': return truthy(evaluate(node.args[0]!, s)) ? evaluate(node.args[1]!, s) : node.args[2] ? evaluate(node.args[2], s) : null
+        case 'if': {
+          if (node.args.length < 2) throw unknown('if()')
+          return truthy(evaluate(node.args[0]!, s)) ? evaluate(node.args[1]!, s) : node.args[2] ? evaluate(node.args[2], s) : null
+        }
         case 'today': return new Date(s.now.getFullYear(), s.now.getMonth(), s.now.getDate())
         case 'now': return s.now
         case 'date': return dateOf(args()[0] ?? null)

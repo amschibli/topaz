@@ -6,10 +6,12 @@ import { drop, files, folders, onFolder, put } from './small.ts'
 const at = normalize
 export const existsSync = (path: string) => files.has(at(path)) || folders.has(at(path))
 export function mkdirSync(path: string, options?: { recursive?: boolean; mode?: number }) {
-  const parts = at(path).split('/')
+  const norm = at(path)
+  const parts = norm.split('/')
   if (!options?.recursive && existsSync(path)) throw new DiskError('EEXIST')
-  for (let i = options?.recursive ? 2 : parts.length; i <= parts.length; i++) folders.add(parts.slice(0, i).join('/') || '/')
-  onFolder.also?.(at(path))
+  const start = options?.recursive ? (norm.startsWith('/') ? 2 : 1) : parts.length
+  for (let i = start; i <= parts.length; i++) folders.add(parts.slice(0, i).join('/') || '/')
+  onFolder.also?.(norm)
 }
 export function mkdtempSync(prefix: string) {
   const path = prefix + globalThis.crypto.randomUUID().slice(0, 8)
@@ -28,6 +30,7 @@ export const writeFileSync = (path: string, data: string | Uint8Array, _options?
 export const copyFileSync = (from: string, to: string) => writeFileSync(to, readFileSync(from))
 export function renameSync(from: string, to: string) {
   const [a, b] = [at(from), at(to)]
+  if (a === b) return
   for (const [path, data] of [...files]) if (path === a || path.startsWith(a + '/')) { put(b + path.slice(a.length), data); drop(path) }
   for (const f of [...folders]) if (f === a || f.startsWith(a + '/')) { folders.add(b + f.slice(a.length)); folders.delete(f) }
 }
@@ -45,8 +48,9 @@ export function readdirSync(path: string): string[] {
 export function statSync(path: string) {
   const data = files.get(at(path))
   if (!data && !folders.has(at(path))) throw new DiskError('ENOENT', path)
-  return { size: data?.length ?? 0, mtimeMs: 0, isFile: () => !!data, isDirectory: () => !data }
+  return { size: data?.length ?? 0, mtimeMs: 0, isFile: () => !!data, isDirectory: () => !data, isSymbolicLink: () => false }
 }
+export const lstatSync = statSync
 /** Nobody else can read what belongs to the app. */
 export const chmodSync = (_path: string, _mode: number) => {}
 export const statfsSync = (_path: string) => ({ bavail: Number.MAX_SAFE_INTEGER, bsize: 1 })

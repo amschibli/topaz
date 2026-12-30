@@ -92,10 +92,12 @@ export function todoRoutes(app: FastifyInstance, { store, userOf, calendars }: {
   })
   app.delete('/api/todos', async req => {
     const user = userOf(req)
-    const s = saved(user)
-    if (s) store.removeConnection(user, 'todos', s.id)
-    seen.delete(user)
-    return { ok: true }
+    return inTurn(user, async () => {
+      const s = saved(user)
+      if (s) store.removeConnection(user, 'todos', s.id)
+      seen.delete(user)
+      return { ok: true }
+    })
   })
   app.get<{ Querystring: { tz?: string } }>('/api/todos', async req => {
     const user = userOf(req)
@@ -116,6 +118,7 @@ export function todoRoutes(app: FastifyInstance, { store, userOf, calendars }: {
     const jobs = writes.map(w => {
       const x = (w ?? {}) as Raw
       const uid = text(x.uid, 300)
+      if (/[\r\n\x00-\x1f]/.test(uid)) throw bad()
       if (x.kind === 'create') return { uid, kind: 'create' as const, id: checkName(x.id), title: text(x.title, 5000), due: day(x.due), priority: level(x.priority), note: text(x.note ?? '', 2000) }
       if (x.kind === 'change') return { uid, kind: 'change' as const, id: checkName(x.id), etag: text(x.etag ?? '', 300), change: changesOf(x) }
       if (x.kind === 'remove') return { uid, kind: 'remove' as const, id: checkName(x.id), etag: text(x.etag, 300) }

@@ -27,7 +27,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: Known holes in packages that reach the server or the browser
-        run: npm audit --omit=dev --audit-level=high
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm --prefix desktop audit --audit-level=high
+          npm --prefix android audit --omit=dev --audit-level=high
 
   browser:
     name: Browser (${{ matrix.app }})

@@ -20,6 +20,8 @@ services:
   languagetool:
     image: erikvl87/languagetool
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     environment:
       Java_Xms: 256m
       Java_Xmx: 1g

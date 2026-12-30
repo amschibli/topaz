@@ -17,7 +17,14 @@ function inMemory(data: Uint8Array | undefined): Database {
     // One that was in use says that it needs a second file, which is not there in the memory.
     const plain = Uint8Array.from(data)
     if (plain[18] === 2) plain[18] = plain[19] = 1
-    db.checkRc(capi.sqlite3_deserialize(db.pointer!, 'main', wasm.allocFromTypedArray(plain), plain.length, plain.length, flags))
+    const ptr = wasm.allocFromTypedArray(plain)
+    try {
+      db.checkRc(capi.sqlite3_deserialize(db.pointer!, 'main', ptr, plain.length, plain.length, flags))
+    } catch (e) {
+      wasm.dealloc(ptr)
+      db.close()
+      throw e
+    }
   }
   return db
 }

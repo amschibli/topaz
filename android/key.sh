@@ -5,11 +5,12 @@ folder="${1:-$HOME/topaz-android-key}"
 if [ -e "$folder" ]; then echo "There is already something at $folder. Nothing was changed."; exit 1; fi
 umask 077
 mkdir -p "$folder"
+trap 'rm -f "$folder/private.pem" "$folder/public.pem"' EXIT
 password=$(openssl rand -hex 24)
 openssl req -x509 -newkey rsa:4096 -sha256 -days 18250 -nodes -subj '/CN=Topaz' -keyout "$folder/private.pem" -out "$folder/public.pem" 2>/dev/null
 PASSWORD="$password" openssl pkcs12 -export -name topaz -inkey "$folder/private.pem" -in "$folder/public.pem" -out "$folder/topaz.p12" -passout env:PASSWORD
-rm "$folder/private.pem" "$folder/public.pem"
-base64 -w 0 "$folder/topaz.p12" > "$folder/ANDROID_KEY.txt"
+rm -f "$folder/private.pem" "$folder/public.pem"
+openssl base64 -A -in "$folder/topaz.p12" > "$folder/ANDROID_KEY.txt"
 printf %s "$password" > "$folder/ANDROID_KEY_PASSWORD.txt"
 cat <<END
 The key is in $folder

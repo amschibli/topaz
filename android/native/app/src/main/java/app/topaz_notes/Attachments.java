@@ -45,7 +45,9 @@ final class Attachments {
         // An SVG opened on its own could otherwise run scripts with access to the notes.
         a.headers.put("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src 'self'; frame-ancestors 'none'; sandbox");
         try {
-            if (path == null || path.isEmpty() || path.toLowerCase(Locale.ROOT).endsWith(".md")) throw new Disk.Problem("EACCES", "This is not an attachment");
+            if (path == null || path.isEmpty() || path.toLowerCase(Locale.ROOT).endsWith(".md") || path.indexOf('\\') >= 0) throw new Disk.Problem("EACCES", "This is not an attachment");
+            for (int i = 0; i < path.length(); i++) if (path.charAt(i) < 0x20) throw new Disk.Problem("EACCES", "This is not an attachment");
+            for (String part : path.split("/")) if (part.isEmpty() || part.startsWith(".")) throw new Disk.Problem("EACCES", "This is not an attachment");
             File file = disk.at(path).toFile();
             if (!disk.stat(path).file) throw new Disk.Problem("ENOENT", "This is not a file");
             long size = file.length();
@@ -69,16 +71,25 @@ final class Attachments {
                 a.headers.put("Content-Range", "bytes " + from + "-" + to + "/" + size);
             }
             InputStream in = new FileInputStream(file);
-            for (long left = from; left > 0; ) {
-                long skipped = in.skip(left);
-                if (skipped <= 0) break;
-                left -= skipped;
+            try {
+                for (long left = from; left > 0; ) {
+                    long skipped = in.skip(left);
+                    if (skipped <= 0) break;
+                    left -= skipped;
+                }
+            } catch (IOException e) {
+                try { in.close(); } catch (IOException ignored) {}
+                throw e;
             }
-            String type = TYPES.get(file.getName().substring(file.getName().lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
+            String fileName = file.getName();
+            int dot = fileName.lastIndexOf('.');
+            String ext = dot >= 0 && dot < fileName.length() - 1 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+            String type = TYPES.get(ext);
             a.type = type == null ? "application/octet-stream" : type;
             a.headers.put("Accept-Ranges", "bytes");
             a.headers.put("Content-Length", String.valueOf(to - from + 1));
-            a.headers.put("Content-Disposition", type == null ? "attachment" : "inline");
+            String encoded = java.net.URLEncoder.encode(fileName, "UTF-8").replace("+", "%20");
+            a.headers.put("Content-Disposition", (type == null ? "attachment" : "inline") + "; filename*=UTF-8''" + encoded);
             a.body = new Part(in, to - from + 1);
         } catch (Disk.Problem | IOException | NumberFormatException e) {
             a.status = 404;

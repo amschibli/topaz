@@ -2,6 +2,7 @@
 import { StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state'
 import { Decoration, EditorView, showTooltip, ViewPlugin, type Command, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view'
 import { api, ApiError } from '../api.ts'
+import { onForget } from '../forget.ts'
 import { language, t } from '../i18n.ts'
 import { readProperties } from '../properties.ts'
 import type { Settings } from '../settings/schema.ts'
@@ -14,6 +15,7 @@ const known = new Map<string, Problem[]>()
 const KEEP = 3000
 /** Passed over until the app starts again. */
 const ignored = new Set<string>()
+onForget(() => { known.clear(); ignored.clear(); broken = '' })
 /** Said once, not with every word. */
 let broken = ''
 /** Sent to the window with what is wrong. */

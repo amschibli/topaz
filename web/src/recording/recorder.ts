@@ -26,7 +26,7 @@ class Store {
       r.onupgradeneeded = () => { r.result.createObjectStore('info'); r.result.createObjectStore('sound', { autoIncrement: true }) }
       // Another window may want to delete it.
       r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); this.#db = null }; resolve(r.result) }
-      r.onerror = () => reject(r.error!)
+      r.onerror = () => { this.#db = null; reject(r.error!) }
     })
   }
   async #run<T>(mode: IDBTransactionMode, work: (info: IDBObjectStore, sound: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
@@ -87,13 +87,16 @@ export class Recorder {
       const info: Info = this.#info = { mime: media.mimeType || mime, started: Date.now(), seconds: 0, note, vault }
       await this.#store.begin(info)
       media.ondataavailable = e => { if (e.data.size) this.#writing = this.#writing.then(() => this.#store.add({ ...info, seconds: this.seconds() }, e.data)).catch(() => this.#set({ problem: t`This device has no space left for the recording. Stop now to keep what is there.` })) }
-      // Holds as long as this window lives. Others then know that the recording goes on.
-      void navigator.locks?.request('topaz-recording', () => new Promise<void>(done => { media.addEventListener('stop', () => setTimeout(done, 500)) }))
       this.#since = Date.now()
       media.start(4000)
+      // Holds as long as this window lives. Others then know that the recording goes on.
+      void navigator.locks?.request('topaz-recording', () => new Promise<void>(done => { media.addEventListener('stop', () => setTimeout(done, 500), { once: true }) }))
       this.#set({ status: 'recording' })
+      document.addEventListener('visibilitychange', this.#stayAwake)
       void this.#stayAwake()
     } catch (e) {
+      this.#media = null
+      this.#info = null
       for (const x of stream?.getTracks() ?? []) x.stop()
       const name = e instanceof Error ? e.name : ''
       this.#set({ status: 'idle', problem: name === 'NotAllowedError' ? t`Topaz may not use the microphone. Allow it in the settings of the browser for this page` : name === 'NotFoundError' ? t`No microphone was found` : t`The recording did not start.` })
@@ -102,8 +105,12 @@ export class Recorder {
   /** A phone that turns its screen off may stop the recording. */
   #stayAwake = async () => {
     if (this.state.status !== 'recording' || document.visibilityState !== 'visible') return
-    try { this.#awake = await navigator.wakeLock?.request('screen') ?? null } catch { /* the battery is low */ }
-    document.addEventListener('visibilitychange', this.#stayAwake, { once: true })
+    try {
+      const lock = await navigator.wakeLock?.request('screen') ?? null
+      if (this.state.status !== 'recording') { void lock?.release().catch(() => {}); return }
+      void this.#awake?.release().catch(() => {})
+      this.#awake = lock
+    } catch { /* the battery is low */ }
   }
   pause() {
     if (this.state.status !== 'recording') return
@@ -127,7 +134,9 @@ export class Recorder {
     await new Promise<void>(done => { media.addEventListener('stop', () => done(), { once: true }); if (media.state === 'inactive') done(); else media.stop() })
     for (const x of media.stream.getTracks()) x.stop()
     this.#media = null
+    document.removeEventListener('visibilitychange', this.#stayAwake)
     void this.#awake?.release().catch(() => {})
+    this.#awake = null
     await this.#writing
   }
   /** Gives the recording to `keep`. It is only forgotten once that worked. */

@@ -158,6 +158,7 @@ export function ownToolRoutes(app: FastifyInstance, { store, userOf, only }: { s
   })
   app.post<{ Body: Body }>('/api/mcp-servers/refresh', strict, async (req, reply) => {
     const s = find(req, req.body?.id)
+    toolUrl(s.url, only)
     const { tools, skipped } = await mcpTools(s, { ...until(reply), timeout: 20_000 })
     // What was allowed in the meantime counts.
     const now = find(req, s.id)
@@ -175,7 +176,10 @@ export function ownToolRoutes(app: FastifyInstance, { store, userOf, only }: { s
   })
   app.delete<{ Querystring: { id?: string } }>('/api/mcp-servers', async req => {
     const s = servers(userOf(req)).find(x => x.id === Number(req.query.id))
-    if (s) { store.removeConnection(userOf(req), 'mcp', s.id); void leave(s) }
+    if (s) {
+      store.removeConnection(userOf(req), 'mcp', s.id)
+      if (!only || only.includes(new URL(s.url).origin)) void leave(s)
+    }
     return { ok: true }
   })
   app.post<{ Body: Body }>('/api/mcp-servers/call', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, reply) => {

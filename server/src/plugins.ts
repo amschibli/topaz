@@ -43,6 +43,7 @@ export function pluginRoutes(app: FastifyInstance, { store, userOf }: { store: S
   app.put<{ Body: Record<string, unknown> | null }>('/api/plugins/data', { bodyLimit: 4 * DATA }, async req => {
     const data = req.body?.data
     if (typeof data !== 'string' || data.length > DATA) throw new OutsideError('This plugin wants to keep too much')
+    try { JSON.parse(data) } catch { throw new OutsideError('The plugin data is invalid') }
     if (!store.setPluginData(userOf(req), idOf(req.body?.id), data)) throw new OutsideError('This plugin is not installed any more')
     return { ok: true }
   })

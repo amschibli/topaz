@@ -57,8 +57,7 @@ export function connectedRoutes(app: FastifyInstance, { store, userOf, only }: {
   })
   app.delete<{ Querystring: { id?: string } }>('/api/issue-accounts', async req => {
     const id = Number(req.query.id) || 0
-    store.removeConnection(userOf(req), 'issues', id)
-    seen.delete(id)
+    if (store.connections(userOf(req), 'issues').some(a => a.id === id)) { store.removeConnection(userOf(req), 'issues', id); seen.delete(id) }
     return { ok: true }
   })
   /** Asked at most every five minutes, unless the user wants to know it now. */
@@ -82,9 +81,13 @@ export function connectedRoutes(app: FastifyInstance, { store, userOf, only }: {
 
   // ---- Mails that become notes ----
   /** Mails that wait here until a device has put them into the notes. Only one device gets each. */
-  const mails = new Map<number, { at: number; waiting: Map<number, { mail: Mail; given: number }>; top: number }>()
+  const mails = new Map<number, { at: number; fetched: number; waiting: Map<number, { mail: Mail; given: number }>; top: number }>()
   /** One look at a mailbox at a time, or two devices would get the same mail. */
   const looking = new Map<number, Promise<unknown>>()
+  const pruneCaches = (now = Date.now()) => {
+    for (const [id, x] of seen) if (now - x.at > 6 * ISSUES_MS) seen.delete(id)
+    for (const [id, box] of mails) if (now - box.fetched > 6 * LEASE_MS && !looking.has(id)) mails.delete(id)
+  }
   app.get('/api/mail-accounts', async req => store.connections<MailAccount>(userOf(req), 'mail').map(({ id, name, host, username, folder, as }) => ({ id, name, host, username, folder, as })))
   app.post<{ Body: Record<string, unknown> | null }>('/api/mail-accounts/folders', strict, async req => ({ folders: await mailFolders(checkMailServer(req.body ?? {}), only) }))
   app.post<{ Body: Record<string, unknown> | null }>('/api/mail-accounts', strict, async req => {
@@ -104,14 +107,16 @@ export function connectedRoutes(app: FastifyInstance, { store, userOf, only }: {
     return { ok: true }
   })
   app.get<{ Querystring: { fresh?: string } }>('/api/mails', async req => {
+    pruneCaches()
     const accounts = store.connections<MailAccount>(userOf(req), 'mail')
     const failed: { name: string; error: string }[] = []
     const lists = await Promise.all(accounts.map(async a => {
       const look = async () => {
         let box = mails.get(a.id)
-        if (!box) mails.set(a.id, box = { at: 0, waiting: new Map(), top: 0 })
+        if (!box) mails.set(a.id, box = { at: 0, fetched: Date.now(), waiting: new Map(), top: 0 })
         if (!box.waiting.size && Date.now() - box.at >= (req.query.fresh ? 5000 : MAIL_MS)) {
           box.at = Date.now()
+          box.fetched = box.at
           try {
             const now = store.connections<MailAccount>(userOf(req), 'mail').find(x => x.id === a.id)
             if (!now) return []

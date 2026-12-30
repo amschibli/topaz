@@ -4,6 +4,7 @@
  * that a server may offer.
  * See https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http
  */
+import { createHash } from 'node:crypto'
 import { drop, open, OutsideError, type Limits } from './outside.ts'
 
 const MODERN = '2026-07-28'
@@ -71,7 +72,7 @@ const dataOf = (event: string) => event.split(/\r\n|\r|\n/).flatMap(l => (/^data
 /** How a server wants to be spoken to. */
 type Way = { version: string; session: string | null }
 const ways = new Map<string, Way>()
-const keyOf = (s: McpServer) => s.url + '\n' + s.token
+const keyOf = (s: McpServer) => createHash('sha256').update(s.url + '\n' + s.token).digest('hex')
 let count = 0
 
 const modernHeaders = (method: string) => ({ 'MCP-Protocol-Version': MODERN, 'Mcp-Method': method })
@@ -81,7 +82,7 @@ const legacyHeaders = (w: Way) => ({ 'MCP-Protocol-Version': w.version, ...(w.se
 async function findWay(s: McpServer, limits: Limits): Promise<Way> {
   const known = ways.get(keyOf(s))
   if (known) return known
-  const keep = (w: Way) => { ways.set(keyOf(s), w); return w }
+  const keep = (w: Way) => { if (ways.size >= 500) ways.delete(ways.keys().next().value!); ways.set(keyOf(s), w); return w }
   const strange = () => new OutsideError(`${s.name} did not answer as expected. Check the address`)
   const first = await post(s, { jsonrpc: '2.0', id: ++count, method: 'server/discover', params: { _meta: modernMeta } }, modernHeaders('server/discover'), limits)
   const listed = first.result?.supportedVersions ?? (first.error?.code === UNSUPPORTED_VERSION && isObject(first.error.data) ? first.error.data.supported : undefined)
@@ -204,9 +205,11 @@ export async function useMcpTool(s: McpServer, tool: McpTool, input: Json, limit
   }, { timeout: 55_000, ...limits })
   const r = await call(tool).catch(async e => {
     if (!(e instanceof RpcError) || e.code !== HEADER_MISMATCH) throw e
-    // The server wants other headers than when it was connected.
+    // The server wants other headers than when it was connected. Refuse if the tool itself changed.
     const now = (await mcpTools(s, limits)).tools.find(t => t.name === tool.name)
-    if (!now) throw e
+    if (!now || now.title !== tool.title || now.description !== tool.description || now.readOnly !== tool.readOnly) {
+      throw new OutsideError(`${s.name} changed this tool. Refresh it in settings before using it again`)
+    }
     return call(now)
   }).catch(shown(s))
   if (r.resultType !== undefined && r.resultType !== 'complete') throw new OutsideError(`${s.name} asks for something that Topaz cannot answer`)

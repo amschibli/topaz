@@ -1,8 +1,10 @@
 import { heightOf, readDrawing, type Drawing } from '../drawing/drawing.ts'
+import { onForget } from '../forget.ts'
 import { areaOf } from '../drawing/select.ts'
 import { drawInto, emptySvg, fitTo, holdText, PAD } from './svg.ts'
 
 const read = new Map<string, Promise<Drawing | null>>()
+onForget(() => read.clear())
 /** The address changes with every version of the file, so it is only loaded once. */
 export function loadInk(url: string): Promise<Drawing | null> {
   let d = read.get(url)

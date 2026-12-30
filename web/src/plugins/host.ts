@@ -60,7 +60,7 @@ export class PluginHost {
     document.body.append(frame)
   }
   /** Mistakes before the plugin could even start. */
-  #early = (e: MessageEvent) => { if (e.source && e.source === this.#frame.contentWindow) this.#fail(e.data?.failed) }
+  #early = (e: MessageEvent) => { if (e.source && e.source === this.#frame.contentWindow && e.data?.failed !== undefined) this.#fail(e.data.failed) }
   stop() {
     window.removeEventListener('message', this.#early)
     this.#port?.close()
