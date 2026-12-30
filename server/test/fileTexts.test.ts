@@ -109,7 +109,8 @@ describe('texts on the server', () => {
   it('reads only pictures, with an AI that is set up', async () => {
     const id = (await call('PUT', '/api/ai', { name: 'Homelab', provider: 'openai', model: 'mock-model', baseUrl: ai.origin + '/v1', apiKey: ai.key })).body.id
     expect((await call('POST', `/api/ai/read-picture?ai=${id}`, JPEG)).body).toEqual({ text: ai.picture })
-    for (const bad of [Buffer.from('%PDF-1.7'), Buffer.from([0xff]), Buffer.concat([JPEG, Buffer.alloc(7_000_000)])]) expect((await call('POST', `/api/ai/read-picture?ai=${id}`, bad)).status).toBe(400)
+    for (const bad of [Buffer.from('%PDF-1.7'), Buffer.from([0xff])]) expect((await call('POST', `/api/ai/read-picture?ai=${id}`, bad)).status).toBe(400)
+    expect((await call('POST', `/api/ai/read-picture?ai=${id}`, Buffer.concat([JPEG, Buffer.alloc(7_000_000)]))).status).toBe(413)
     expect((await call('POST', '/api/ai/read-picture?ai=nobody', JPEG)).status).toBe(404)
     expect(ai.requests).toHaveLength(1)
   })

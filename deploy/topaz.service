@@ -7,8 +7,8 @@ After=network-online.target
 [Service]
 User=topaz
 WorkingDirectory=/opt/topaz
-Environment=NODE_ENV=production HOST=127.0.0.1 PORT=18000 TOPAZ_DATA=/var/lib/topaz
-# Set TOPAZ_TRUST_PROXY (e.g. 127.0.0.1) in /etc/topaz.env (chmod 600) once a local reverse proxy overwrites X-Forwarded-For.
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=18000 TOPAZ_DATA=/var/lib/topaz TOPAZ_TRUST_PROXY=127.0.0.1
+# Your own values, one NAME=VALUE per line. They count more than those above.
 EnvironmentFile=-/etc/topaz.env
 ExecStart=/usr/bin/env node --disable-warning=ExperimentalWarning server/src/main.ts
 Restart=on-failure

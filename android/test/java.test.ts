@@ -75,7 +75,7 @@ describe('the files on Android', () => {
     writeFileSync(root + '/page.html', '<script>1</script>')
     writeFileSync(root + '/secret.md', 'x')
     const page = await java.attachment('page.html')
-    expect([page.type, page.headers['content-disposition'], page.headers['x-content-type-options']]).toEqual(['application/octet-stream', 'attachment', 'nosniff'])
+    expect([page.type, page.headers['content-disposition'], page.headers['x-content-type-options']]).toEqual(['application/octet-stream', "attachment; filename*=UTF-8''page.html", 'nosniff'])
     expect((await java.attachment('secret.md')).status).toBe(404)
   })
   it('knows the same kinds of files as the server', () => {

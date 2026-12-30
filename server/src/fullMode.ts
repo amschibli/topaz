@@ -127,7 +127,8 @@ export async function* askFull(o: FullOptions, question: string, signal: AbortSi
       const description = text(input.description)
       if (await o.approve({ kind: 'command', text: visible(command), about: visible(description).slice(0, 300) }, signal) === 'no') return deny('The user did not allow this command.')
       await (copied ??= copyNotes(o.folder, o.copies))
-      return { behavior: 'allow', updatedInput: { command, ...(description && { description }) } }
+      // Its time limit stays. Running in the background does not, because nobody would see it go on.
+      return { behavior: 'allow', updatedInput: { command, ...(description && { description }), ...(typeof input.timeout === 'number' && { timeout: input.timeout }) } }
     }
     if (tool !== 'Write' && tool !== 'Edit') return deny('This is not possible here.')
     const filePath = text(input.file_path)

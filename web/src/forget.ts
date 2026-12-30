@@ -23,7 +23,7 @@ const cleanups = new Set<() => void>()
 /** Registers an in-memory cache cleanup to run on logout without pulling lazy modules into the main bundle. */
 export function onForget(fn: () => void) { cleanups.add(fn) }
 
-const ACCOUNT_KEYS = ['topaz-logins', 'topaz-hidden-calendars', 'topaz-last-calendar', 'topaz-theme']
+const ACCOUNT_KEYS = ['topaz-logins', 'topaz-hidden-calendars', 'topaz-last-calendar']
 
 /** Whatever is kept for a vault has its name at the end. */
 export function forgetStored(dbName: string) {

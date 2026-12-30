@@ -92,7 +92,7 @@ async function load(link: URL, only: string | undefined): Promise<string> {
         status = r.status; location = r.location; body = r.body; cancel = r.cancel
       } else {
         const res = await fetch(at, { redirect: 'manual', signal, headers: { Accept: 'text/calendar, */*;q=0.5' } })
-        status = res.status; location = res.headers.get('location'); body = res.body ?? []; cancel = () => res.body?.cancel()
+        status = res.status; location = res.headers.get('location'); body = (res.body ?? []) as unknown as AsyncIterable<Uint8Array>; cancel = () => res.body?.cancel()
       }
       if (status >= 300 && status < 400 && location) {
         await cancel()

@@ -721,7 +721,7 @@ export class Vault {
       const folders = this.#planned('old').map(([f]) => f).filter(f => f === from || within(from)(f))
       if (this.#closed) throw new ApiError(0, '')
       this.#note('went', from, to)
-      await this.persist()
+      this.#storeNow()
       try { await this.#remote.moveFolder(from, to) } catch (e) {
         if (hopeless(e)) throw e
         if ((e as ApiError).status < 500) this.#note('went', from, null)
@@ -735,7 +735,7 @@ export class Vault {
       this.#foldersFor(to)
     }
     for (const [path] of this.#planned('new').sort(([a], [b]) => a.length - b.length)) {
-      if (await step(path, async () => { if (this.#plan.has('new ' + path)) this.#note('new', path, 'asked'); await this.persist(); return this.#remote.createFolder(path) })) this.#folderMade(path)
+      if (await step(path, () => { if (this.#plan.has('new ' + path)) this.#note('new', path, 'asked'); this.#storeNow(); return this.#remote.createFolder(path) })) this.#folderMade(path)
     }
 
     const stuck = new Set<string>()
@@ -751,7 +751,7 @@ export class Vault {
       const to = aside ? next.to.replace(/(\.[^./]*)?$/, end => ` (moving ${Date.now().toString(36)})${end}`) : next.to
       let there: string | null = to
       this.#note('went', next.from, to)
-      await this.persist()
+      this.#storeNow()
       const settled = await step(next.to, async () => { await this.#remote.move(next.from, to); this.#note('went', next.from, null) }, status => {
         if (status < 500) this.#note('went', next.from, null)
         // Either the answer got lost, or it was moved or deleted elsewhere. The next look at the server will tell.
@@ -782,7 +782,7 @@ export class Vault {
       // What is still in it goes first, in the next round.
       if ([...this.#held()].some(within(path))) continue
       // If there is something else in it, it stays, and the next look at the server brings it back here.
-      if (await step(path, async () => { this.#note('old', path, 'asked'); await this.persist(); return this.#remote.removeFolder(path) }, status => status === 404 || status === 409 || undefined)) this.#folderGone(path)
+      if (await step(path, () => { this.#note('old', path, 'asked'); this.#storeNow(); return this.#remote.removeFolder(path) }, status => status === 404 || status === 409 || undefined)) this.#folderGone(path)
     }
 
     for (const [path, id] of this.#planned('up')) {
@@ -795,7 +795,7 @@ export class Vault {
       let there = at
       if (file) {
         this.#note('sent', at, `${id} ${file.size}`)
-        await this.persist()
+        this.#storeNow()
         if (!await step(path, async () => { there = (await this.#remote.attach(at, file)).path }, status => { if (status < 500) this.#note('sent', at, null); return false })) continue
         this.#note('sent', at, null)
         // Deleted here meanwhile. The next look at the server tells which version it has.
@@ -829,7 +829,7 @@ export class Vault {
     const before = sent.tried?.at === path ? sent.tried.of : []
     this.notes.set(path, { ...sent, tried: { at: path, of: [...before.filter(x => x !== markOf(sent.text)), markOf(sent.text)].slice(-MOST_TRIED) } })
     this.#touch(path)
-    await this.persist()
+    this.#storeNow()
     const sending = (this.#sending = { path } as { path: string | null })
     let r: SaveResult
     try {

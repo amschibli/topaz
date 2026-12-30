@@ -51,6 +51,12 @@ const tool = async (token: string, name: string, args: object = {}): Promise<[er
   return [body.result.isError, body.result.content[0].text]
 }
 
+it('finds notes beyond what is kept in memory', async () => {
+  for (let i = 0; i < 36; i++) mock.put(`Large/${i}.md`, 'x'.repeat(1_000_000) + ' needle')
+  const token = await make({ folder: 'Large' })
+  for (let i = 0; i < 2; i++) expect((await tool(token, 'search_notes', { query: 'needle' }))[1]).toMatch(/^36 notes found/)
+})
+
 describe('who gets in', () => {
   it('only those with a valid access token, and no web page', async () => {
     const token = await make()

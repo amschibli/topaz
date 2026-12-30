@@ -215,12 +215,11 @@ export class Access {
       const present = new Set(all.map(e => e.path))
       for (const path of texts.keys()) if (!present.has(path)) texts.delete(path)
     }
-    let bytes = 0
-    for (const [path, t] of texts) {
-      bytes += t.text.length
-      if (bytes > MAX_KEPT_BYTES) texts.delete(path)
-    }
-    return entries.flatMap(e => { const t = texts.get(e.path); return t ? [{ name: nameOf(e), modified: e.modified, text: t.text }] : [] })
+    const found = entries.flatMap(e => { const t = texts.get(e.path); return t ? [{ name: nameOf(e), modified: e.modified, text: t.text }] : [] })
+    // Only what is kept for the next time is limited. This search gets everything.
+    let kept = 0
+    for (const [path, t] of texts) if ((kept += t.text.length) > MAX_KEPT_BYTES) texts.delete(path)
+    return found
   }
   close() { for (const k of this.#kept.values()) clearTimeout(k.timer); this.#kept.clear() }
 }

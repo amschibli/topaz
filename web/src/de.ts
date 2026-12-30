@@ -2613,6 +2613,7 @@ export const deServer: Record<string, string> = {
   '{0} changed this tool. Refresh it in settings before using it again': '{0} hat dieses Werkzeug geändert. Aktualisiere es zuerst in den Einstellungen',
   'There are too many passkeys. Remove one first': 'Es gibt zu viele Passkeys. Entferne zuerst einen',
   'The WebDAV folder has too many files': 'Der WebDAV-Ordner hat zu viele Dateien',
+  'The WebDAV folders are nested too deeply': 'Die WebDAV-Ordner sind zu tief verschachtelt',
   'There are no notes in this folder': 'In diesem Ordner sind keine Notizen',
   'This link does not work, or no longer. Publish the calendar again and copy the new link': 'Dieser Link funktioniert nicht oder nicht mehr. Veröffentliche den Kalender nochmals und kopiere den neuen Link',
   'The server of the link reported a problem. Try again later': 'Der Server des Links meldet ein Problem. Versuche es später nochmals',

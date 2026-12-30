@@ -176,6 +176,8 @@ export class WebDav {
       }
       level = next
     }
+    // What is missing from a list would look deleted.
+    if (level.length) throw new DavError(502, 'The WebDAV folders are nested too deeply')
     return all
   }
 

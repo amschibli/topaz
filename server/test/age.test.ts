@@ -64,3 +64,12 @@ it('makes archives that tar unpacks', async () => {
     for (const [name, b] of files) expect(sum(out(name))).toBe(sum(b))
   } finally { rmSync(dir, { recursive: true }) }
 })
+
+it('opens a copy that arrives in large pieces', async () => {
+  const data = randomBytes(200_000)
+  const file = await locked(data)
+  async function* whole() { yield file }
+  const parts: Buffer[] = []
+  for await (const p of unlock(whole(), PASS)) parts.push(p)
+  expect(Buffer.concat(parts).equals(data)).toBe(true)
+})

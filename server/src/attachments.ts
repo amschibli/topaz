@@ -37,7 +37,7 @@ export async function addAttachment(dav: WebDav, path: string, data: Buffer): Pr
         throw r
       }
       const len = res.headers.get('content-length')
-      if (len && Number(len) !== data.length) { await res.body?.cancel(); continue }
+      if (len && !res.headers.get('content-encoding') && Number(len) !== data.length) { await res.body?.cancel(); continue }
       if (Buffer.from(await res.arrayBuffer()).equals(data)) return at
     }
   }

@@ -74,7 +74,7 @@ it('takes what is there already if the user wants that, a few at a time, with fi
       seen.push(m.subject)
       expect(m.as).toBe('note')
       if (m.files.length) {
-        expect([m.files, m.html, m.text]).toEqual([[{ name: '..-a.pdf', type: 'application/pdf', size: 4 }], '<p>Hi</p>', null])
+        expect([m.files, m.html, m.text]).toEqual([[{ name: '-a.pdf', type: 'application/pdf', size: 4 }], '<p>Hi</p>', null])
         const file = await ctx.app.inject({ url: `/api/mails/file?account=${m.account}&uid=${m.uid}&n=0`, cookies })
         expect([file.body, file.headers['content-type'], file.headers['content-disposition']]).toEqual(['%PDF', 'application/octet-stream', 'attachment'])
       }

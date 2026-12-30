@@ -77,7 +77,7 @@ export async function* unlock(source: AsyncIterable<Uint8Array>, passphrase: str
   let m: RegExpExecArray | null = null
   while (!m) {
     const { value, done } = await input.next()
-    if (done || start.length + value.length > 4096) throw damaged()
+    if (done || start.length > 4096) throw damaged()
     start = Buffer.concat([start, value])
     m = /^(age-encryption\.org\/v1\n-> scrypt ([A-Za-z0-9+/]{22}) (\d{1,2})\n([A-Za-z0-9+/]{43})\n---) ([A-Za-z0-9+/]{43})\n/.exec(start.toString('latin1'))
   }
