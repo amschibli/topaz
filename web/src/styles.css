@@ -378,7 +378,7 @@ textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; backgr
 .chat-tools { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 18px 0 0; padding: 0; border: 0; }
 .chat-tools legend { margin-bottom: 4px; padding: 0; color: var(--muted); font-size: 0.867rem; font-weight: 600; }
 /* The program lays its question over this place. */
-.program-asks { flex: none; max-height: 62%; border-radius: 12px; outline: none; }
+.program-asks { flex: none; max-height: 62%; border-radius: 8px; outline: none; }
 .chat-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* With a single chat, its number says nothing. */
 .chat-bar .chat-tabs:not(:has(> span ~ span)) > span { display: none; }

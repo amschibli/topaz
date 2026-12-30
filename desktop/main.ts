@@ -11,6 +11,7 @@ import { buildApp, COOKIE } from '../server/src/app.ts'
 import type { Approve } from '../server/src/fullMode.ts'
 import type { Notice } from '../server/src/reminders.ts'
 import { folderProblem } from './folder.ts'
+import { ASK_PAGE, readLooks } from './looks.ts'
 
 const WEBSITE = 'https://topaz-notes.app'
 const REPO = 'https://github.com/amschibli/topaz'
@@ -60,13 +61,12 @@ async function start() {
   let focusQuestion: (() => void) | null = null
   // It belongs to the program and not to the page, also where it is shown within the chat. So nothing in a note can press its buttons.
   async function approve({ kind, text, path, edit, about }: Parameters<Approve>[0], signal: AbortSignal): ReturnType<Approve> {
-    // The page only says whether it is dark. If it said the colours, it could make a text invisible.
-    const looks = window?.webContents.executeJavaScript('getComputedStyle(document.documentElement).colorScheme === "dark" || (getComputedStyle(document.documentElement).colorScheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)').catch(() => false)
-    const dark = await Promise.race([looks, new Promise(done => setTimeout(done, 500))]) === true
+    const said = window?.webContents.executeJavaScript(ASK_PAGE).catch(() => null)
+    const looks = readLooks(await Promise.race([said, new Promise(done => setTimeout(done, 500))]))
     if (signal.aborted) return 'no'
     const command = kind === 'command', auto = kind === 'auto'
     const question = {
-      dark, lang: say('en', 'de'), text, edit,
+      looks, lang: say('en', 'de'), text, edit,
       title: auto ? say('Turn on the auto mode for this chat?', 'Auto-Modus für diesen Chat einschalten?') : command ? say('Claude Code wants to run a command', 'Claude Code möchte einen Befehl ausführen')
         : edit ? say(`Claude Code wants to change “${path}”`, `Claude Code möchte «${path}» ändern`) : say(`Claude Code wants to write “${path}”`, `Claude Code möchte «${path}» schreiben`),
       'about-label': about ? say('What Claude says it is for', 'Wofür, laut Claude') : '',
@@ -88,8 +88,8 @@ async function start() {
     /** Null if the chat cannot be seen. */
     const inChat = async (window: BrowserWindow): Promise<Answer | null> => {
       const view = new WebContentsView({ webPreferences }), page = window.webContents
-      view.setBackgroundColor(dark ? '#1b1e20' : '#ffffff')
-      view.setBorderRadius(12)
+      view.setBackgroundColor(looks.colors.bg)
+      view.setBorderRadius(8)
       view.setVisible(false)
       window.contentView.addChildView(view)
       let end = () => {}
@@ -140,7 +140,7 @@ async function start() {
     const width = Math.max(360, Math.min(640, area.width - 40)), most = Math.max(360, area.height * 0.8)
     const win = new BrowserWindow({
       ...(window && { parent: window, modal: true }), show: false, useContentSize: true, width, height: 300, minimizable: false, maximizable: false, fullscreenable: false,
-      title: 'Topaz', autoHideMenuBar: true, backgroundColor: dark ? '#1b1e20' : '#ffffff', webPreferences,
+      title: 'Topaz', autoHideMenuBar: true, backgroundColor: looks.colors.bg, webPreferences,
     })
     win.removeMenu()
     win.setMinimumSize(360, 220)

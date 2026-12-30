@@ -173,8 +173,14 @@ const steps = {
     // The auto mode is asked about once.
     await chat.getByRole('button', { name: 'New chat' }).click()
     await chat.getByLabel('What Claude Code may do').selectOption('auto')
+    // It has the colors of the theme, and nothing is left empty below the buttons.
+    const theme = { bg: '#1e1e2e', side: '#181825', raised: '#313244', line: '#45475a', edge: '#7f849c', text: '#cdd6f4', muted: '#bac2de', accent: '#89b4fa', 'on-accent': '#11111b' }
+    await page.evaluate(theme => { const root = document.documentElement; root.dataset.theme = 'dark'; for (const [k, v] of Object.entries(theme)) root.style.setProperty('--' + k, v) }, theme)
     await ask('Again')
     const third = await asks('Turn on the auto mode for this chat?')
+    same(await third.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color, document.fonts.check('1em Topaz')]), ['rgb(30, 30, 46)', 'rgb(205, 214, 244)', true], 'the look of the question')
+    await until('The right height', () => third.evaluate(() => Math.abs(innerHeight - 2 - document.querySelector('main').getBoundingClientRect().height) < 2))
+    await picture(page, 'auto-place')
     await picture(third, 'auto')
     await third.getByRole('button', { name: 'Turn on' }).click()
     await chat.getByText('Hello from the stand-in.').waitFor()
