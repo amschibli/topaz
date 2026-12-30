@@ -13,6 +13,13 @@ name_in() { at "$1" config --images topaz | head -1; }
 start() { at app up -d --no-build --wait --wait-timeout 120 && at app exec -T topaz $tool check; }
 running=$(at "$([ -d app.new ] && echo app.new || echo app)" ps -aq topaz | head -1)
 [ -z "$running" ] || running=$(docker inspect -f '{{.Image}}' "$running")
+# After "docker compose down" there is no container any more. Then it is the version that would start now, so that there is a way back.
+if [ -z "$running" ] && [ -d app ]; then
+  running=$(image_of "$(name_in app)")
+  [ -n "$running" ] || running=$(image_of topaz:running)
+  # Its image was removed as well. Below, it is built again.
+  [ -n "$running" ] || running=topaz:gone
+fi
 # The version that runs gets a name of its own before anything else happens: topaz:running. In the image store of newer Docker
 # installations an image cannot be found any more once a build has taken its last name, even while its container goes on.
 if [ -n "$running" ] && ! docker tag "$running" topaz:running 2>/dev/null; then

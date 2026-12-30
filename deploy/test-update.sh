@@ -46,6 +46,13 @@ grep -q 'made to fail' log.txt || { cat log.txt; fail "the reason is not shown";
 runs two; login "a broken update"
 ok "a version that does not start is replaced by the old one, with its data"
 
+(cd app && docker compose down </dev/null) >/dev/null 2>&1
+next broken
+sed -i '1i throw new Error("made to fail")' app.new/server/src/main.ts
+if update; then fail "a broken version counts as good after docker compose down"; fi
+runs two; login "a broken update after docker compose down"
+ok "there is a way back after docker compose down too"
+
 next empty
 sed -i 's/^RUN npm run build$/RUN npm run build \&\& echo > web\/dist\/index.html/' app.new/Dockerfile
 if update; then fail "a version without its page counts as good"; fi
