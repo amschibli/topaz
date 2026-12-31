@@ -16,11 +16,14 @@ const TIPS: { icon: typeof Search; name: string; about: () => string; simple?: b
 ]
 
 /** Greets someone with a new account: first asks what they need, then says how to begin. */
-export function Welcome({ onClose, onRestore }: { onClose: () => void; /** For the app on a phone, whose notes are gone if it was deleted. */ onRestore: () => void }) {
+export function Welcome({ onClose, onRestore, onExample, empty }: { onClose: () => void; /** Adds a note to try out. Null without flashcards. */ onExample: (() => void) | null; /** Certainly has no notes yet: before the first sync, nobody knows. */ empty: boolean; /** For the app on a phone, whose notes are gone if it was deleted. */ onRestore: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const { simple } = useSettings()
   const [chosen, setChosen] = useState(false)
+  // Whoever brings notes along may not want another one among them.
+  const [wanted, setWanted] = useState<boolean | null>(null)
+  const example = wanted ?? empty
   useEffect(() => { ref.current!.showModal() }, [])
   // The button that was pressed is gone, and a screen reader should say what is there now.
   useEffect(() => { heading.current!.focus(); ref.current!.scrollTop = 0 }, [chosen])
@@ -41,9 +44,10 @@ export function Welcome({ onClose, onRestore }: { onClose: () => void; /** For t
           <ul className="tips">
             {TIPS.filter(x => (x.simple ?? simple) === simple).map(({ icon: Icon, name, about }) => <li key={name}><Icon /><div><strong>{name}</strong><p>{about()}</p></div></li>)}
           </ul>
+          {onExample && <label className="check"><input type="checkbox" checked={example} onChange={e => setWanted(e.target.checked)} />{t`Add an example: a picture with hidden labels as flashcards`}</label>}
           <div className="actions">
             <button onClick={() => setChosen(false)}>{t`Back`}</button>
-            <button className="primary" onClick={() => ref.current!.close()}>{t`Let’s go`}</button>
+            <button className="primary" onClick={() => { if (example) onExample?.(); ref.current!.close() }}>{t`Let’s go`}</button>
           </div>
         </>
       )}
