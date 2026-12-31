@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<!-- Made by scripts/website/guide.mjs. Changes here get lost. -->
+<html lang="de-CH">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anleitung · Topaz</title>
+  <meta name="description" content="Das Wichtigste in Topaz, Schritt für Schritt und mit Bildern: Notizen, Karteikarten, Prüfungen, Kalender, Handschrift und Sicherung.">
+  <link rel="canonical" href="https://topaz-notes.app/de/anleitung/">
+  <link rel="alternate" hreflang="en" href="https://topaz-notes.app/guide/">
+  <link rel="alternate" hreflang="de" href="https://topaz-notes.app/de/anleitung/">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0d11" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="../../logo.svg">
+  <style>
+    @font-face { font-family: "Atkinson Next"; src: url(../../fonts/next.woff2) format("woff2"); font-weight: 200 800; font-display: swap }
+    @font-face { font-family: "Atkinson Mono"; src: url(../../fonts/mono.woff2) format("woff2"); font-weight: 200 800; font-display: swap }
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#fff, #0c0d11);
+      --ink: light-dark(#0e1015, #f1f2f6);
+      --dim: light-dark(#565b69, #a3a9b8);
+      --pale: light-dark(#f4f5f8, #13151b);
+      --line: light-dark(#e1e4ea, #292d38);
+      --accent: light-dark(#3044e4, #98a7ff)
+    }
+    * { box-sizing: border-box; min-width: 0 }
+    html { scroll-behavior: smooth; scroll-padding-top: 20px }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Atkinson Next", system-ui, sans-serif; overflow-wrap: break-word }
+    header, main, footer { max-width: 860px; margin: 0 auto; padding: 0 20px }
+    header { display: flex; align-items: center; justify-content: space-between; min-height: 68px }
+    header a { display: inline-flex; align-items: center; min-height: 44px }
+    .logo { gap: 10px; font-weight: 750; font-size: 1.2rem; text-decoration: none }
+    .logo img { width: 30px; height: 30px }
+    main { padding-block: clamp(28px, 6vw, 64px) }
+    h1 { margin: 0; font-size: clamp(2rem, 6vw, 3rem); line-height: 1.08; letter-spacing: -.03em; text-wrap: balance }
+    h2 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.15; letter-spacing: -.02em; text-wrap: balance }
+    p { margin: 12px 0 0; max-width: 66ch }
+    a { color: inherit; text-underline-offset: 3px }
+    main a { color: var(--accent) }
+    code { padding: 1px 5px; border-radius: 5px; background: var(--pale); font: .9em "Atkinson Mono", ui-monospace, Menlo, Consolas, monospace }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+    nav ol { columns: 2; column-gap: 32px; margin: 28px 0 0; padding: 0 0 0 1.6em }
+    nav li { padding: 5px 0; break-inside: avoid }
+    section { margin-top: clamp(48px, 8vw, 80px) }
+    section ol { max-width: 66ch; margin: 16px 0 0; padding-left: 1.6em }
+    section li { padding: 4px 0 4px 4px }
+    li::marker { color: var(--dim); font-weight: 650 }
+    section img { display: block; width: 100%; height: auto; margin-top: 22px; border: 1px solid var(--line); border-radius: 12px }
+    .narrow img { max-width: 560px }
+    .tall img { max-width: 300px }
+    .tip { padding: 12px 16px; border-radius: 10px; background: var(--pale) }
+    section .tip { margin-top: 18px }
+    footer { padding-block: 24px; border-top: 1px solid var(--line); color: var(--dim); font-size: .95rem }
+    @media (max-width: 560px) { nav ol { columns: 1 } }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+  </style>
+</head>
+
+<body>
+  <header><a class="logo" href="../"><img src="../../logo.svg" alt="">Topaz</a><a href="../../guide/" hreflang="en" lang="en">English</a></header>
+  <main>
+    <h1>So verwendest du Topaz</h1>
+    <p>Zehn kurze Anleitungen. Wähle, was du tun willst. Noch nicht installiert? <a href="../#install">Topaz herunterladen</a></p>
+    <nav aria-label="Inhalt">
+      <ol>
+        <li><a href="#erste-notiz">Die erste Notiz schreiben</a></li>
+        <li><a href="#karteikarten">Karteikarten erstellen und lernen</a></li>
+        <li><a href="#bild-verdecken">Beschriftungen in einem Bild verdecken</a></li>
+        <li><a href="#pruefung-vorbereiten">Eine Prüfung vorbereiten</a></li>
+        <li><a href="#alte-pruefung">Mit einer alten Prüfung üben</a></li>
+        <li><a href="#kalender">Den Kalender verwenden</a></li>
+        <li><a href="#handschrift">Von Hand schreiben</a></li>
+        <li><a href="#handy">Topaz aufs Handy holen</a></li>
+        <li><a href="#sicherung">Notizen sichern</a></li>
+        <li><a href="#ki">Eine KI zu deinen Notizen fragen</a></li>
+      </ol>
+    </nav>
+    <p class="tip"><b>Ein Knopf fehlt?</b> Topaz kann ausblenden, was du nicht brauchst, und der einfache Modus blendet viel aus. Öffne <b>Einstellungen</b>, <b>Anzeige</b> und schalte es ein.</p>
+    <section id="erste-notiz">
+      <h2>Die erste Notiz schreiben</h2>
+      <p>Eine Notiz ist eine Textdatei in deinem Ordner. Topaz speichert sie, während du schreibst.</p>
+      <ol>
+        <li>Wähle <b>Neue Notiz</b> und schreibe los. Einen Namen kannst du später geben.</li>
+        <li>Tippe <code>/</code>, um eine Tabelle, ein Bild oder eine Aufgabenliste einzufügen.</li>
+        <li>Tippe <code>[[</code> und wähle eine andere Notiz, um sie zu verlinken.</li>
+        <li>Über <b>Notizen durchsuchen</b> oberhalb der Liste findest du sie wieder.</li>
+      </ol>
+      <picture><source srcset="../../guide/note-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/note-de-light.webp" width="1400" height="868" loading="lazy" alt="Eine Notiz über Photosynthese, daneben die Ordner"></picture>
+    </section>
+    <section id="karteikarten">
+      <h2>Karteikarten erstellen und lernen</h2>
+      <p>Karteikarten stehen in deinen Notizen. Topaz fragt dich wieder, kurz bevor du etwas vergisst.</p>
+      <ol>
+        <li>Schreibe oben in die Notiz ein Tag, zum Beispiel <code>#flashcards/Biologie</code>. Das Wort nach dem Schrägstrich ist der Stapel.</li>
+        <li>Schreibe jede Karte auf eine eigene Zeile, mit zwei Doppelpunkten: <code>Welches Gas geben Pflanzen ab?::Sauerstoff</code></li>
+        <li>Öffne <b>Karteikarten</b> und wähle den Stapel.</li>
+        <li>Antworte im Kopf, wähle <b>Antwort anzeigen</b> und sage, wie gut du es wusstest: <b>Nochmal</b>, <b>Schwer</b>, <b>Gut</b> oder <b>Einfach</b>.</li>
+      </ol>
+      <picture><source srcset="../../guide/cards-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/cards-de-light.webp" width="1400" height="912" loading="lazy" alt="Eine Karteikarte mit Antwort, darunter vier Knöpfe"></picture>
+      <p class="tip"><b>Gut zu wissen:</b> Im einfachen Modus fragt der Knopf <b>Karteikarte erstellen</b> nach Frage und Antwort, ganz ohne Zeichen. Mit einer KI schlägt <b>Karteikarten mit KI erstellen</b> im Menü ⋯ einer Notiz Karten vor.</p>
+    </section>
+    <section id="bild-verdecken" class="narrow">
+      <h2>Beschriftungen in einem Bild verdecken</h2>
+      <p>Gut für Anatomie, Karten und Schemas: Aus jeder verdeckten Beschriftung wird eine Karteikarte.</p>
+      <ol>
+        <li>Ziehe ein Bild in eine Notiz oder füge es mit Ctrl+V ein.</li>
+        <li>Öffne das Menü ⋯ der Notiz und wähle <b>Teile eines Bildes als Karteikarten verdecken</b>.</li>
+        <li>Ziehe ein Kästchen über eine Beschriftung und schreibe darunter, was dort steht. Das machst du für jede Beschriftung.</li>
+        <li>Wähle <b>Speichern</b>. Die Karten sind jetzt unter <b>Karteikarten</b>.</li>
+      </ol>
+      <picture><source srcset="../../guide/cover-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/cover-de-light.webp" width="1120" height="1439" loading="lazy" alt="Eine Pflanzenzelle mit vier verdeckten Beschriftungen und einem Feld für jede Antwort"></picture>
+      <p class="tip"><b>Gut zu wissen:</b> Topaz schreibt unter das Bild einige Zeilen mit Zahlen. Darin steht, wo die Kästchen sind, also lass sie so. Um ein Kästchen zu ändern, öffnest du dasselbe Menü nochmals.</p>
+    </section>
+    <section id="pruefung-vorbereiten">
+      <h2>Eine Prüfung vorbereiten</h2>
+      <p>Topaz verteilt deine Karten auf die Tage bis zur Prüfung.</p>
+      <ol>
+        <li>Öffne <b>Lernen</b> und wähle <b>Prüfung hinzufügen</b>.</li>
+        <li>Gib Name, Datum und Stapel ein und wähle <b>Speichern</b>.</li>
+        <li>Komm jeden Tag vorbei und wähle <b>Jetzt lernen</b>. Du bekommst so viele Karten, dass du rechtzeitig fertig bist.</li>
+        <li>Mit <b>Probeprüfung</b> prüfst du dich, bevor es zählt.</li>
+      </ol>
+      <picture><source srcset="../../guide/exam-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/exam-de-light.webp" width="1400" height="1042" loading="lazy" alt="Die Seite zum Lernen, mit einer Prüfung in 22 Tagen und dem, was heute ansteht"></picture>
+      <p class="tip"><b>Gut zu wissen:</b> Mit einer KI zeigt <b>Lernziele …</b>, was in deinen Notizen noch fehlt, und <b>Zusammenfassung …</b> schreibt dir eine Seite zum Durchlesen.</p>
+    </section>
+    <section id="alte-pruefung">
+      <h2>Mit einer alten Prüfung üben</h2>
+      <p>Du löst sie auf Zeit, und eine KI sagt dir, was noch fehlt. Dafür brauchst du eine KI, siehe <a href="#ki">unten</a>.</p>
+      <ol>
+        <li>Öffne <b>Lernen</b> und wähle <b>Alte Prüfung üben …</b></li>
+        <li>Füge die Prüfung als PDF, Word-Datei oder Foto hinzu, und die Lösungen, falls du sie hast. Wähle <b>Aufgaben suchen</b>.</li>
+        <li>Sieh dir die Aufgaben an und korrigiere sie, wenn nötig. <b>Starten</b> startet die Uhr.</li>
+        <li>Schreibe deine Antworten und wähle <b>Abgeben</b>. Danach siehst du Punkte, was gefehlt hat, und Karteikarten für deine Lücken.</li>
+      </ol>
+      <picture><source srcset="../../guide/old-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/old-de-light.webp" width="1400" height="1172" loading="lazy" alt="Das Ergebnis einer alten Prüfung: Punkte pro Aufgabe, was richtig war und was fehlt"></picture>
+      <p class="tip"><b>Gut zu wissen:</b> Die Punkte sind eine Schätzung, und die KI kann sich irren. Prüfung und Antworten gehen an den KI-Dienst. Verwende deshalb nur Prüfungen, die du haben darfst.</p>
+    </section>
+    <section id="kalender">
+      <h2>Den Kalender verwenden</h2>
+      <p>Lektionen, freie Zeit und Aufgaben stehen auf einer Seite.</p>
+      <ol>
+        <li>Öffne <b>Kalender</b> und wähle <b>Neuer Termin</b>.</li>
+        <li>Eine Zeile genügt: <code>Matheprüfung Freitag 10:00 Zimmer 204</code>. Schau, was Topaz daraus gemacht hat, und wähle <b>Speichern</b>.</li>
+        <li>Der Stift neben einer Lektion legt eine Notiz dazu an.</li>
+        <li>Ziehe eine Aufgabe in eine freie Stunde der Woche, um sie einzuplanen.</li>
+      </ol>
+      <picture><source srcset="../../guide/week-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/week-de-light.webp" width="1400" height="952" loading="lazy" alt="Eine Schulwoche im Kalender, mit Lektionen und zwei Aufgaben"></picture>
+      <p class="tip"><b>Gut zu wissen:</b> Gibt deine Schule ihren Kalender heraus? Füge ihn unter <b>Einstellungen</b>, <b>Kalender und Aufgaben</b>, <b>Kalender über einen Link hinzufügen</b> hinzu. Das geht auch mit Outlook und Google.</p>
+    </section>
+    <section id="handschrift">
+      <h2>Von Hand schreiben</h2>
+      <p>Für Skizzen, Formeln und alles, was mit dem Stift schneller geht. Finger oder Maus gehen auch.</p>
+      <ol>
+        <li>Öffne eine Notiz und wähle oben <b>Von Hand schreiben</b>. Auf dem Handy steht es im Menü ⋯.</li>
+        <li>Schreibe. Oben findest du Stift, Marker, Radierer und Formen sowie das Papier.</li>
+        <li>Wähle <b>Speichern und schliessen</b>. Die Seite steht jetzt in deiner Notiz.</li>
+        <li>Klicke auf die Zeichnung, um weiterzumachen.</li>
+      </ol>
+      <picture><source srcset="../../guide/pen-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/pen-de-light.webp" width="1400" height="912" loading="lazy" alt="Eine Skizze auf kariertem Papier: Licht fällt auf ein Blatt, und daraus wird Zucker"></picture>
+    </section>
+    <section id="handy" class="tall">
+      <h2>Topaz aufs Handy holen</h2>
+      <p>Das Handy öffnet Topaz von deinem Server und funktioniert danach auch ohne Verbindung.</p>
+      <ol>
+        <li>Du brauchst Topaz <a href="https://github.com/amschibli/topaz/blob/main/docs/install.md">auf einem Server</a>, mit einer Adresse, die mit <code>https://</code> beginnt. Die <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">Anleitung für Handys</a> (englisch) zeigt zwei Wege dazu.</li>
+        <li>Android: Öffne die Adresse in Chrome, dann das Menü mit den drei Punkten, und installiere die App.</li>
+        <li>iPhone und iPad: Öffne die Adresse in Safari, dann <b>Teilen</b> und <b>Zum Home-Bildschirm</b>.</li>
+        <li>Melde dich an und warte, bis <b>Synchron</b> steht. Deine Notizen sind jetzt auf dem Handy.</li>
+      </ol>
+      <picture><source srcset="../../guide/phone-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/phone-de-light.webp" width="640" height="1247" loading="lazy" alt="Die Startseite von Topaz auf dem Handy"></picture>
+      <p class="tip"><b>Gut zu wissen:</b> Unter <b>Einstellungen</b>, <b>Erinnerungen</b> lässt du dich an fällige Karten erinnern.</p>
+    </section>
+    <section id="sicherung">
+      <h2>Notizen sichern</h2>
+      <p>Topaz sichert von selbst: auf einem Server jede Nacht, in der Desktop-App an jedem Tag, an dem sie offen ist.</p>
+      <ol>
+        <li>Öffne <b>Einstellungen</b>, <b>Synchronisation</b>. <b>Letzte Sicherung</b> zeigt, wann es war, und <b>Jetzt sichern</b> macht sofort eine.</li>
+        <li>Diese Kopien liegen auf derselben Festplatte. Speichere ab und zu eine an einem anderen Ort, mit <b>Als ZIP herunterladen</b>.</li>
+        <li>Etwas gelöscht? <b>Gelöschte Notizen und Dateien</b> holt es zurück.</li>
+        <li>Du willst einen älteren Text einer Notiz? Wähle <b>Versionsverlauf</b> in ihrem Menü ⋯.</li>
+      </ol>
+      <picture><source srcset="../../guide/backup-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/backup-de-light.webp" width="1400" height="1140" loading="lazy" alt="Die Einstellungen zur Synchronisation, mit der letzten Sicherung"></picture>
+    </section>
+    <section id="ki">
+      <h2>Eine KI zu deinen Notizen fragen</h2>
+      <p>Die KI wählst du selbst. Ohne funktioniert alles andere genau gleich.</p>
+      <ol>
+        <li>Öffne <b>Einstellungen</b>, <b>KI</b> und wähle Claude, Gemini, OpenAI oder einen eigenen Server. Die meisten wollen einen API-Schlüssel und kosten vielleicht etwas.</li>
+        <li>Wähle <b>Verbindung testen</b>, dann <b>Speichern und verwenden</b>.</li>
+        <li>Öffne <b>KI fragen</b> und frage. In der Antwort steht, aus welchen Notizen sie kommt.</li>
+        <li>Will die KI eine Notiz ändern, siehst du zuerst jede Zeile. Ohne deine Zustimmung wird nichts geschrieben.</li>
+      </ol>
+      <picture><source srcset="../../guide/ai-de-dark.webp" media="(prefers-color-scheme: dark)"><img src="../../guide/ai-de-light.webp" width="1400" height="868" loading="lazy" alt="Eine Frage an die KI neben einer Notiz, mit einer Antwort daraus"></picture>
+      <p class="tip"><b>Gut zu wissen:</b> Deine Frage und die Notizen, die die KI liest, gehen an den Dienst, den du gewählt hast.</p>
+    </section>
+  </main>
+  <footer>
+    <p>Mehr Einzelheiten stehen in der <a href="https://github.com/amschibli/topaz#readme">Dokumentation auf GitHub</a> (englisch). Etwas stimmt nicht oder ist unklar? <a href="https://github.com/amschibli/topaz/issues">Melde es dort</a>.</p>
+    <p>Die Bilder zeigen erfundene Notizen.</p>
+  </footer>
+</body>
+
+</html>

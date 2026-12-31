@@ -1,9 +1,10 @@
 /**
- * Makes the German page, website/de/index.html, from the English one. Run `npm run website` after each change to the English page.
+ * Makes the German page, website/de/index.html, from the English one, and both guides with guide.mjs. Run `npm run website` after each change to the English page.
  * A test fails if a text here is not on the page anymore, or if something on the German page is still English.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { guide } from './guide.mjs'
 
 const at = path => fileURLToPath(new URL('../../website/' + path, import.meta.url))
 
@@ -22,7 +23,7 @@ export const TEXTS = [
   // ---- Navigation ----
   ['Skip to the content', 'Zum Inhalt springen'],
   ['aria-label="Main"', 'aria-label="Hauptmenü"'], ['aria-label="Menu"', 'aria-label="Menü"'],
-  ['>Learn</a>', '>Lernen</a>'], ['>Your day</a>', '>Dein Tag</a>'], ['>Pen</a>', '>Stift</a>'], ['>Files</a>', '>Dateien</a>'], ['>Privacy</a>', '>Privatsphäre</a>'],
+  ['>Learn</a>', '>Lernen</a>'], ['>Your day</a>', '>Dein Tag</a>'], ['>Pen</a>', '>Stift</a>'], ['>Files</a>', '>Dateien</a>'], ['>Privacy</a>', '>Privatsphäre</a>'], ['<a href="guide/">Guide</a>', '<a href="anleitung/">Anleitung</a>'],
   ['>Install</a>', '>Installieren</a>'], ['>The app</a>', '>Die App</a>'],
   ['<summary aria-label="Language">', '<summary aria-label="Sprache">'], ['<span>Language</span>', '<span>Sprache</span>'],
   ['<a href="./" hreflang="en" lang="en" aria-current="true">English</a><a href="de/" hreflang="de" lang="de">Deutsch</a>', '<a href="../" hreflang="en" lang="en">English</a><a href="./" hreflang="de" lang="de" aria-current="true">Deutsch</a>'],
@@ -220,5 +221,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (missing.length) { console.error('Not on the English page anymore:\n' + missing.map(m => '- ' + m).join('\n')); process.exit(1) }
   mkdirSync(at('de'), { recursive: true })
   writeFileSync(at('de/index.html'), page)
-  console.log('website/de/index.html is up to date')
+  for (const [l, dir] of ['guide', 'de/anleitung'].entries()) {
+    mkdirSync(at(dir), { recursive: true })
+    writeFileSync(at(dir + '/index.html'), guide(l))
+  }
+  console.log('The German page and both guides are up to date')
 }
