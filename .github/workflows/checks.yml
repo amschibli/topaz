@@ -29,9 +29,17 @@ jobs:
       - name: Known holes in packages that reach the server or the browser
         run: |
           npm audit --omit=dev --audit-level=high
-          # Only a warning: tar in electron-builder has no fix for the version it uses, and it is not part of the program.
-          npm --prefix desktop audit --audit-level=high || echo '::warning::The packages that build the desktop program have known holes.'
           npm --prefix android audit --omit=dev --audit-level=high
+      - name: Known holes in Electron, which is most of the desktop program
+        run: |
+          # It counts as a tool for npm, and so do the packages that only build the program. For those there is just a warning:
+          # tar in electron-builder has no fix for the version it uses. All other packages in the program are those checked above.
+          npm --prefix desktop audit --json > audit.json || true
+          jq -e 'has("vulnerabilities")' audit.json > /dev/null || { cat audit.json; exit 1; }
+          bad='select(.severity == "high" or .severity == "critical")'
+          jq -r "[.vulnerabilities[] | select(.name != \"electron\") | $bad | .name] | if length > 0 then \"::warning::Packages that build the desktop program have known holes: \" + join(\", \") else empty end" audit.json
+          holes=$(jq -r "(.vulnerabilities.electron.via // [])[] | objects | $bad | \"\(.title) \(.url)\"" audit.json)
+          if [ -n "$holes" ]; then echo "$holes"; echo '::error::Electron has known holes. Update it in desktop/package.json.'; exit 1; fi
 
   browser:
     name: Browser (${{ matrix.app }})
