@@ -683,12 +683,15 @@ try {
       for (const type of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
     }, id)
     await eventually(() => remote(`${box}/Dropped ${id}.md`), 'dropped', 'dropped file')
+    // The next step loads the page again. Without the answer, the app would then ask once more and get a 404, which counts as an error at the end.
+    const deleted = page.waitForResponse(r => r.request().method() === 'DELETE' && decodeURIComponent(r.url()).includes(`Dropped ${id}.md`))
     page.once('dialog', d => d.accept())
     await folder(box).focus()
     await page.keyboard.press('ContextMenu')
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
     await folder(box).waitFor({ state: 'detached' })
+    await deleted
     await inFolder(`Moved ${id}`, `Renamed ${id}`)
     await title(`Renamed ${id}`)
   })
