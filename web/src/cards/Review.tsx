@@ -15,7 +15,7 @@ import { fieldsOf, withEdited } from './edit.ts'
 import { EditCard } from './EditCard.tsx'
 import type { Question } from './parse.ts'
 import { linksFor } from '../embeds.ts'
-import { planLimit } from '../learn/plans.ts'
+import { examShares } from '../learn/plans.ts'
 import { countReview, syncReviews, useReviewCounts } from './log.ts'
 import { render } from './markdown.ts'
 import { compareAnswer, expectedAnswer, type Comparison, type Piece } from './typed.ts'
@@ -72,9 +72,8 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings,
     if (queue || loading || problem) return
     const { newCards, dueOrder, shuffleNew, plans, examStart } = preferences.get()
     const questions = questionsOf(vault, s!)
-    // With an exam ahead, its plan says how many new cards are enough for today.
-    const newLimit = planLimit(plans, deck, questions, day, examStart) ?? (newCards === 'all' ? Infinity : Number(newCards))
-    setQueue(reviewQueue(questions, deck, day, s!, Math.random, { newLimit, oldestFirst: dueOrder === 'oldest', shuffleNew }))
+    const newLimit = newCards === 'all' ? Infinity : Number(newCards)
+    setQueue(reviewQueue(questions, deck, day, s!, Math.random, { newLimit, exams: examShares(plans, questions, day, examStart), oldestFirst: dueOrder === 'oldest', shuffleNew }))
   }, [queue, loading, problem, vault, deck, day, s])
 
   // Cards that vanished or were answered elsewhere in the meantime are passed over.

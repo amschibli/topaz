@@ -1,4 +1,4 @@
-import { inDeck } from '../cards/deck.ts'
+import { inDeck, type ExamShare } from '../cards/deck.ts'
 import type { Question } from '../cards/parse.ts'
 import { daysBetween } from '../cards/schedule.ts'
 import { MATURE } from '../cards/stats.ts'
@@ -52,8 +52,7 @@ export function startOfDay(plans: Plan[], questions: Question[], today: string, 
   const missing = plans.filter(p => p.date >= today && !Object.hasOwn(fresh, p.deck))
   return missing.length ? { day: today, fresh: { ...fresh, ...Object.fromEntries(missing.map(p => [p.deck, progressOf(p, questions, today).fresh])) } } : null
 }
-/** New cards for one session of a deck with an exam ahead, or null without one. When today is done, there is another portion for those who want more. */
-export function planLimit(plans: Plan[], deck: string, questions: Question[], today: string, start?: ExamStart): number | null {
-  const limits = plans.filter(p => p.deck === deck && p.date >= today).map(p => progressOf(p, questions, today, start)).map(p => (p.left || p.due ? p.left : p.perDay))
-  return limits.length ? Math.max(...limits) : null
+/** The exams ahead, with their new cards for one session. When today is done, there is another portion for those who want more. */
+export function examShares(plans: Plan[], questions: Question[], today: string, start?: ExamStart): ExamShare[] {
+  return plans.filter(p => p.date >= today).map(p => { const { left, perDay } = progressOf(p, questions, today, start); return { deck: p.deck, left, perDay } })
 }

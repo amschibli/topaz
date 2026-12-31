@@ -629,7 +629,7 @@ changed sentence share. That is why it can miss a change, or show a card that is
 **Learn** (Alt+L) is for planning and looking back: your week, exams and how the last days went. What is due right now is on the home page.
 
 - **Exams:** enter a date and a deck, or pick an exam from your calendar. Topaz says how many new cards to learn each day, so that
-  all are known two days before. **Learn now** offers just that many. What you have learned today is taken off, on all your devices.
+  all are known two days before. You get just that many, with **Learn now** as well as when you review all decks. What you have learned today is taken off, on all your devices.
 - **Exam summary:** **Write a summary…** lets the AI write one page from a deck, a folder, a tag or single notes, also with PDF, Word and PowerPoint files. Each point links to
   the note it comes from. Click such a link to compare it with what your note says. Points for which the AI gives no source are left out,
   unless you want them. Nothing is saved before you choose **Save**. The text of the chosen notes goes to the AI service, with passwords and keys
