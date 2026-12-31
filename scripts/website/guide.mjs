@@ -42,7 +42,7 @@ export const TASKS = [
       ['Draw a box over a label, and write below what is there. Do this for each label.', 'Ziehe ein Kästchen über eine Beschriftung und schreibe darunter, was dort steht. Das machst du für jede Beschriftung.'],
       ['Choose {Save}. The cards are in {Flashcards} now.', 'Wähle {Save}. Die Karten sind jetzt unter {Flashcards}.'],
     ],
-    tip: ['Topaz writes some lines with numbers below the picture. They say where the boxes are, so leave them as they are. To change a box, open the same menu again.', 'Topaz schreibt unter das Bild einige Zeilen mit Zahlen. Darin steht, wo die Kästchen sind, also lass sie so. Um ein Kästchen zu ändern, öffnest du dasselbe Menü nochmals.'],
+    tip: ['The words are then below the picture. To change a box or add one, choose {Edit boxes} there.', 'Die Begriffe stehen danach unter dem Bild. Um ein Kästchen zu ändern oder hinzuzufügen, wählst du dort {Edit boxes}.'],
     alt: ['A plant cell with four covered labels, and a field for each answer', 'Eine Pflanzenzelle mit vier verdeckten Beschriftungen und einem Feld für jede Antwort'],
   },
   {
