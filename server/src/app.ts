@@ -5,7 +5,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
-import { AiError, chat, DEFAULT_MODEL, checkObjectives, draftCards, writeMinutes, writeSummary, improveCard, listModels, readPicture, readStyle, transcribe, tutorSystem, type AiConfig, type ChatMessage } from './ai.ts'
+import { AiError, chat, DEFAULT_MODEL, checkObjectives, checkPaper, draftCards, writeMinutes, writeSummary, improveCard, listModels, MOST_TASKS, readPaper, readPicture, readStyle, transcribe, tutorSystem, type AiConfig, type ChatMessage } from './ai.ts'
 import { askFull, type Approve } from './fullMode.ts'
 import { findClaudeCode, NO_ADDRESS, type ClaudeCodeOptions } from './claudeCode.ts'
 import { accountRoutes } from './accounts.ts'
@@ -379,7 +379,9 @@ export async function buildApp(opts: AppOptions) {
     const passphrase = String(b.passphrase ?? '') || old?.passphrase || ''
     if (passphrase.length < 12 || passphrase.length > 200) throw new HttpError(400, 'The passphrase needs at least 12 characters')
     await tryPlace(place)
-    store.setOffsite(id, { ...place, form, passphrase, keep, every })
+    // Only a choice that this user was given counts. Otherwise the app has to ask once there are several accounts.
+    const whole = backups.status(id).whole === 'choice' && typeof b.whole === 'boolean' ? b.whole : old?.whole
+    store.setOffsite(id, { ...place, form, passphrase, keep, every, ...(whole !== undefined && { whole }) })
     // Another place or passphrase has no copy yet, whatever happened with the old one.
     if (old && (old.baseUrl !== place.baseUrl || old.passphrase !== passphrase)) store.setOffsiteState(id, { last: null, failed: null })
     return backups.status(id)
@@ -1058,6 +1060,27 @@ export async function buildApp(opts: AppOptions) {
     if (goals.length > 100) throw new HttpError(400, 'Those are too many learning goals at once. Check them in parts')
     if (passages.length > 1000 || JSON.stringify([goals, passages]).length > 550_000) throw new HttpError(400, 'That is too much text at once. Choose fewer notes')
     return { goals: await checkObjectives(ai, goals.map(g => text(g, 'Text', 2000)), passages.map(p => text(p, 'Text', 500_000)), abortOnClose(reply), readStyle(req.body?.style)) }
+  })
+  /** The tasks of an old exam, to solve it again. */
+  app.post<{ Body: Body }>('/api/ai/paper', async (req, reply) => {
+    const ai = requireAi(req)
+    const files = req.body?.files
+    if (!Array.isArray(files) || !files.length) throw new HttpError(400, 'Text is missing or invalid')
+    if (files.length > 30 || JSON.stringify(files).length > 150_000) throw new HttpError(400, 'That is too much text for one exam. Choose fewer files')
+    return readPaper(ai, files.map(f => ({ name: String(f?.name ?? '').slice(0, 200), text: text(f?.text, 'Text', 150_000) })), abortOnClose(reply), readStyle(req.body?.style))
+  })
+  /** How good the answers to an old exam are. */
+  app.post<{ Body: Body }>('/api/ai/paper/check', async (req, reply) => {
+    const ai = requireAi(req)
+    const tasks = req.body?.tasks
+    if (!Array.isArray(tasks) || !tasks.length || tasks.length > MOST_TASKS) throw new HttpError(400, 'Text is missing or invalid')
+    if (JSON.stringify(tasks).length > 400_000) throw new HttpError(400, 'That is too much text at once. Shorten your answers')
+    const list = tasks.map(x => {
+      const points = Number(x?.points)
+      if (!(points > 0 && points <= 1000)) throw new HttpError(400, 'Points is missing or invalid')
+      return { text: text(x?.text, 'Text', 100_000), points, solution: String(x?.solution ?? ''), answer: String(x?.answer ?? '') }
+    })
+    return { checks: await checkPaper(ai, list, abortOnClose(reply), readStyle(req.body?.style)) }
   })
   /** Suggestions for the minutes of a meeting, from its note with the transcript. */
   app.post<{ Body: Body }>('/api/ai/minutes', async (req, reply) => {

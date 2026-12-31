@@ -212,7 +212,7 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
       const near = await meaning?.near(String(call.input.query ?? ''), notesFor(vault, call.input), 5, signal).catch(() => [])
       const { text, found } = searchNotes(vault, call.input, near, texts.docs())
       const what = [call.input.query && `“${call.input.query}”`, call.input.tag && `#${String(call.input.tag).replace(/^#/, '')}`, call.input.folder && t`in ${String(call.input.folder)}`].filter(Boolean).join(' ')
-      show({ kind: 'step', text: t`Searched ${what}: ${notesText(found)}` })
+      if (running.current?.signal === signal) show({ kind: 'step', text: t`Searched ${what}: ${notesText(found)}` })
       return text
     }
     if (call.name === 'read_note') {
@@ -296,28 +296,31 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
   async function run(first = false) {
     const stop = new AbortController()
     running.current = stop
+    /** Not after a new chat has begun. What still arrives then belongs to nobody. */
+    const current = () => running.current === stop
     setBusy(true)
     setError('')
     try {
       if (first) {
         // It may be asked before the list of tools is there.
         await looked.current
-        if (running.current === stop) own.current = toolsFor(known.current, without)
+        if (current()) own.current = toolsFor(known.current, without)
         stop.signal.throwIfAborted()
       }
       for (let step = 0, all = 0; ; step++, all++) {
         if (step === MAX_STEPS || all === MAX_ALL) throw new Error(t`The AI took too many steps without finishing. Ask again, or be more specific`)
         let got = ''
-        const said = () => { if (got.trim()) show({ kind: 'answer', text: got }) }
+        const said = () => { if (got.trim() && current()) show({ kind: 'answer', text: got }) }
         setPartial('')
         // It works with the files themselves, so they have to be up to date, and what it changed has to come back.
         if (full.current) await vault.sync().catch(() => {})
-        const { answer, calls } = await api.assistant(turns.current, style.current, own.current, t => { got += t; setPartial(got) }, stop.signal,
-          full.current ? s => { said(); got = ''; setPartial(''); showStep(s) } : undefined, full.current === 'auto').finally(() => {
-          setPartial(null)
+        const { answer, calls } = await api.assistant(turns.current, style.current, own.current, t => { got += t; if (current()) setPartial(got) }, stop.signal,
+          full.current ? s => { said(); got = ''; if (current()) { setPartial(''); showStep(s) } } : undefined, full.current === 'auto').finally(() => {
+          if (current()) setPartial(null)
           said()
           if (full.current) void vault.sync(true, true).catch(() => {})
         })
+        if (!current()) return
         turns.current = [...turns.current, answer]
         if (!calls.length) {
           if (!got.trim()) throw new Error(t`The AI gave no answer. Try again`)
@@ -331,14 +334,15 @@ export function Assistant({ vault, meaning, texts, cards, dbName, tab, chat, tak
             if (call.name === 'propose_cards') step = 0
           } catch (e) { results.push({ id: call.id, text: errorText(e), failed: true }) }
         }
+        if (!current()) return
         // Every tool call needs its result, or the conversation could not go on after "Stop".
         turns.current = [...turns.current, { role: 'tools', results }]
-        if (running.current === stop) keep()
+        keep()
         if (stop.signal.aborted) break
       }
     } catch (e) { if (!stop.signal.aborted) setError(errorText(e)) }
     // Another chat may have started in the meantime.
-    if (running.current === stop) { running.current = null; setBusy(false); keep() }
+    if (current()) { running.current = null; setBusy(false); keep() }
   }
   const canFull = !!status?.full && status.ai?.provider === 'claude-code'
   function send(text: string, label?: string) {

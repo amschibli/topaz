@@ -154,6 +154,9 @@ async function assistant(turns: Turn[], style: AiStyle, tools: AiTool[], onText:
 /** `account` is the name of another account, if it is not next to the notes. */
 /** What the AI suggests as the outcome of a meeting. */
 /** Whether the notes cover a learning goal, with the numbers of the passages where it is, counted from 1. */
+/** The tasks of an old exam. Without points, the exam does not say how many there are. */
+export interface PaperTasks { title: string; minutes: number | null; tasks: { number: string; text: string; points: number | null; solution: string }[] }
+export interface PaperCheck { points: number; good: string; missing: string; cards: { front: string; back: string }[] }
 export interface GoalCheck { state: 'covered' | 'partly' | 'missing'; missing: string; sources: number[] }
 export interface Minutes { summary: string[]; decisions: string[]; tasks: { text: string; who: string; due: string }[] }
 /** Its events are in a file next to the notes. */
@@ -177,8 +180,9 @@ export interface AccessToken { id: number; name: string; add: boolean; read: boo
 export interface NewToken { name: string; add: boolean; read: boolean; note: string; folder: string; days: number; zone: string; password: string }
 /** Must match server/src/backup.ts. */
 export interface BackupStatus { on: boolean; running: boolean; last: { at: number; notes: number; others: number; bytes: number } | null; kept: number; problem: string | null
-  offsite: { place: string; form: Pick<OffsiteForm, 'kind' | 'url' | 'folder'>; username: string; keep: number; every: number; running: boolean; last: { at: number; bytes: number; name: string } | null; problem: string | null } | null }
-export interface OffsiteForm { kind: 'same' | 'nextcloud' | 'webdav'; url: string; username: string; password: string; folder: string; passphrase: string; keep: number; every: number; accountPassword: string }
+  offsite: { place: string; form: Pick<OffsiteForm, 'kind' | 'url' | 'folder'>; username: string; keep: number; every: number; whole: boolean | null; running: boolean; last: { at: number; bytes: number; name: string } | null; problem: string | null } | null
+  whole: 'always' | 'choice' | 'never' }
+export interface OffsiteForm { kind: 'same' | 'nextcloud' | 'webdav'; url: string; username: string; password: string; folder: string; passphrase: string; keep: number; every: number; whole?: boolean; accountPassword: string }
 
 /** Must match server/src/store.ts. What is written in a picture or PDF file, page by page. Null is a scanned page that nobody has read yet. No pages: the file cannot be read. */
 export interface FileText { rev: number; path: string; etag: string; size: number; at: number; pages: (string | null)[] }
@@ -311,6 +315,8 @@ export const api = {
   /** From a note, or from passages of a document. Then `source` says which one, counted from 1. */
   examSummary: (topic: string, passages: string[], style: AiStyle, signal: AbortSignal) => call<{ parts: { heading: string; points: { text: string; sources: number[] }[] }[] }>('POST', '/ai/summary', { topic, passages, style }, signal),
   objectives: (goals: string[], passages: string[], style: AiStyle, signal: AbortSignal) => call<{ goals: (GoalCheck | null)[] }>('POST', '/ai/objectives', { goals, passages, style }, signal),
+  paper: (files: { name: string; text: string }[], style: AiStyle, signal: AbortSignal) => call<PaperTasks>('POST', '/ai/paper', { files, style }, signal),
+  checkPaper: (tasks: { text: string; points: number; solution: string; answer: string }[], style: AiStyle, signal: AbortSignal) => call<{ checks: (PaperCheck | null)[] }>('POST', '/ai/paper/check', { tasks, style }, signal),
   minutes: (title: string, day: string, note: string, style: AiStyle, signal: AbortSignal) => call<Minutes>('POST', '/ai/minutes', { title, day, note, style }, signal),
   draftCards: (from: { note: string } | { passages: string[] }, existing: string[], style: AiStyle, signal: AbortSignal) => call<{ cards: { front: string; back: string; source?: number | null }[] }>('POST', '/ai/cards', { ...from, existing, style }, signal),
   chat,

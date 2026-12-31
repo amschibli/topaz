@@ -143,6 +143,9 @@ the notes, unless its name starts with a dot.
   make the copies at night, but does not show it again, and it would be lost together with the server.
 - If a copy fails, Topaz tries again each hour, and says so when you open it once the last good one is a day too old.
 - The copy also holds the passwords and keys stored in Topaz. So Topaz asks for your password before the place or the passphrase can be changed.
+- **With several accounts, a copy has only the notes and files of the person who set it up**, because nobody should get the passwords of the others by
+  accident. A new server cannot be started from that. The first account can choose **Include all accounts of this server**: then the copy has the notes and
+  stored passwords of everyone. Until that is decided, Topaz reminds the first account. Settings → Sync shows what the copy contains.
 - A copy larger than 50 MB is cut into parts (`.01of12`), because many servers refuse larger files.
 
 The files have the format of [age](https://age-encryption.org), so they can be opened without Topaz. To restore on a new server, download the parts
@@ -151,7 +154,8 @@ of one day, and on any computer with `age`:
     cat topaz-2026-12-26-0307.tar.age* | age -d > topaz.tar     # asks for the passphrase
     tar xf topaz.tar                                            # to look inside, or for vault-1.zip with the notes
 
-Then [install Topaz](docs/install.md), copy `topaz.tar` to the server, and in the folder of the app put accounts and settings back:
+If there is no `topaz.db` in it, the copy has only the notes of one account: create the accounts again and upload the unpacked `vault-N.zip`. Otherwise
+[install Topaz](docs/install.md), copy `topaz.tar` to the server, and in the folder of the app put accounts and settings back:
 
     docker compose stop
     docker compose run --rm --no-deps -T topaz sh -c 'cd /data && rm -f topaz.db-wal topaz.db-shm && tar x --strip-components=1 topaz-2026-12-26-0307/topaz.db topaz-2026-12-26-0307/secret.key' < topaz.tar
@@ -642,6 +646,11 @@ changed sentence share. That is why it can miss a change, or show a card that is
   above. The AI compares it with your notes and shows what is missing, what is only partly there and what is covered, with the place in your notes. A goal
   for which it names no place never counts as covered. Goals it did not answer are listed as "Not checked". You can save the result as a note, with the gaps as tasks,
   and compare again later. It says whether something is in your notes, not whether it is right.
+- **Old exams:** **Practise an old exam…** takes a PDF, a Word file or photos, also with a separate sheet of solutions. The AI finds the tasks with their points and the
+  time allowed. Look at them, start the clock and write your answers. Closing Topaz does not stop the clock, and your answers stay on this device. When the time is over you hand in, or take 10 more
+  minutes. The AI then says for each task what was right, what is missing and how many points it would give, and suggests flashcards for the gaps. You can correct the points, and
+  save it all as a note, with the cards in a second one. Without solutions, the points are only an estimate. Pictures in the exam are not shown with the tasks; open the file for them.
+  Scans and photos need an AI that can read pictures. The text of the exam and your answers go to the AI service, so only use exams that you are allowed to have.
 - **Lessons without notes:** the lessons of the last two weeks that have no note yet, or an empty one, for example after you were ill. One click makes the note, and
   **Ask someone for notes** copies the list as a message. Topaz counts all events of a calendar that is set to lessons, and otherwise those whose subject already
   has notes. The × hides a lesson, and then offers to leave out the whole subject.

@@ -1,4 +1,4 @@
-import { BookOpen, GalleryVerticalEnd, GraduationCap, ListTodo, NotebookPen, Sparkles, Timer } from 'lucide-react'
+import { BookOpen, FileClock, GalleryVerticalEnd, GraduationCap, ListTodo, NotebookPen, Sparkles, Timer } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore, type ComponentProps, type FormEvent } from 'react'
 import { deckTree, questionsOf, type Deck } from '../cards/deck.ts'
 import { drawExam, setExam } from '../cards/exam.ts'
@@ -18,7 +18,8 @@ import { readFocus, startFocus, useFocus } from './focus.ts'
 import { lastDays, learnedLine } from './journal.ts'
 import { LessonsToday } from './LessonsToday.tsx'
 import { dueNotes } from './notes.ts'
-import { progressOf, unsureCards, type Plan } from './plans.ts'
+import { paperOf } from './paper.ts'
+import { progressOf, type Plan } from './plans.ts'
 import { DAYS } from './week.ts'
 import { problemOf } from '../problem.ts'
 
@@ -155,7 +156,7 @@ function Exams({ onSummary, onObjectives, plans, questions, root, day, dbName }:
         </form>
       ) : (
         <>
-          <div className="deck-actions"><button disabled={plans.length >= 20} onClick={() => setForm({ name: '', date: '', deck: '' })}>{t`Add exam`}</button><button className="with-icon" onClick={() => onSummary('', null)}><Sparkles />{t`Write a summary…`}</button><button className="with-icon" onClick={() => onObjectives('', null)}><ListTodo />{t`Check learning goals…`}</button></div>
+          <div className="deck-actions"><button disabled={plans.length >= 20} onClick={() => setForm({ name: '', date: '', deck: '' })}>{t`Add exam`}</button><button className="with-icon" onClick={() => onSummary('', null)}><Sparkles />{t`Write a summary…`}</button><button className="with-icon" onClick={() => onObjectives('', null)}><ListTodo />{t`Check learning goals…`}</button><button className="with-icon" onClick={() => { location.hash = '#old-exam' }}><FileClock />{paperOf(dbName) ? t`Continue the old exam` : t`Practise an old exam…`}</button></div>
           <Suspense><ExamIdeas dbName={dbName} plans={plans} onPick={(name, date) => setForm({ name, date, deck: '' })} /></Suspense>
         </>
       )}

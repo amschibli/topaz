@@ -46,6 +46,9 @@ android/key.sh
 It makes the folder `topaz-android-key` in your home folder and says what to do with it. **Never put it into the repo.** Keep a copy in a safe place: without it, nobody
 can ever update the app again.
 
+The **Android** workflow builds and tries the app with a key that is made up each time. Only then another job, in which no package from npm or Gradle runs, signs the
+tested app with this key. Without a new version, that job does the same with a key that it throws away.
+
 ## How it works
 
 The app is the same page and the same server as everywhere else (`web/` and `server/`). The server runs in a thread of the page, and `android/src/node` replaces the few parts

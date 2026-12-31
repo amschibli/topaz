@@ -17,6 +17,8 @@ export interface Offsite extends DavConfig {
   keep: number
   /** Days from one to the next. */
   every: number
+  /** Of several accounts, the first may send those of all. Missing if nobody has decided that yet. */
+  whole?: boolean
 }
 export interface OffsiteState { last: { at: number; bytes: number; name: string } | null; failed: { at: number; message: string } | null }
 export class OffsiteError extends Error {}

@@ -28,7 +28,7 @@ async function loadSession(): Promise<Session> {
   }
 }
 
-export function App() {
+export function App({ reload = () => location.reload() }: { reload?: () => void }) {
   const [session, setSession] = useState<Session | null>(null)
   const [error, setError] = useState('')
   const [expired, setExpired] = useState(false)
@@ -54,6 +54,16 @@ export function App() {
     setOtherVaultHandler(() => { if (asking || leaving.current) return; asking = true; void load().finally(() => { asking = false }) })
     void load()
   }, [load])
+
+  const inside = session?.state === 'ready'
+  // Logging out in another tab deletes what is on this device, so this one could not store anything any more, not even after a new
+  // login. What is not stored yet still makes the browser ask first.
+  useEffect(() => {
+    if (!inside) return
+    const heard = (e: StorageEvent) => { if (e.key === REMEMBERED && e.newValue === null) reload() }
+    window.addEventListener('storage', heard)
+    return () => window.removeEventListener('storage', heard)
+  }, [inside])
 
   if (!session) {
     return <main className="gate">{error && <div className="card"><p role="alert">{error}</p><button className="primary" onClick={load}>{t`Try again`}</button></div>}</main>

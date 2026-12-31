@@ -300,6 +300,10 @@ export class Vault {
   }
   /** Closing the page now would lose text. */
   get atRisk() { return this.#unwritten.size > 0 || this.#planChanges.size > 0 || (this.#writeFailed && this.waiting > 0) }
+  /** The last try to store something on this device did not work. It is tried again every few seconds. */
+  get storeFailed() { return this.#writeFailed }
+  /** Notes whose text is neither stored on this device nor on the server. */
+  get unstored(): Note[] { return [...this.#unwritten].flatMap(p => { const n = this.notes.get(p); return n && isWaiting(n) ? [n] : [] }) }
 
   // ---- Changes made on this device ----
 
@@ -1031,6 +1035,7 @@ export class Vault {
       const [plan, moved] = [new Map(this.#planChanges), this.#moved]
       this.#moved = []
       const { folders, files, times } = this
+      const failed = this.#writeFailed
       try {
         await this.#db.write({ puts, deletes, folders, files, times, plan })
         const putByPath = new Map(puts.map(n => [n.path, n]))
@@ -1045,6 +1050,7 @@ export class Vault {
         this.#writeFailed = true
         this.#moved = [...moved, ...this.#moved]
       }
+      if (this.#writeFailed !== failed && !this.#closed) this.#changed()
       if ((this.#unwritten.size || this.#planChanges.size) && !this.#closed) this.#writeTimer ??= setTimeout(() => void this.persist(), this.#writeFailed ? 5000 : 200)
     })
     return this.#writing

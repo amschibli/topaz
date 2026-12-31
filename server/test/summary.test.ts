@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { checkObjectives, parseMinutes, parseObjectives, parseSummary, writeMinutes, writeSummary } from '../src/ai.ts'
+import { checkObjectives, checkPaper, parseMinutes, parseObjectives, parsePaper, parsePaperChecks, parseSummary, readPaper, writeMinutes, writeSummary } from '../src/ai.ts'
 import { MockAi } from '../src/mock-ai.ts'
 import { Store } from '../src/store.ts'
 
@@ -64,6 +64,38 @@ describe('learning goals', () => {
     expect(parseObjectives('Here: {"goals":[{"goal":2,"state":"covered","sources":[1,1,9,"2"]},{"goal":2,"state":"missing"},{"goal":7,"state":"covered"},{"goal":1,"state":"perhaps"},{"goal":3,"state":"missing","missing":" a\\n b "},null]}', 3, 2))
       .toEqual([null, { state: 'covered', missing: '', sources: [1] }, { state: 'missing', missing: 'a b', sources: [] }])
     expect(() => parseObjectives('{"cards":[]}', 1, 1)).toThrow(/could not be used/)
+  })
+})
+
+describe('old exams', () => {
+  let mock: MockAi
+  beforeEach(async () => { mock = new MockAi(); await mock.listen() })
+  afterEach(() => mock.close())
+  const never = new AbortController().signal
+  const task = (o = {}) => ({ text: 'Explain', points: 2, solution: '', answer: 'Because', ...o })
+  it('are split into tasks and assessed, with every kind of AI', async () => {
+    for (const provider of ['anthropic', 'openai'] as const) {
+      const c = { provider, model: provider === 'anthropic' ? 'claude-opus-5-6' : 'mock-model', apiKey: mock.key, baseUrl: provider === 'anthropic' ? mock.origin : mock.origin + '/v1' }
+      const paper = await readPaper(c as never, [{ name: 'Exam "1" <b>.pdf', text: '1. Explain osmosis.' }], never)
+      expect(paper).toMatchObject({ title: 'Biology: Cells', minutes: 45, tasks: [{ number: '1', points: 4 }, { number: '2a', points: 1 }, { number: '2b', points: null }] })
+      expect(await checkPaper(c as never, [task({ solution: 'So' }), task(), task()], never)).toEqual([
+        { points: 2, good: 'The main idea is right.', missing: '', cards: [] },
+        { points: 1, good: 'The main idea is right.', missing: 'Something is missing in task 2.', cards: [{ front: 'Which gas is released?', back: 'Oxygen' }] }, null,
+      ])
+    }
+    expect(JSON.stringify(mock.requests[0]!.body)).toContain('<file name=\\"Exam  1   b .pdf\\">\\n1. Explain osmosis.')
+    expect(JSON.stringify(mock.requests[1]!.body)).toContain('<solution>\\nSo\\n</solution>')
+  })
+  it('make the best of sloppy tasks', () => {
+    expect(parsePaper('Here: {"title":" A\\n b ","minutes":"90","tasks":[{"number":1,"text":" x ","points":-1},{"text":""},null,{"number":"2 a","text":"y","points":1.5,"solution":" z "},{"text":"free","points":0}]}'))
+      .toEqual({ title: 'A b', minutes: null, tasks: [{ number: '', text: 'x', points: null, solution: '' }, { number: '2 a', text: 'y', points: 1.5, solution: 'z' }, { number: '', text: 'free', points: null, solution: '' }] })
+    expect(parsePaper('{"tasks":[]}').tasks).toEqual([])
+    expect(() => parsePaper('{"cards":[]}')).toThrow(/could not be used/)
+  })
+  it('never get more points than there are, and none without an answer', () => {
+    const checks = parsePaperChecks('{"checks":[{"task":1,"points":99,"good":"a","missing":"","cards":[{"front":"q","back":""},{"front":"q","back":"a"}]},{"task":1,"points":0},{"task":2,"points":2,"good":"nice","missing":"all"},{"task":3,"points":"2"},{"task":9,"points":1},null]}', [task(), task({ answer: ' \n' }), task()])
+    expect(checks).toEqual([{ points: 2, good: 'a', missing: '', cards: [{ front: 'q', back: 'a' }] }, { points: 0, good: '', missing: 'all', cards: [] }, null])
+    expect(() => parsePaperChecks('{"tasks":[]}', [task()])).toThrow(/could not be used/)
   })
 })
 
