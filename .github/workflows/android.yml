@@ -141,7 +141,8 @@ jobs:
           out="signed/$(basename "$apk")"
           mkdir signed
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias topaz --ks-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$out" "$apk"
+          # The v1 signature is only for devices before Android 7, and would add files to the app.
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias topaz --ks-pass env:KEY_PASSWORD --v1-signing-enabled false --v4-signing-enabled false --out "$out" "$apk"
 
           "$tools/apksigner" verify --print-certs "$out" | tee certs.txt
           want=$(openssl pkcs12 -in "$key" -nokeys -passin env:KEY_PASSWORD | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f)
