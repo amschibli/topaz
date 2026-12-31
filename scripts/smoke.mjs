@@ -48,6 +48,8 @@ async function eventually(fn, expected, what, seconds = 8) {
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 /** Errors in the browser, with the address and the step, because the text alone does not say what was not found. */
 const problems = []
+/** Addresses of deletions that found nothing. The text of an error does not say that it was a deletion. */
+const deletedAlready = new Set()
 let current = ''
 // Two runs at the same time share the mock vault, and may start in the same millisecond.
 const id = Date.now() * 1000 + process.pid % 1000
@@ -102,6 +104,7 @@ function fakeVoice() {
 async function newPage(context) {
   const p = await context.newPage()
   p.setDefaultTimeout(8000)
+  p.on('response', r => { if (r.status() === 404 && r.request().method() === 'DELETE') deletedAlready.add(r.url()) })
   p.on('pageerror', e => problems.push({ text: e.message, at: '', step: current }))
   p.on('console', m => { if (m.type() === 'error') problems.push({ text: m.text(), at: m.location().url, step: current }) })
   return p
@@ -683,15 +686,12 @@ try {
       for (const type of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
     }, id)
     await eventually(() => remote(`${box}/Dropped ${id}.md`), 'dropped', 'dropped file')
-    // The next step loads the page again. Without the answer, the app would then ask once more and get a 404, which counts as an error at the end.
-    const deleted = page.waitForResponse(r => r.request().method() === 'DELETE' && decodeURIComponent(r.url()).includes(`Dropped ${id}.md`))
     page.once('dialog', d => d.accept())
     await folder(box).focus()
     await page.keyboard.press('ContextMenu')
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
     await folder(box).waitFor({ state: 'detached' })
-    await deleted
     await inFolder(`Moved ${id}`, `Renamed ${id}`)
     await title(`Renamed ${id}`)
   })
@@ -4380,7 +4380,8 @@ The disk is small.
   })
 
   // Expected: a 401 for the ended session, a 403 for the wrong password, a 400 for that of the school, a 409 for the event that was changed elsewhere, and failed requests while offline.
-  assert.deepEqual(problems.filter(p => !/400|401|403|409|ERR_INTERNET_DISCONNECTED/.test(p.text)), [])
+  // Also a 404 for something that is deleted already: if the page is loaded again before the answer is there, the app asks once more.
+  assert.deepEqual(problems.filter(p => !/400|401|403|409|ERR_INTERNET_DISCONNECTED/.test(p.text) && !(/status of 404/.test(p.text) && deletedAlready.has(p.at))), [])
   console.log('All good')
 } catch (e) {
   await shot('failure')
