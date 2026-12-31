@@ -45,11 +45,11 @@ const place = () => join(dir, 'data/backups')
 const names = () => readdirSync(place()).sort()
 
 it('makes a backup from which everything can be brought back', async () => {
-  expect(await status()).toEqual({ on: true, running: false, last: null, kept: 0, problem: null, offsite: null })
+  expect(await status()).toEqual({ on: true, running: false, last: null, kept: 0, problem: null, offsite: null, whole: 'always' })
   await ctx.backups.run(new Date(2026, 11, 26, 3))
   expect(names()).toEqual(['2026-12-26'])
   const files = join(place(), '2026-12-26')
-  expect(await status()).toEqual({ on: true, running: false, last: { at: new Date(2026, 11, 26, 3).getTime(), notes: 2, others: 2, bytes: expect.any(Number) }, kept: 1, problem: null, offsite: null })
+  expect(await status()).toEqual({ on: true, running: false, last: { at: new Date(2026, 11, 26, 3).getTime(), notes: 2, others: 2, bytes: expect.any(Number) }, kept: 1, problem: null, offsite: null, whole: 'always' })
   for (const f of readdirSync(files)) expect(statSync(join(files, f)).mode & 0o077, f).toBe(0)
   const zip = unzipSync(readFileSync(join(files, 'vault-1.zip')))
   expect(Object.keys(zip).sort()).toEqual(['Note.md', 'Sub/Käse & Co.md', 'Sub/picture.png', 'empty.bin'])
@@ -241,7 +241,7 @@ async function unpack(names: string[], passphrase = PASSPHRASE) {
 }
 it('sends an encrypted copy from which a new server can be started', async () => {
   const saved = await call('PUT', '/api/backup/offsite', PLACE)
-  expect(saved.body.offsite).toEqual({ place: mock.baseUrl + '.topaz-backup/', form: { kind: 'same', url: '', folder: '.topaz-backup' }, username: 'demo', keep: 3, every: 1, running: false, last: null, problem: null })
+  expect(saved.body.offsite).toEqual({ place: mock.baseUrl + '.topaz-backup/', form: { kind: 'same', url: '', folder: '.topaz-backup' }, username: 'demo', keep: 3, every: 1, whole: true, running: false, last: null, problem: null })
   expect(JSON.stringify(saved.body)).not.toMatch(/passphrase|demo-app-password/)
   expect(copies()).toEqual([])
   const night = new Date(2026, 11, 26, 3)
@@ -263,6 +263,38 @@ it('sends an encrypted copy from which a new server can be started', async () =>
     // Also this setting comes along, so the new server goes on with it.
     expect((await call('GET', '/api/backup', undefined, other.app)).body.offsite.place).toContain('.topaz-backup')
   } finally { await other.app.close() }
+})
+it('says that a copy has only the notes once there are several accounts, and has all of them if the first account wants that', async () => {
+  await call('PUT', '/api/backup/offsite', PLACE)
+  const eva = await ctx.store.createUser('eva', 'a-long-password')
+  const vaults = join(dir, 'eva')
+  mkdirSync(vaults)
+  writeFileSync(join(vaults, 'Eva.md'), 'hers')
+  const open = ctx.store.openVault.bind(ctx.store)
+  vi.spyOn(ctx.store, 'vaultUsers').mockReturnValue([1, eva.id])
+  vi.spyOn(ctx.store, 'openVault').mockImplementation(user => (user === eva.id ? new LocalVault('topaz:eva', vaults) : open(user)))
+  const sent = async (hour: number, user = 1) => {
+    for (const f of copies()) mock.files.delete('.topaz-backup/' + f)
+    await ctx.backups.send([user], new Date(2026, 11, 26, hour))
+    return readdirSync(await unpack(copies())).filter(f => f !== 'a.tar').sort()
+  }
+  await ctx.backups.run(new Date(2026, 11, 26, 3))
+  // Nobody was asked yet.
+  expect(await status()).toMatchObject({ whole: 'choice', offsite: { whole: null } })
+  expect(await sent(4)).toEqual(['vault-1.zip'])
+
+  await call('PUT', '/api/backup/offsite', { ...PLACE, whole: false })
+  expect((await status()).offsite.whole).toBe(false)
+  expect(await sent(5)).toEqual(['vault-1.zip'])
+
+  await call('PUT', '/api/backup/offsite', { ...PLACE, whole: true })
+  expect((await status()).offsite.whole).toBe(true)
+  expect(await sent(6)).toEqual(['README.txt', 'secret.key', 'topaz.db', 'vault-1.zip', `vault-${eva.id}.zip`])
+
+  // Anybody else only ever gets their own, whatever is stored for them.
+  ctx.store.setOffsite(eva.id, { ...ctx.store.getOffsite(1)!, whole: true })
+  expect(ctx.backups.status(eva.id)).toMatchObject({ whole: 'never', offsite: { whole: false } })
+  expect(await sent(7, eva.id)).toEqual([`vault-${eva.id}.zip`])
 })
 it('keeps some copies, and tries again after a failure', async () => {
   await call('PUT', '/api/backup/offsite', PLACE)

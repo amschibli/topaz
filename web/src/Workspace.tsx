@@ -96,6 +96,7 @@ import { onFill } from './clipboard.ts'
 import { forAi } from './ai/hide.ts'
 import { NameNotice } from './workspace/NameNotice.tsx'
 import { SecretNotice } from './SecretNotice.tsx'
+import { StorageNotice } from './StorageNotice.tsx'
 import { Crash } from './Crash.tsx'
 import { backupWarning } from './settings/backupWarning.ts'
 import { ExamDay } from './learn/ExamDay.tsx'
@@ -1189,6 +1190,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         {updateReady && (
           <div className="notice" role="status"><span>{t`A new version of Topaz is ready.`}</span><button onClick={updateReady}>{t`Reload`}</button></div>
         )}
+        <StorageNotice vault={vault} />
         <OutboxNotice onShow={() => setDeciding(true)} />
         {vault.missing.length > 0 && (
           <div className="notice" role="alert">

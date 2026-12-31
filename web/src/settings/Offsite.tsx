@@ -24,7 +24,7 @@ export function Offsite({ status, local, username, onStatus, onSaved, busy }: { 
   const begin = () => {
     action.setMessage(null)
     setNoted(false)
-    setForm({ kind: local ? 'nextcloud' : 'same', url: '', folder: 'Topaz-Backup', ...o?.form, username: o && o.form.kind !== 'same' ? o.username : '', password: '', passphrase: '', keep: o?.keep ?? 7, every: o?.every ?? 1, accountPassword: '' })
+    setForm({ kind: local ? 'nextcloud' : 'same', url: '', folder: 'Topaz-Backup', ...o?.form, username: o && o.form.kind !== 'same' ? o.username : '', password: '', passphrase: '', keep: o?.keep ?? 7, every: o?.every ?? 1, whole: o?.whole ?? false, accountPassword: '' })
   }
   const save = () => action.run(async () => { onStatus(await api.setOffsite(form!)); setForm(null); onSaved() })
   const stop = () => {
@@ -41,8 +41,10 @@ export function Offsite({ status, local, username, onStatus, onSaved, busy }: { 
           <dl className="facts">
             <dt>{t`Place`}</dt><dd>{placeText(o.place)}</dd>
             <dt>{t`Last copy`}</dt><dd>{o.last ? `${when(o.last.at)} · ${megabytes(o.last.bytes)}` : t`None yet`}</dd>
+            <dt>{t`Contains`}</dt><dd className={o.whole === null ? 'error' : ''}>{o.whole ? t`Everything that a new server needs` : t`Only your notes and files, without accounts, settings and old versions`}</dd>
             {o.problem && <><dt>{t`Problem`}</dt><dd className="error">{translateMessage(o.problem)}</dd></>}
           </dl>
+          {status.whole === 'choice' && !o.whole && <p className="muted">{t`This server has several accounts. After a loss, a new server cannot be started from this copy. You can include all accounts when you change it.`}</p>}
           <div className="setting-actions">
             <button type="button" disabled={busy || action.busy} onClick={begin}>{t`Change`}</button>
             <button type="button" disabled={busy || action.busy} onClick={stop}>{t`Stop`}</button>
@@ -76,13 +78,19 @@ export function Offsite({ status, local, username, onStatus, onSaved, busy }: { 
           </label>
           <div className="setting-actions"><button type="button" onClick={() => { set({ passphrase: suggestPassphrase() }); setNoted(false) }}>{t`Suggest one`}</button></div>
           {form.passphrase && <label className="check"><input type="checkbox" required checked={noted} onChange={e => setNoted(e.target.checked)} />{t`I have saved the passphrase in a place that is not on this server`}</label>}
+          {status.whole === 'choice' && (
+            <label className="check"><input type="checkbox" checked={!!form.whole} onChange={e => set({ whole: e.target.checked })} />
+              <span>{t`Include all accounts of this server`}<br /><small>{t`Only then can a new server be started from the copy. It then also holds the notes and stored passwords of the others, and whoever has the passphrase can read them. Without it, only your notes and files are in the copy.`}</small></span>
+            </label>
+          )}
+          {status.whole === 'never' && <p className="muted">{t`This copy has only your notes and files. Accounts, settings and old versions are in the backup of whoever looks after this server.`}</p>}
           <label>{t`How often`}
             <select value={form.every} onChange={e => set({ every: Number(e.target.value) })}><option value={1}>{t`Every night`}</option><option value={7}>{t`Every week`}</option></select>
           </label>
           <label>{t`Copies to keep`}<select value={form.keep} onChange={e => set({ keep: Number(e.target.value) })}>{[3, 7, 14, 30].map(n => <option key={n}>{n}</option>)}</select></label>
           <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
           <label>{t`Your password for Topaz`}<input type="password" value={form.accountPassword} required autoComplete="current-password" onChange={e => set({ accountPassword: e.target.value })} />
-            <small>{t`The copy also holds the passwords and keys stored in Topaz, so nobody else may choose where it goes.`}</small>
+            {status.whole !== 'never' && <small>{t`The copy also holds the passwords and keys stored in Topaz, so nobody else may choose where it goes.`}</small>}
           </label>
           <div className="setting-actions">
             <button className="primary" disabled={action.busy}>{action.busy ? t`Trying it out…` : t`Save and make a copy`}</button>
