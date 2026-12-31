@@ -55,6 +55,10 @@ const steps = {
     await page.locator('.sidebar, aside, nav').first().waitFor()
     // Somebody new is greeted, but only once.
     await page.locator('.welcome').getByRole('button', { name: /^Everything/ }).click()
+    // There are no notes yet, so the example is offered. The steps below want to be alone with their files.
+    const example = page.locator('.welcome').getByRole('checkbox', { name: /^Add an example/ })
+    await until('The choice of the example', () => example.isChecked())
+    await example.uncheck()
     await page.locator('.welcome').getByRole('button', { name: 'Let’s go' }).click()
     await until('The end of the greeting', async () => (await call('GET', '/api/preferences')).body.welcome === false)
   },
