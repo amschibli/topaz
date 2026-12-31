@@ -1,8 +1,5 @@
 apply plugin: 'com.android.application'
 
-// The key that says that an update is really from the same people. It is never in the repo (docs/android.md).
-def key = System.getenv('TOPAZ_KEY_FILE')
-
 android {
     namespace = 'app.topaz_notes'
     compileSdk = rootProject.ext.compileSdkVersion
@@ -15,18 +12,10 @@ android {
         versionName(System.getenv('VERSION') ?: '0.0.0')
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
-    signingConfigs {
-        if (key) own {
-            storeFile file(key)
-            storeType 'PKCS12'
-            storePassword System.getenv('TOPAZ_KEY_PASSWORD')
-            keyAlias 'topaz'
-            keyPassword System.getenv('TOPAZ_KEY_PASSWORD')
-        }
-    }
     buildTypes {
         release {
-            signingConfig key ? signingConfigs.own : signingConfigs.debug
+            // Only to try it out. The workflow signs a release afterwards, where nothing of this build can read the key.
+            signingConfig signingConfigs.debug
         }
     }
     lint {

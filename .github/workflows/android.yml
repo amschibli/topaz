@@ -57,23 +57,10 @@ jobs:
         run: npx playwright install --with-deps chromium && node test/app.mjs
         working-directory: android
 
-      # Only tagged releases use the permanent signing key; branch builds use debug signing, and the keystore is wiped before tests run.
+      # Signed with a key that Gradle makes up. The permanent one stays away from all the packages that run here, see the job below.
       - name: Build the app
         working-directory: android/native
-        env:
-          KEY: ${{ inputs.version && secrets.ANDROID_KEY || '' }}
-          RELEASE: ${{ inputs.version }}
-          TOPAZ_KEY_PASSWORD: ${{ inputs.version && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
-          trap 'rm -f "$RUNNER_TEMP/topaz.p12"' EXIT
-          if [ -n "$RELEASE" ]; then
-            if [ -z "$KEY" ]; then
-              echo '::error::A release needs the key, or nobody could update the app later (docs/android.md).'
-              exit 1
-            fi
-            (umask 077; base64 -d <<< "$KEY" > "$RUNNER_TEMP/topaz.p12")
-            export TOPAZ_KEY_FILE="$RUNNER_TEMP/topaz.p12"
-          fi
           ./gradlew --no-daemon assembleRelease assembleReleaseAndroidTest
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk "../out/Topaz-$VERSION.apk"
@@ -115,4 +102,55 @@ jobs:
           fi
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "${{ inputs.version && 'topaz-android' || 'Topaz for Android' }}", path: android/out/, retention-days: 30 }
+        with: { name: Topaz for Android, path: android/out/, retention-days: 30 }
+
+  # The only place with the permanent key. Nothing from npm or Gradle runs here, only the tools of Android on this computer.
+  sign:
+    name: Sign the app
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: Topaz for Android, path: built }
+      # Without a version, a key that is thrown away shows that signing works, before a release needs it.
+      - if: ${{ !inputs.version }}
+        uses: actions/checkout@v7
+        with: { path: repo }
+      - if: ${{ !inputs.version }}
+        run: repo/android/key.sh "$RUNNER_TEMP/key" > /dev/null
+      - name: Sign it, and look whether it is the tested app with the right key
+        env:
+          RELEASE: ${{ inputs.version }}
+          KEY: ${{ inputs.version && secrets.ANDROID_KEY || '' }}
+          KEY_PASSWORD: ${{ inputs.version && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          trap 'rm -rf "$RUNNER_TEMP/key"' EXIT
+          key="$RUNNER_TEMP/key/topaz.p12"
+          if [ -n "$RELEASE" ]; then
+            if [ -z "$KEY" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo '::error::A release needs the key, or nobody could update the app later (docs/android.md).'
+              exit 1
+            fi
+            (umask 077; mkdir "$RUNNER_TEMP/key"; base64 -d <<< "$KEY" > "$key")
+          else
+            KEY_PASSWORD=$(cat "$RUNNER_TEMP/key/ANDROID_KEY_PASSWORD.txt")
+          fi
+          unset KEY
+          apk=$(ls built/Topaz-*.apk)
+          out="signed/$(basename "$apk")"
+          mkdir signed
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias topaz --ks-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$out" "$apk"
+
+          "$tools/apksigner" verify --print-certs "$out" | tee certs.txt
+          want=$(openssl pkcs12 -in "$key" -nokeys -passin env:KEY_PASSWORD | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f)
+          got=$(sed -n 's/.*certificate SHA-256 digest: //p' certs.txt | sort -u)
+          [ -n "$want" ] && [ "$got" = "$want" ] || { echo '::error::The app is not signed with this key alone.'; exit 1; }
+          # The checksum and the name of each file.
+          files() { unzip -v "$1" | awk 'length($7) == 8 { print $7, $8 }' | sort; }
+          [ "$(files "$apk" | wc -l)" -gt 10 ]
+          diff <(files "$apk") <(files "$out")
+      - if: ${{ inputs.version }}
+        uses: actions/upload-artifact@v7
+        with: { name: topaz-android, path: signed/, if-no-files-found: error, retention-days: 30 }
