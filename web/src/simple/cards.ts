@@ -1,6 +1,7 @@
 import { EditorSelection, EditorState, Prec, StateField, type ChangeSpec, type SelectionRange, type Text, type Transaction, type TransactionSpec } from '@codemirror/state'
 import { Decoration, EditorView, keymap, type DecorationSet } from '@codemirror/view'
 import type { Question } from '../cards/parse.ts'
+import { findBoxes } from '../cards/boxLines.ts'
 import { linkHost, refreshLinks } from '../wikilinks.ts'
 
 /**
@@ -32,7 +33,9 @@ interface Value { cards: NoteCard[]; hidden: DecorationSet }
 const NONE: Value = { cards: [], hidden: Decoration.none }
 function find(state: EditorState): Value {
   const text = state.doc.toString()
-  const cards = (state.facet(linkHost)?.cards?.(text) ?? []).map(q => noteCard(text, q))
+  // Those from a picture hide their comment themselves.
+  const boxes = findBoxes(text)
+  const cards = (state.facet(linkHost)?.cards?.(text) ?? []).filter(q => !boxes.some(b => b.from < q.to && b.to > q.from)).map(q => noteCard(text, q))
   return cards.length ? { cards, hidden: Decoration.set(cards.flatMap(c => (c.hidden ? [Decoration.replace({}).range(c.hidden.from, c.hidden.to)] : [])), true) } : NONE
 }
 const field = StateField.define<Value>({

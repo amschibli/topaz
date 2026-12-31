@@ -1454,6 +1454,10 @@ svg.office-shape { overflow: visible; pointer-events: none; }
 .occlusion-stage .box.chosen { outline: 2px solid var(--accent); }
 .occlusion-stage .corner { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: var(--accent); cursor: nwse-resize; }
 .occlusion-stage .box:not(.chosen) .corner { display: none; }
+.box-lines { padding: 6px 0; white-space: normal; }
+.box-lines ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.box-lines li { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; overflow-wrap: anywhere; }
+.box-lines button { border-color: var(--line); }
 .occlusion-list { display: grid; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
 .occlusion-list li { display: flex; align-items: center; gap: 8px; }
 .occlusion-list li > span { min-width: 1.6em; text-align: right; }

@@ -4,6 +4,7 @@ import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '
 import { findMathSpans } from './cards/math.ts'
 import { searchPanelOpen } from '@codemirror/search'
 import { findTables } from './table.ts'
+import { boxLines, boxLinesOf, showBoxes } from './cards/boxLines.ts'
 import { cardsOf } from './simple/cards.ts'
 import { followInside, linkHost } from './wikilinks.ts'
 import { frontmatterEnd, isUntouched, justOpened } from './livePreview.ts'
@@ -54,7 +55,7 @@ function showCard(code: string, html: (text: string) => string): HTMLElement {
 }
 
 /** Formulas and diagrams in the editor. They turn into their source when the cursor is in them. */
-interface Rich { from: number; to: number; kind: 'math' | 'display' | 'diagram' | 'properties' | 'table' | 'query' | 'base' | 'card'; code: string; block: boolean }
+interface Rich { from: number; to: number; kind: 'math' | 'display' | 'diagram' | 'properties' | 'table' | 'query' | 'base' | 'card' | 'boxes'; code: string; block: boolean }
 
 class RichWidget extends WidgetType {
   rich: Rich
@@ -64,6 +65,11 @@ class RichWidget extends WidgetType {
   toDOM(view: EditorView) {
     const { kind, code, block } = this.rich
     if (kind === 'properties') return propertyLine(code)
+    if (kind === 'boxes') {
+      const { target, words } = JSON.parse(code) as { target: string; words: string[] }
+      const edit = view.state.facet(linkHost)?.boxes
+      return showBoxes(words, edit ? () => edit(target) : null)
+    }
     if (kind === 'table' || kind === 'card') {
       const html = (text: string) => view.state.facet(linkHost)?.html(text) ?? ''
       const box = kind === 'card' ? showCard(code, html) : document.createElement('div')
@@ -94,7 +100,8 @@ class RichWidget extends WidgetType {
     return el
   }
   override destroy() { this.#size?.disconnect(); this.#size = null }
-  override ignoreEvent() { return false }
+  // The button needs its click.
+  override ignoreEvent(e: Event) { return this.rich.kind === 'boxes' && (e.target as Element).closest?.('button') != null }
 }
 
 export function findRich(state: EditorState): Rich[] {
@@ -126,6 +133,7 @@ export function findRich(state: EditorState): Rich[] {
     }
   }
   for (const c of cardsOf(state)) if (c.sides) out.push({ from: c.from, to: c.to, kind: 'card', code: JSON.stringify(c.sides), block: true })
+  for (const b of boxLinesOf(state)) out.push({ from: b.from, to: b.to, kind: 'boxes', code: JSON.stringify({ target: b.target, words: b.words }), block: true })
   // Of two that start together, the longer one contains the other.
   return out.sort((a, b) => a.from - b.from || b.to - a.to)
 }
@@ -140,7 +148,8 @@ function build(state: EditorState, rich: Rich[], focused: boolean): Value {
   for (const r of rich) {
     // A formula inside a finished table belongs to the table.
     if (r.from < covered) continue
-    if (focused && !isUntouched(state) && state.selection.ranges.some(s => s.from <= r.to && s.to >= r.from)) continue
+    // Their text is only of use to somebody who searches in it.
+    if ((r.kind === 'boxes' ? searchPanelOpen(state) : focused && !isUntouched(state)) && state.selection.ranges.some(s => s.from <= r.to && s.to >= r.from)) continue
     if (r.block) covered = r.to
     deco.push(Decoration.replace({ widget: new RichWidget(r), block: r.block }).range(r.from, r.to))
   }
@@ -158,7 +167,10 @@ const field = StateField.define<Value>({
     const rich = tr.docChanged || switched ? findRich(tr.state) : v.rich
     return rich.length ? build(tr.state, rich, focused) : { rich, focused, deco: Decoration.none }
   },
-  provide: f => EditorView.decorations.from(f, v => v.deco),
+  provide: f => [EditorView.decorations.from(f, v => v.deco), EditorView.atomicRanges.of(view => {
+    const v = view.state.field(f, false)
+    return v?.rich.some(r => r.kind === 'boxes') ? v.deco.update({ filter: (_a, _b, d) => (d.spec.widget as RichWidget).rich.kind === 'boxes' }) : Decoration.none
+  })],
 })
 
 /** Arrow keys would jump over a formula or diagram. This stops in it, so it can be edited without a mouse. */
@@ -166,7 +178,7 @@ const step = (forward: boolean) => (view: EditorView) => {
   const { main } = view.state.selection
   if (!main.empty) return false
   const to = view.moveVertically(main, forward).head
-  const blocks = view.state.field(field).rich.filter(r => r.block && (forward ? r.from > main.head && r.from <= to + 1 : r.to < main.head && r.to >= to - 1))
+  const blocks = view.state.field(field).rich.filter(r => r.block && r.kind !== 'boxes' && (forward ? r.from > main.head && r.from <= to + 1 : r.to < main.head && r.to >= to - 1))
   const next = forward ? blocks[0] : blocks.at(-1)
   if (!next) return false
   view.dispatch({ selection: { anchor: forward ? next.from : next.to }, scrollIntoView: true, userEvent: 'select' })
@@ -174,6 +186,7 @@ const step = (forward: boolean) => (view: EditorView) => {
 }
 
 export const richBlocks = [
+  boxLines,
   field,
   EditorView.focusChangeEffect.of((_, focused) => setFocus.of(focused)),
   // After a quick change between reading and writing, the news that the focus is gone can arrive after it is back.
