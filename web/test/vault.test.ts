@@ -672,6 +672,36 @@ it('an unsent edit survives another window downloading a newer version', async (
   expect(mock.text(PATH)).toBe(BASE.replace('one', 'ONE').replace('five', 'FIVE'))
 })
 
+it.each([PATH, 'New.md'])('keeps what was typed in one window while the other one gets the answer to a save (%s)', async path => {
+  const a = await device(), b = await device()
+  await a.sync(); await b.sync()
+  let answered = false
+  afterSave = async () => {
+    afterSave = undefined
+    await b.persist()
+    await vi.waitFor(() => expect(a.notes.get(path)?.text).toContain('one 1'))
+    change(a, 'one 1', 'one 1 2', path)
+    await a.persist()
+    await vi.waitFor(() => expect(b.notes.get(path)?.text).toContain('one 1 2'))
+    // The other window has not heard of this yet when the answer comes, a moment later.
+    change(a, 'one 1 2', 'one 1 2 3', path)
+    await new Promise(r => setTimeout(r, 5))
+    answered = true
+  }
+  // A new note is sent at once.
+  if (path === PATH) change(b, 'one', 'one 1'); else b.create(path, 'one 1\n')
+  await b.sync(false)
+  expect(answered).toBe(true)
+  await b.persist()
+  await new Promise(r => setTimeout(r, 100))
+  await a.persist()
+  expect(a.notes.get(path)!.text).toContain('one 1 2 3')
+  await vi.waitFor(() => expect(b.notes.get(path)!.text).toContain('one 1 2 3'))
+  await b.sync(); await a.sync()
+  // The server has an answer that the newer text does not know of. It may keep both, but must not lose it.
+  expect([path, ...copies()].map(p => mock.text(p)).join()).toContain('one 1 2 3')
+})
+
 it('looks once more if asked to while a list is on its way', async () => {
   const v = await device()
   await v.sync()
