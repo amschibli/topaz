@@ -384,6 +384,8 @@ export const de: Record<string, string> = {
   "The rest of Topaz still works.": "Der Rest von Topaz funktioniert weiter.",
   "Your notes are not affected.": "Deine Notizen sind nicht betroffen.",
   "Learn more": "Mehr lernen",
+  '1 new card is left for another time.': '1 neue Karte bleibt für ein anderes Mal.',
+  '{0} new cards are left for another time.': '{0} neue Karten bleiben für ein anderes Mal.',
   'Past exams': 'Vergangene Prüfungen',
   'It was cancelled, or took too long.': 'Es wurde abgebrochen oder hat zu lange gedauert.',
   'This device already has a passkey for Topaz.': 'Dieses Gerät hat schon einen Passkey für Topaz.',

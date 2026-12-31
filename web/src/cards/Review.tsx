@@ -10,7 +10,7 @@ import { GoalBar } from '../learn/GoalBar.tsx'
 import { settings as preferences, useSettings } from '../settings/store.ts'
 import type { Vault } from '../vault.ts'
 import { AskAi } from './AskAi.tsx'
-import { answer, idOf, pauseCard, questionsOf, reviewQueue, takeBack, turnFor, type Item, type Undo } from './deck.ts'
+import { answer, deckTree, idOf, inDeck, pauseCard, questionsOf, reviewQueue, takeBack, turnFor, type Item, type Undo } from './deck.ts'
 import { fieldsOf, withEdited } from './edit.ts'
 import { EditCard } from './EditCard.tsx'
 import type { Question } from './parse.ts'
@@ -152,14 +152,16 @@ export function Review({ vault, dbName, config, deck, day, onOpen, onAiSettings,
   const goal = preferences.get().goalKind === 'cards' && done ? goalOf(preferences.get(), answered, 0, 1) : null
   const undoButton = history.length > 0 && <button onClick={undo} title="U"><Undo2 />{t`Undo`}</button>
   if (!turn || !item) {
+    const more = deckTree(questionsOf(vault, s).filter(q => inDeck(q, deck)), day).fresh
     return (
       <div className="cards">
         <div className="done">
           <h2>{done ? t`Done for today` : t`Nothing to review`}</h2>
           <p>{done ? t`You answered ${cardsText(done)}.` : t`All cards in this deck are scheduled for later.`}</p>
           {goal && <GoalBar goal={goal} />}
+          {more > 0 && <p className="muted">{more === 1 ? t`1 new card is left for another time.` : t`${more} new cards are left for another time.`}</p>}
           {error && <p className="error" role="alert">{error}</p>}
-          <div className="deck-actions"><button className="primary" onClick={() => { location.hash = '#cards' }}>{t`All decks`}</button>{undoButton}</div>
+          <div className="deck-actions">{more > 0 && <button onClick={() => { reset(); setQueue(null) }}>{t`Learn more`}</button>}<button className="primary" onClick={() => { location.hash = '#cards' }}>{t`All decks`}</button>{undoButton}</div>
         </div>
       </div>
     )

@@ -628,6 +628,8 @@ changed sentence share. That is why it can miss a change, or show a card that is
 
 **Learn** (Alt+L) is for planning and looking back: your week, exams and how the last days went. What is due right now is on the home page.
 
+- **New flashcards:** a new account gets 20 per session, so that a large deck from Anki does not come all at once. **Learn more** at the end brings the next ones.
+  Settings → Flashcards has other numbers.
 - **Exams:** enter a date and a deck, or pick an exam from your calendar. Topaz says how many new cards to learn each day, so that
   all are known two days before. You get just that many, with **Learn now** as well as when you review all decks. What you have learned today is taken off, on all your devices.
 - **Exam summary:** **Write a summary…** lets the AI write one page from a deck, a folder, a tag or single notes, also with PDF, Word and PowerPoint files. Each point links to
