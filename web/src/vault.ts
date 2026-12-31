@@ -990,9 +990,11 @@ export class Vault {
   #set(n: Pick<Note, 'path' | 'text' | 'base' | 'tried'>) {
     const old = this.notes.get(n.path)
     const left = this.#left.get(n.path) ?? 0
+    // Only an edit makes it newer. If an unsent text just gets another base, it would otherwise win over what was typed in another window a moment before.
+    const same = old && old.text === n.text && isDirty(old) && isDirty(n)
     this.notes.set(n.path, {
       path: n.path, text: n.text, base: n.base,
-      rev: Math.max(Date.now(), (old?.rev ?? left) + 1),
+      rev: same ? old.rev : Math.max(Date.now(), (old?.rev ?? left) + 1),
       seen: old ? (isDirty(old) ? old.rev : old.seen) : left,
       ...(n.tried && { tried: n.tried }),
     })
