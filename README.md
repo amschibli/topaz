@@ -18,6 +18,8 @@ on Topaz's own server or on a WebDAV server.
 **Nothing else is needed.** Topaz can keep the notes itself, and you can start empty or upload a folder. They stay plain Markdown files, so you can open them
 with other programs such as Obsidian too, or move them there one day. [Topaz with other programs](docs/integrations.md) says what works together, and how to bring your notes and cards along.
 
+New here? The [guide](https://topaz-notes.app/guide/) shows the most important things step by step, also [in German](https://topaz-notes.app/de/anleitung/).
+
 ## Try it
 
 With made-up notes. Needs Node 24:
