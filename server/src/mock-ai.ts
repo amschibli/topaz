@@ -126,7 +126,17 @@ export class MockAi {
     // The first goal is covered, the second partly, the last is left out, and all others are missing.
     const aims = question.match(/<learning_goal id=/g)?.length ?? 0
     const objectives = question.includes('Compare these learning goals') && JSON.stringify({ goals: Array.from({ length: Math.max(1, aims - 1) }, (_, i) => ({ goal: i + 1, state: ['covered', 'partly'][i] ?? 'missing', missing: i ? `Nothing about part ${i + 1}.` : '', sources: i < 2 ? [passages, 999] : [] })) })
-    const answer = objectives ? objectives : minutes ? minutes : summary ? summary : improves ? JSON.stringify({ reason: 'It asks for two things at once.', cards: this.cards }) : calls.length ? 'Let me see.' : isResult(last) ? `The tool answered: ${question.slice(0, 300)}\n\nSee [[Photosynthesis]].` : wantsCards ? JSON.stringify({ cards: passages ? this.cards.map((c, i) => ({ ...c, source: Math.min(i + 1, passages) })) : this.cards })
+    const paper = question.includes('Split this exam into its tasks') && JSON.stringify({ title: 'Biology: Cells', minutes: 45, tasks: [
+      { number: '1', text: 'Explain osmosis.', points: 4, solution: 'Water moves through a membrane to the side with more dissolved particles.' },
+      { number: '2a', text: 'Which gas do plants release?\n\n- Oxygen\n- Nitrogen', points: 1, solution: '' },
+      { number: '2b', text: 'Where does photosynthesis take place?', points: null, solution: '' }] })
+    // The first answer is right, the second half right, and the last is left out if there are more than two.
+    const solved = question.match(/<task id=/g)?.length ?? 0
+    const assessed = question.includes('Assess the answers to this old exam') && JSON.stringify({ checks: Array.from({ length: solved > 2 ? solved - 1 : solved }, (_, i) => {
+      const points = Number(new RegExp(`<task id="${i + 1}" points="([\\d.]+)"`).exec(question)?.[1])
+      return { task: i + 1, good: 'The main idea is right.', missing: i ? `Something is missing in task ${i + 1}.` : '', points: i ? points / 2 : points, cards: i ? this.cards.slice(1) : [] }
+    }) })
+    const answer = paper ? paper : assessed ? assessed : objectives ? objectives : minutes ? minutes : summary ? summary : improves ? JSON.stringify({ reason: 'It asks for two things at once.', cards: this.cards }) : calls.length ? 'Let me see.' : isResult(last) ? `The tool answered: ${question.slice(0, 300)}\n\nSee [[Photosynthesis]].` : wantsCards ? JSON.stringify({ cards: passages ? this.cards.map((c, i) => ({ ...c, source: Math.min(i + 1, passages) })) : this.cards })
       : `This is a **made-up answer** from the mock AI to: ${question}\n\n- It arrives in pieces\n- It can contain Markdown`
     const pieces = (picture ? this.picture : answer).match(/[\s\S]{1,12}/g) ?? []
     const wait = () => new Promise(r => setTimeout(r, this.delay))

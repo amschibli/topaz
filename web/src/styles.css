@@ -1565,6 +1565,31 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .summary .actions .first { margin-right: auto; }
 @media (max-width: 720px) { .summary-from { grid-template-columns: 1fr; } }
 
+/* Old exams */
+.paper-page { max-width: 760px; margin: 0 auto; }
+.paper-page h2 { margin: 0 0 4px; }
+.paper-files { list-style: none; margin: 0; padding: 0; text-align: left; }
+.paper-files li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.paper-files span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.paper-files svg { flex: none; }
+.paper-bar { position: sticky; top: -24px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.paper-bar strong { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
+.paper-clock { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.paper-clock.short, .paper-over { color: var(--danger); }
+.paper-tasks { list-style: none; margin: 0; padding: 0; text-align: left; }
+.paper-tasks > li { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.paper-tasks > li:is(.full, .part, .none) { padding-left: 14px; border-left: 3px solid var(--edge); }
+.paper-tasks > li.full { border-left-color: var(--accent); }
+.paper-tasks > li.none { border-left-color: var(--danger); }
+.paper-tasks textarea { width: 100%; min-height: 7.5rem; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); color: var(--text); font: inherit; resize: vertical; }
+.paper-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.paper-head strong { flex: 1; }
+.paper-head label { display: flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.paper-head input { width: 84px; }
+.paper-answer { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.paper-score { font-size: 1.133rem; }
+.paper-path { display: grid; gap: 4px; margin-top: 20px; }
+
 /* Flashcards whose note has changed */
 .untagged ul { list-style: none; margin: 0 0 8px; padding: 0; }
 .untagged li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }

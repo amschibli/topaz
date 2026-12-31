@@ -27,8 +27,8 @@ export function graphFromHash(): { around: string | null } | null {
   if (location.hash !== '#graph' && !location.hash.startsWith('#graph/')) return null
   try { return { around: decodeURIComponent(location.hash.slice(7)) || null } } catch { return { around: null } }
 }
-/** "#calendar" or "#calendar/2026-12-25", "#tasks", "#home", "#learn" and "#cleanup". */
-export const pageFromHash = (): 'calendar' | 'tasks' | 'home' | 'learn' | 'cleanup' | null => (location.hash === '#learn' ? 'learn' : /^#calendar(\/|$)/.test(location.hash) ? 'calendar' : location.hash === '#tasks' ? 'tasks' : location.hash === '#home' ? 'home' : location.hash === '#cleanup' ? 'cleanup' : null)
+/** "#calendar" or "#calendar/2026-12-25", "#tasks", "#home", "#learn", "#old-exam" and "#cleanup". */
+export const pageFromHash = (): 'calendar' | 'tasks' | 'home' | 'learn' | 'old-exam' | 'cleanup' | null => (location.hash === '#learn' ? 'learn' : location.hash === '#old-exam' ? 'old-exam' : /^#calendar(\/|$)/.test(location.hash) ? 'calendar' : location.hash === '#tasks' ? 'tasks' : location.hash === '#home' ? 'home' : location.hash === '#cleanup' ? 'cleanup' : null)
 /** "#event/2026-12-28/Maths" is where a reminder leads: to the note of this event, or else to its day in the calendar. */
 export function eventFromHash(): { day: string; title: string } | null {
   const m = /^#event\/(\d{4}-\d\d-\d\d)\/(.*)$/.exec(location.hash)

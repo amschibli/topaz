@@ -71,7 +71,7 @@ export function withAreas(s: Settings): Settings {
 /** The areas of commands, by their ids. */
 const COMMANDS: Record<Area, string[]> = {
   cards: ['cards', 'review', 'exam', 'listen', 'picture-cards', 'draft-cards'],
-  learn: ['learn', 'repeat-today', 'summary', 'objectives', 'read-again', 'test-me', 'explain'],
+  learn: ['learn', 'repeat-today', 'summary', 'objectives', 'old-exam', 'read-again', 'test-me', 'explain'],
   graph: ['graph', 'note-graph'], meetings: ['minutes'], runbooks: ['snippets', 'runbook', 'run', 'starters'], upkeep: ['checked', 'expiries'],
   issues: [], mail: [], tools: ['own-tools'],
 }
