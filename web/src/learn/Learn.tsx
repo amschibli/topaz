@@ -19,7 +19,7 @@ import { lastDays, learnedLine } from './journal.ts'
 import { LessonsToday } from './LessonsToday.tsx'
 import { dueNotes } from './notes.ts'
 import { paperOf } from './paper.ts'
-import { progressOf, type Plan } from './plans.ts'
+import { progressOf, unsureCards, type Plan } from './plans.ts'
 import { DAYS } from './week.ts'
 import { problemOf } from '../problem.ts'
 
