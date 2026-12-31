@@ -565,7 +565,7 @@ review by itself. Only the highest level of headings counts. The arrow in front 
 Spaced Repetition is set to, or what you see above. Cards that are written in another way are then no longer found, so change it before you have many.
 
 **Pictures with hidden parts:** "Hide parts of a picture as flashcards" in the menu of a note. Draw boxes over a picture of the note and write what is below them.
-Each box is a card of its own: it asks for one, and the others stay covered. The same place changes them later, and boxes that stay keep their dates. In the note this is
+Each box is a card of its own: it asks for one, and the others stay covered. **Edit boxes** below the picture changes them later, and boxes that stay keep their dates. The editor shows only the words there. In the file this is
 
     ![[heart.png]]
     - ==Aorta== %%box 12 30 20 8%%
