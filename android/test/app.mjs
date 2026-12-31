@@ -110,6 +110,10 @@ try {
     await welcome.getByRole('button', { name: /^Everything/ }).click()
     assert.equal(await welcome.getByText('Calendar', { exact: true }).count(), 0)
     await picture(page, '1-tips')
+    // There are no notes yet, so the example is offered. The steps below want to be alone with their files.
+    const example = welcome.getByRole('checkbox', { name: /^Add an example/ })
+    await until('the example is chosen', () => example.isChecked())
+    await example.uncheck()
     await welcome.getByRole('button', { name: 'Let’s go' }).click()
   })
   await step('writes a note into a real file', async () => {

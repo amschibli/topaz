@@ -1335,7 +1335,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         onPick={(title, paths, run) => setPicking({ title, paths, run })} onOpen={path => open(path)} onAiSettings={() => { setObjectives(null); setSettingsAt('ai') }} onClose={() => setObjectives(null)} />}
       {planning && <CalendarDialogs key={planning.kind} what={planning} dbName={dbName} tasks={allTasks} onChange={setPlanning} onNotice={setNotice} onClose={() => setPlanning(p => (p === planning ? null : p))} />}
       {newCard && cardSettings.settings && <NewCardDialog path={newCard.path} front={newCard.front} settings={cardSettings.settings} onClose={() => setNewCard(null)} text={() => vault.notes.get(newCard.path)?.text ?? ''} onChange={text => changeNote(newCard.path, () => text)} />}
-      {prefs.welcome && !clip && <Welcome onRestore={restoreZip} empty={!vault.notes.size}
+      {prefs.welcome && !clip && <Welcome onRestore={restoreZip} empty={vault.state.kind === 'synced' && !vault.notes.size}
         onExample={on('cards') && vaultSettings && cardSettings.settings && !cardSettings.problem ? () => { void import('./example.ts').then(m => m.addExample(vault, vaultSettings.attachmentFolder, cardSettings.settings!)).then(path => open(path), e => setNotice({ text: errorText(e) })) } : null} onClose={() => settings.set('welcome', false)} />}
       {deciding && <OutboxDialog onClose={() => setDeciding(false)} />}
       {reviewing && vaultSettings && <WeekReview vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} expiries={expiries} today={localDay} onOpen={path => open(path)} onClose={() => setReviewing(false)} />}
