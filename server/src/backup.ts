@@ -34,7 +34,9 @@ export interface BackupStatus {
   /** Why the last try failed. */
   problem: string | null
   /** The encrypted copy in another place, if there is one. */
-  offsite: { place: string; form: PlaceForm; username: string; keep: number; every: number; running: boolean; last: { at: number; bytes: number; name: string } | null; problem: string | null } | null
+  offsite: { place: string; form: PlaceForm; username: string; keep: number; every: number; /** Whether a new server can be started from it, or it has only the notes of this user. Null if the user still has to choose. */ whole: boolean | null; running: boolean; last: { at: number; bytes: number; name: string } | null; problem: string | null } | null
+  /** Whether an encrypted copy has all of the server. With several accounts, only the first may choose that. */
+  whole: 'always' | 'choice' | 'never'
 }
 
 const HOUR = 3600_000
@@ -148,12 +150,17 @@ export class Backups {
     return {
       on: this.#keep > 0, running: this.#running !== null, kept: new Set(mine.map(b => atOf(b.info, userId))).size,
       last: last && vault ? { at: atOf(last, userId), notes: vault.notes, others: vault.others, bytes: Object.values(last.files).reduce((a, b) => a + b, 0) } : null,
-      problem: this.#failed?.message ?? this.#missed.why.get(userId) ?? skipped, offsite: this.#offsite(userId),
+      problem: this.#failed?.message ?? this.#missed.why.get(userId) ?? skipped, offsite: this.#offsite(userId), whole: this.#whole(userId),
     }
+  }
+  #whole(userId: number, info = this.list()[0]?.info): BackupStatus['whole'] {
+    const alone = this.#store.users().length === 1 && Object.keys(info?.vaults ?? {}).every(k => Number(k) === userId)
+    return alone ? 'always' : this.#store.isFirst(userId) ? 'choice' : 'never'
   }
   #offsite(userId: number): BackupStatus['offsite'] {
     const o = this.#store.getOffsite(userId)
-    return o && { place: o.baseUrl, form: o.form, username: o.username, keep: o.keep, every: o.every, running: this.#sending !== null, last: o.last, problem: o.failed?.message ?? null }
+    const may = o && this.#whole(userId)
+    return o && { whole: may === 'choice' ? o.whole ?? null : may === 'always', place: o.baseUrl, form: o.form, username: o.username, keep: o.keep, every: o.every, running: this.#sending !== null, last: o.last, problem: o.failed?.message ?? null }
   }
 
   /** Whose encrypted copy has to be made. It is made from the newest backup, also hours later if its place could not be reached. */
@@ -185,11 +192,11 @@ export class Backups {
           // If it is the account with the notes, a new password for them counts here, too.
           const vault = this.#store.getVault(id)
           if (vault && vault.username === o.username && new URL(vault.baseUrl).origin === new URL(o.baseUrl).origin) o.password = vault.password
-          // With several accounts, nobody gets the passwords or vaults of the others.
-          const alone = this.#store.users().length === 1 && Object.keys(newest.info.vaults).every(k => Number(k) === id)
-          const allowed = new Set(['topaz.db', 'secret.key', 'README.txt', `vault-${id}.zip`])
-          const files = Object.fromEntries(Object.entries(newest.info.files).filter(([f]) => (alone ? allowed.has(f) : f === `vault-${id}.zip`)))
-          if (alone) files['README.txt'] = statSync(join(this.#dir, newest.name, 'README.txt')).size
+          // With several accounts, nobody gets the passwords or vaults of the others. Only whoever looks after the server can choose to.
+          const may = this.#whole(id, newest.info)
+          const whole = may === 'always' || (may === 'choice' && o.whole === true)
+          const files = Object.fromEntries(Object.entries(newest.info.files).filter(([f]) => whole || f === `vault-${id}.zip`))
+          if (whole) files['README.txt'] = statSync(join(this.#dir, newest.name, 'README.txt')).size
           try {
             const { name, bytes } = await sendCopy(o, join(this.#dir, newest.name), files, now)
             this.#store.setOffsiteState(id, { last: { at: atOf(newest.info, id), bytes, name }, failed: null })

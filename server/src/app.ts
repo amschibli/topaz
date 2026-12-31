@@ -379,7 +379,9 @@ export async function buildApp(opts: AppOptions) {
     const passphrase = String(b.passphrase ?? '') || old?.passphrase || ''
     if (passphrase.length < 12 || passphrase.length > 200) throw new HttpError(400, 'The passphrase needs at least 12 characters')
     await tryPlace(place)
-    store.setOffsite(id, { ...place, form, passphrase, keep, every })
+    // Only a choice that this user was given counts. Otherwise the app has to ask once there are several accounts.
+    const whole = backups.status(id).whole === 'choice' && typeof b.whole === 'boolean' ? b.whole : old?.whole
+    store.setOffsite(id, { ...place, form, passphrase, keep, every, ...(whole !== undefined && { whole }) })
     // Another place or passphrase has no copy yet, whatever happened with the old one.
     if (old && (old.baseUrl !== place.baseUrl || old.passphrase !== passphrase)) store.setOffsiteState(id, { last: null, failed: null })
     return backups.status(id)

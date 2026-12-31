@@ -143,6 +143,9 @@ the notes, unless its name starts with a dot.
   make the copies at night, but does not show it again, and it would be lost together with the server.
 - If a copy fails, Topaz tries again each hour, and says so when you open it once the last good one is a day too old.
 - The copy also holds the passwords and keys stored in Topaz. So Topaz asks for your password before the place or the passphrase can be changed.
+- **With several accounts, a copy has only the notes and files of the person who set it up**, because nobody should get the passwords of the others by
+  accident. A new server cannot be started from that. The first account can choose **Include all accounts of this server**: then the copy has the notes and
+  stored passwords of everyone. Until that is decided, Topaz reminds the first account. Settings → Sync shows what the copy contains.
 - A copy larger than 50 MB is cut into parts (`.01of12`), because many servers refuse larger files.
 
 The files have the format of [age](https://age-encryption.org), so they can be opened without Topaz. To restore on a new server, download the parts
@@ -151,7 +154,8 @@ of one day, and on any computer with `age`:
     cat topaz-2026-12-26-0307.tar.age* | age -d > topaz.tar     # asks for the passphrase
     tar xf topaz.tar                                            # to look inside, or for vault-1.zip with the notes
 
-Then [install Topaz](docs/install.md), copy `topaz.tar` to the server, and in the folder of the app put accounts and settings back:
+If there is no `topaz.db` in it, the copy has only the notes of one account: create the accounts again and upload the unpacked `vault-N.zip`. Otherwise
+[install Topaz](docs/install.md), copy `topaz.tar` to the server, and in the folder of the app put accounts and settings back:
 
     docker compose stop
     docker compose run --rm --no-deps -T topaz sh -c 'cd /data && rm -f topaz.db-wal topaz.db-shm && tar x --strip-components=1 topaz-2026-12-26-0307/topaz.db topaz-2026-12-26-0307/secret.key' < topaz.tar

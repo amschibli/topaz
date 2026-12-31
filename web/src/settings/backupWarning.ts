@@ -13,6 +13,7 @@ export function backupWarning(b: BackupStatus, now = Date.now()): string | null 
   if (!b.last) return b.problem ? t`There is no backup of your notes yet.` + why : null
   if (now - b.last.at > TOO_OLD) return t`The last backup is from ${TIME.format(b.last.at)}.` + why
   const o = b.offsite
+  if (o?.whole === null) return t`There are several accounts now, so the encrypted copy only has your notes. A new server cannot be started from it. Choose what it should contain.`
   // One day more than agreed, because each hour there is another try.
   if (!o?.problem || (o.last && now - o.last.at < (o.every + 1) * 24 * 3600_000)) return null
   return (o.last ? t`The last encrypted copy of the backup is from ${TIME.format(o.last.at)}.` : t`There is no encrypted copy of the backup yet.`) + ' ' + translateMessage(o.problem) + '.'
