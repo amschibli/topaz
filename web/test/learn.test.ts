@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest'
-import { questionsOf } from '../src/cards/deck.ts'
+import { questionsOf, reviewQueue, turnFor } from '../src/cards/deck.ts'
 import { DEFAULTS } from '../src/cards/settings.ts'
 import { minutesOf, readFocus, startFocus, takeFocus } from '../src/learn/focus.ts'
 import { focusLine, lastDays, learnedLine, readDay } from '../src/learn/journal.ts'
 import { addTag, dueNotes, rateNote, reviewOf } from '../src/learn/notes.ts'
-import { planLimit, progressOf, startOfDay } from '../src/learn/plans.ts'
+import { examShares, progressOf, startOfDay, unsureCards, type ExamStart, type Plan } from '../src/learn/plans.ts'
+import { writeSchedule } from '../src/cards/parse.ts'
 import { clean } from '../src/settings/schema.ts'
 
 const note = (path: string, text: string) => ({ path, text })
@@ -22,6 +23,10 @@ Q4::A
 <!--SR:!2026-12-28,5,250-->
 ` + Array.from({ length: 10 }, (_, i) => `New ${i}::A\n`).join('')), note('b.md', '#flashcards/other\nX::Y\n')), DEFAULTS)
 
+/** New cards that a session of this deck offers. */
+const offered = (plans: Plan[], deck: string, list: typeof cards, today: string, start?: ExamStart, newLimit = Infinity) =>
+  reviewQueue(list, deck, today, DEFAULTS, () => 0.5, { newLimit, exams: examShares(plans, list, today, start) }).filter(i => !i.q.cards[i.index]!.schedule)
+
 it('plans the cards for an exam', () => {
   const plan = { name: 'E', date: '2027-01-05', deck: 'flashcards/net' }
   // 11 days, of which 9 are for new cards.
@@ -30,9 +35,44 @@ it('plans the cards for an exam', () => {
   expect(progressOf(plan, cards, '2027-01-04').perDay).toBe(10)
   expect(progressOf(plan, cards, '2027-01-05')).toMatchObject({ days: 0, perDay: 10 })
   expect(progressOf(plan, cards, '2027-01-06')).toMatchObject({ days: -1, perDay: 0 })
-  expect(planLimit([plan, { ...plan, date: '2026-12-28' }], 'flashcards/net', cards, '2026-12-25')).toBe(10)
-  expect(planLimit([plan], 'flashcards/net', cards, '2027-01-06')).toBeNull()
-  expect(planLimit([plan], '', cards, '2026-12-25')).toBeNull()
+  expect(offered([plan, { ...plan, date: '2026-12-28' }], 'flashcards/net', cards, '2026-12-25')).toHaveLength(10)
+  // It is over, so the usual limit counts.
+  expect(offered([plan], 'flashcards/net', cards, '2027-01-06', undefined, 4)).toHaveLength(4)
+})
+it('keeps to the plan of an exam whichever deck is open', () => {
+  const plan = { name: 'E', date: '2027-01-05', deck: 'flashcards/net' }
+  const decks = (list: ReturnType<typeof offered>) => list.map(i => i.q.decks[0]!.split('/')[1])
+  expect(decks(offered([plan], 'flashcards/net', cards, '2026-12-25'))).toEqual(['net', 'net'])
+  // The other deck has no exam.
+  expect(decks(offered([plan], '', cards, '2026-12-25'))).toEqual(['net', 'net', 'other'])
+  expect(decks(offered([plan], 'flashcards', cards, '2026-12-25', undefined, 0))).toEqual(['net', 'net'])
+  // An exam about everything also counts in a single deck.
+  expect(offered([{ ...plan, deck: '' }], 'flashcards/net', cards, '2026-12-25')).toHaveLength(2)
+  // Cards for two exams are not learned twice.
+  expect(offered([plan, { ...plan, deck: '' }], '', cards, '2026-12-25')).toHaveLength(2)
+})
+it.each(['SM-2-OSR', 'FSRS'])('does not call a card known that was only learned the evening before (%s)', algorithm => {
+  const s = { ...DEFAULTS, algorithm } as typeof DEFAULTS
+  const plan = { name: 'E', date: '2027-01-05', deck: '' }
+  let text = '#flashcards\nQ::A\n'
+  const list = () => questionsOf(vault(note('a.md', text)), s)
+  const answer = (day: string, minutes: number) => {
+    const turn = turnFor(vault(note('a.md', text)), { q: list()[0]!, index: 0 }, s, day, new Date(new Date(day + 'T18:00:00').getTime() + minutes * 60_000))
+    if (turn) text = writeSchedule(text, turn.q, 0, turn.next.good, s)
+  }
+  answer('2027-01-04', 0)
+  answer('2027-01-04', 11)
+  expect(list()[0]!.cards[0]!.schedule!.due > plan.date).toBe(true)
+  expect(progressOf(plan, list(), '2027-01-04')).toMatchObject({ solid: 0, learning: 1 })
+  expect(unsureCards(plan, list(), '2027-01-04')).toHaveLength(1)
+  // Known again on a later day.
+  text = '#flashcards\nQ::A\n'
+  answer('2026-12-28', 0)
+  answer('2026-12-28', 11)
+  answer(list()[0]!.cards[0]!.schedule!.due, 0)
+  expect(progressOf(plan, list(), '2027-01-02')).toMatchObject({ solid: 1, learning: 0 })
+  expect(unsureCards(plan, list(), '2027-01-02')).toEqual([])
+  expect(unsureCards(plan, list(), '2027-01-06')).toEqual([])
 })
 it('knows what is left for today', () => {
   const plan = { name: 'E', date: '2027-01-05', deck: 'flashcards/net' }
@@ -50,8 +90,8 @@ it('knows what is left for today', () => {
   // Cards that were added since do no harm.
   expect(progressOf(plan, cards, '2026-12-25', at(4))).toMatchObject({ perDay: 2, left: 2 })
   // One card is due, so new ones wait. With nothing due there is another portion.
-  expect(planLimit([plan], 'flashcards/net', cards, '2026-12-25', at(19))).toBe(0)
-  expect(planLimit([plan], 'flashcards/net', cards.filter(q => !q.cards[0]!.schedule), '2026-12-25', at(19))).toBe(3)
+  expect(offered([plan], 'flashcards/net', cards, '2026-12-25', at(19))).toHaveLength(0)
+  expect(offered([plan], 'flashcards/net', cards.filter(q => !q.cards[0]!.schedule), '2026-12-25', at(19))).toHaveLength(3)
 })
 it('only keeps valid plans', () => {
   const plan = { name: 'E', date: '2027-01-05', deck: '' }
