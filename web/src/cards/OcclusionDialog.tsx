@@ -10,7 +10,7 @@ import { locate, parseNote, type Question } from './parse.ts'
 import type { CardConfig } from './useCardSettings.ts'
 import { problemOf } from '../problem.ts'
 
-interface Props { vault: Vault; path: string; config: CardConfig; onClose: () => void; onSaved: (n: number) => void }
+interface Props { vault: Vault; path: string; /** The picture to begin with. */ first?: string; config: CardConfig; onClose: () => void; onSaved: (n: number) => void }
 type Shape = Box & { id: number }
 /** Smaller ones, in percent, were not meant to be a box. */
 const LEAST = 1.5
@@ -18,7 +18,7 @@ const between = (n: number, min: number, max: number) => Math.min(max, Math.max(
 const inPicture = <T extends Box>(b: T): T => { const w = between(b.w, LEAST, 100); const h = between(b.h, LEAST, 100); return { ...b, w, h, x: between(b.x, 0, 100 - w), y: between(b.y, 0, 100 - h) } }
 
 /** Draws boxes on a picture of a note. Each becomes a card that asks what is below it. */
-export function OcclusionDialog({ vault, path, config, onClose, onSaved }: Props) {
+export function OcclusionDialog({ vault, path, first, config, onClose, onSaved }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -34,8 +34,8 @@ export function OcclusionDialog({ vault, path, config, onClose, onSaved }: Props
     return { pictures, made }
   })
   const start = (target: string): Shape[] => { const q = made.get(target); return q ? boxesOf(q)!.boxes.map(b => ({ ...b, id: ++ids.current })) : [] }
-  const [target, setTarget] = useState(pictures[0]?.target ?? '')
-  const [boxes, setBoxes] = useState<Shape[]>(() => start(pictures[0]?.target ?? ''))
+  const [target, setTarget] = useState((pictures.find(p => p.target === first) ?? pictures[0])?.target ?? '')
+  const [boxes, setBoxes] = useState<Shape[]>(() => start(target))
   const [chosen, setChosen] = useState(0)
   const [error, setError] = useState('')
   const drag = useRef<{ id: number; kind: 'new' | 'move' | 'size'; x: number; y: number; from: Shape } | null>(null)

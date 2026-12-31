@@ -36,6 +36,8 @@ export interface LinkHost {
   ink?: { store: InkStore; note: string }
   /** The flashcards in the text of this note, for the simple mode. */
   cards?(text: string): Question[]
+  /** Opens the boxes over a picture of this note, to change them. */
+  boxes?(target: string): void
   /** Keeps what is collapsed for the next time. */
   folded?(keys: string[]): void
 }

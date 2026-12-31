@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<!-- Made by scripts/website/guide.mjs. Changes here get lost. -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide · Topaz</title>
+  <meta name="description" content="How to do the most important things in Topaz, step by step and with pictures: notes, flashcards, exams, calendar, handwriting and backups.">
+  <link rel="canonical" href="https://topaz-notes.app/guide/">
+  <link rel="alternate" hreflang="en" href="https://topaz-notes.app/guide/">
+  <link rel="alternate" hreflang="de" href="https://topaz-notes.app/de/anleitung/">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0d11" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="../logo.svg">
+  <style>
+    @font-face { font-family: "Atkinson Next"; src: url(../fonts/next.woff2) format("woff2"); font-weight: 200 800; font-display: swap }
+    @font-face { font-family: "Atkinson Mono"; src: url(../fonts/mono.woff2) format("woff2"); font-weight: 200 800; font-display: swap }
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#fff, #0c0d11);
+      --ink: light-dark(#0e1015, #f1f2f6);
+      --dim: light-dark(#565b69, #a3a9b8);
+      --pale: light-dark(#f4f5f8, #13151b);
+      --line: light-dark(#e1e4ea, #292d38);
+      --accent: light-dark(#3044e4, #98a7ff)
+    }
+    * { box-sizing: border-box; min-width: 0 }
+    html { scroll-behavior: smooth; scroll-padding-top: 20px }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Atkinson Next", system-ui, sans-serif; overflow-wrap: break-word }
+    header, main, footer { max-width: 860px; margin: 0 auto; padding: 0 20px }
+    header { display: flex; align-items: center; justify-content: space-between; min-height: 68px }
+    header a { display: inline-flex; align-items: center; min-height: 44px }
+    .logo { gap: 10px; font-weight: 750; font-size: 1.2rem; text-decoration: none }
+    .logo img { width: 30px; height: 30px }
+    main { padding-block: clamp(28px, 6vw, 64px) }
+    h1 { margin: 0; font-size: clamp(2rem, 6vw, 3rem); line-height: 1.08; letter-spacing: -.03em; text-wrap: balance }
+    h2 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.15; letter-spacing: -.02em; text-wrap: balance }
+    p { margin: 12px 0 0; max-width: 66ch }
+    a { color: inherit; text-underline-offset: 3px }
+    main a { color: var(--accent) }
+    code { padding: 1px 5px; border-radius: 5px; background: var(--pale); font: .9em "Atkinson Mono", ui-monospace, Menlo, Consolas, monospace }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+    nav ol { columns: 2; column-gap: 32px; margin: 28px 0 0; padding: 0 0 0 1.6em }
+    nav li { padding: 5px 0; break-inside: avoid }
+    section { margin-top: clamp(48px, 8vw, 80px) }
+    section ol { max-width: 66ch; margin: 16px 0 0; padding-left: 1.6em }
+    section li { padding: 4px 0 4px 4px }
+    li::marker { color: var(--dim); font-weight: 650 }
+    section img { display: block; width: 100%; height: auto; margin-top: 22px; border: 1px solid var(--line); border-radius: 12px }
+    .narrow img { max-width: 560px }
+    .tall img { max-width: 300px }
+    .tip { padding: 12px 16px; border-radius: 10px; background: var(--pale) }
+    section .tip { margin-top: 18px }
+    footer { padding-block: 24px; border-top: 1px solid var(--line); color: var(--dim); font-size: .95rem }
+    @media (max-width: 560px) { nav ol { columns: 1 } }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+  </style>
+</head>
+
+<body>
+  <header><a class="logo" href="../"><img src="../logo.svg" alt="">Topaz</a><a href="../de/anleitung/" hreflang="de" lang="de">Deutsch</a></header>
+  <main>
+    <h1>How to use Topaz</h1>
+    <p>Ten short guides. Choose what you want to do. Not installed yet? <a href="../#install">Download Topaz</a></p>
+    <nav aria-label="Contents">
+      <ol>
+        <li><a href="#first-note">Write your first note</a></li>
+        <li><a href="#flashcards">Make flashcards and learn them</a></li>
+        <li><a href="#hide-labels">Cover a label in a picture</a></li>
+        <li><a href="#exam">Prepare for an exam</a></li>
+        <li><a href="#old-exam">Practise with an old exam</a></li>
+        <li><a href="#calendar">Use the calendar</a></li>
+        <li><a href="#handwriting">Write by hand</a></li>
+        <li><a href="#phone">Put Topaz on your phone</a></li>
+        <li><a href="#backup">Keep your notes safe</a></li>
+        <li><a href="#ai">Ask an AI about your notes</a></li>
+      </ol>
+    </nav>
+    <p class="tip"><b>A button is missing?</b> Topaz can hide what you do not need, and the simple mode hides a lot. Open <b>Settings</b>, <b>What you see</b>, and switch it on.</p>
+    <section id="first-note">
+      <h2>Write your first note</h2>
+      <p>A note is a text file in your folder. Topaz saves it while you write.</p>
+      <ol>
+        <li>Choose <b>New note</b> and start writing. You can give it a name later.</li>
+        <li>Type <code>/</code> to insert a table, a picture or a list of tasks.</li>
+        <li>Type <code>[[</code> and choose another note to link to it.</li>
+        <li>Find it again with <b>Search notes</b> above the list.</li>
+      </ol>
+      <picture><source srcset="../guide/note-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/note-en-light.webp" width="1400" height="868" loading="lazy" alt="A note about photosynthesis, with the folders beside it"></picture>
+    </section>
+    <section id="flashcards">
+      <h2>Make flashcards and learn them</h2>
+      <p>Flashcards are part of your notes. Topaz asks you again just before you would forget.</p>
+      <ol>
+        <li>Write a tag at the top of the note, such as <code>#flashcards/biology</code>. The word after the slash is the deck.</li>
+        <li>Write each card on a line of its own, with two colons: <code>Which gas do plants release?::Oxygen</code></li>
+        <li>Open <b>Flashcards</b> and choose the deck.</li>
+        <li>Answer in your head, choose <b>Show answer</b>, and say how well you knew it: <b>Again</b>, <b>Hard</b>, <b>Good</b> or <b>Easy</b>.</li>
+      </ol>
+      <picture><source srcset="../guide/cards-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/cards-en-light.webp" width="1400" height="912" loading="lazy" alt="A flashcard with its answer, and four buttons below it"></picture>
+      <p class="tip"><b>Good to know:</b> In the simple mode, the button <b>Create flashcard</b> asks for the question and the answer, and you need no signs. With an AI, <b>Create flashcards with AI</b> in the menu ⋯ of a note suggests cards.</p>
+    </section>
+    <section id="hide-labels" class="narrow">
+      <h2>Cover a label in a picture</h2>
+      <p>Good for anatomy, maps and diagrams: each covered label becomes a flashcard.</p>
+      <ol>
+        <li>Drag a picture into a note, or paste it with Ctrl+V.</li>
+        <li>Open the menu ⋯ of the note and choose <b>Hide parts of a picture as flashcards</b>.</li>
+        <li>Draw a box over a label, and write below what is there. Do this for each label.</li>
+        <li>Choose <b>Save</b>. The cards are in <b>Flashcards</b> now.</li>
+      </ol>
+      <picture><source srcset="../guide/cover-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/cover-en-light.webp" width="1120" height="1439" loading="lazy" alt="A plant cell with four covered labels, and a field for each answer"></picture>
+      <p class="tip"><b>Good to know:</b> Topaz writes some lines with numbers below the picture. They say where the boxes are, so leave them as they are. To change a box, open the same menu again.</p>
+    </section>
+    <section id="exam">
+      <h2>Prepare for an exam</h2>
+      <p>Topaz spreads your cards over the days until the exam.</p>
+      <ol>
+        <li>Open <b>Learn</b> and choose <b>Add exam</b>.</li>
+        <li>Enter the name, the date and the deck, then choose <b>Save</b>.</li>
+        <li>Come back each day and choose <b>Learn now</b>. You get as many cards as you need to be ready in time.</li>
+        <li>With <b>Practice exam</b>, you check yourself before it counts.</li>
+      </ol>
+      <picture><source srcset="../guide/exam-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/exam-en-light.webp" width="1400" height="1042" loading="lazy" alt="The page for learning, with an exam in 22 days and what to do today"></picture>
+      <p class="tip"><b>Good to know:</b> With an AI, <b>Learning goals…</b> shows what is still missing in your notes, and <b>Summary…</b> writes one page to read.</p>
+    </section>
+    <section id="old-exam">
+      <h2>Practise with an old exam</h2>
+      <p>You solve it against the clock, and an AI says what is still missing. This needs an AI, see <a href="#ai">below</a>.</p>
+      <ol>
+        <li>Open <b>Learn</b> and choose <b>Practise an old exam…</b></li>
+        <li>Add the exam as a PDF, Word file or photo, and the solutions if you have them. Choose <b>Find the tasks</b>.</li>
+        <li>Look at the tasks and correct them if needed. <b>Start</b> starts the clock.</li>
+        <li>Write your answers and choose <b>Hand in</b>. You then see points, what was missing, and flashcards for your gaps.</li>
+      </ol>
+      <picture><source srcset="../guide/old-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/old-en-light.webp" width="1400" height="1172" loading="lazy" alt="The result of an old exam: points for each task, what was right and what is missing"></picture>
+      <p class="tip"><b>Good to know:</b> The points are an estimate, and the AI can be wrong. The exam and your answers go to the AI service, so only use exams that you are allowed to have.</p>
+    </section>
+    <section id="calendar">
+      <h2>Use the calendar</h2>
+      <p>Lessons, free time and tasks are on one page.</p>
+      <ol>
+        <li>Open <b>Calendar</b> and choose <b>New event</b>.</li>
+        <li>One line is enough: <code>Maths exam Friday 10:00 room 204</code>. Look at what Topaz made of it, and choose <b>Save</b>.</li>
+        <li>The pencil beside a lesson makes a note for it.</li>
+        <li>Drag a task into a free hour of the week to plan it.</li>
+      </ol>
+      <picture><source srcset="../guide/week-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/week-en-light.webp" width="1400" height="952" loading="lazy" alt="A school week in the calendar, with lessons and two tasks"></picture>
+      <p class="tip"><b>Good to know:</b> Does your school publish its calendar? Add it in <b>Settings</b>, <b>Calendar and tasks</b>, <b>Add calendar by link</b>. That also works with Outlook and Google.</p>
+    </section>
+    <section id="handwriting">
+      <h2>Write by hand</h2>
+      <p>For sketches, formulas and everything that is quicker with a pen. A finger or the mouse works, too.</p>
+      <ol>
+        <li>Open a note and choose <b>Write by hand</b> above it. On a phone, it is in the menu ⋯.</li>
+        <li>Write. Above are the pen, highlighter, eraser and shapes, and the kind of paper.</li>
+        <li>Choose <b>Save and close</b>. The page is in your note now.</li>
+        <li>Click the drawing to go on with it.</li>
+      </ol>
+      <picture><source srcset="../guide/pen-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/pen-en-light.webp" width="1400" height="912" loading="lazy" alt="A sketch on squared paper: light falls on a leaf, which makes sugar"></picture>
+    </section>
+    <section id="phone" class="tall">
+      <h2>Put Topaz on your phone</h2>
+      <p>The phone opens Topaz from your server and then works without a connection, too.</p>
+      <ol>
+        <li>You need Topaz <a href="https://github.com/amschibli/topaz/blob/main/docs/install.md">on a server</a>, with an address that begins with <code>https://</code>. The <a href="https://github.com/amschibli/topaz/blob/main/docs/phone.md">guide for phones</a> shows two ways to get one.</li>
+        <li>Android: open the address in Chrome, then the menu with the three dots, and install the app.</li>
+        <li>iPhone and iPad: open the address in Safari, then <b>Share</b> and <b>Add to Home Screen</b>.</li>
+        <li>Log in, and wait until <b>Synced</b> is shown. Your notes are on the phone now.</li>
+      </ol>
+      <picture><source srcset="../guide/phone-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/phone-en-light.webp" width="640" height="1247" loading="lazy" alt="The start page of Topaz on a phone"></picture>
+      <p class="tip"><b>Good to know:</b> <b>Settings</b>, <b>Reminders</b> tells you when cards are due.</p>
+    </section>
+    <section id="backup">
+      <h2>Keep your notes safe</h2>
+      <p>Topaz makes a backup by itself: a server each night, the desktop app each day that it is open.</p>
+      <ol>
+        <li>Open <b>Settings</b>, <b>Sync</b>. <b>Last backup</b> shows when it was, and <b>Back up now</b> makes one at once.</li>
+        <li>These copies are on the same disk. Save one somewhere else from time to time with <b>Download as ZIP</b>.</li>
+        <li>Deleted something? <b>Deleted notes and files</b> brings it back.</li>
+        <li>Want an older text of a note? Choose <b>Version history</b> in its menu ⋯.</li>
+      </ol>
+      <picture><source srcset="../guide/backup-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/backup-en-light.webp" width="1400" height="1140" loading="lazy" alt="The settings for syncing, with the last backup"></picture>
+    </section>
+    <section id="ai">
+      <h2>Ask an AI about your notes</h2>
+      <p>You choose the AI yourself. Without one, everything else works just the same.</p>
+      <ol>
+        <li>Open <b>Settings</b>, <b>AI</b>, and choose Claude, Gemini, OpenAI or a server of your own. Most of them want an API key, and may cost something.</li>
+        <li>Choose <b>Test connection</b>, then <b>Save and use</b>.</li>
+        <li>Open <b>Ask AI</b> and ask. The answer says which notes it comes from.</li>
+        <li>If the AI wants to change a note, you see every line first. Nothing is written until you agree.</li>
+      </ol>
+      <picture><source srcset="../guide/ai-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../guide/ai-en-light.webp" width="1400" height="868" loading="lazy" alt="A question to the AI beside a note, with an answer from it"></picture>
+      <p class="tip"><b>Good to know:</b> Your question and the notes that the AI reads go to the service that you chose.</p>
+    </section>
+  </main>
+  <footer>
+    <p>More details are in the <a href="https://github.com/amschibli/topaz#readme">documentation on GitHub</a>. Something is wrong or unclear? <a href="https://github.com/amschibli/topaz/issues">Tell us there</a>.</p>
+    <p>The pictures show made-up notes.</p>
+  </footer>
+</body>
+
+</html>

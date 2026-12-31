@@ -242,7 +242,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const [palette, setPalette] = useState<How | null>(null)
   const [versionsOf, setVersionsOf] = useState<string | null>(null)
   const [sharing, setSharing] = useState<string | null>(null)
-  const [hiding, setHiding] = useState<string | null>(null)
+  const [hiding, setHiding] = useState<{ path: string; target?: string } | null>(null)
   const [deletedOpen, setDeletedOpen] = useState(false)
   const [summary, setSummary] = useState<SummaryStart | null>(null)
   const [objectives, setObjectives] = useState<SummaryStart | null>(null)
@@ -612,6 +612,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     insert: what => actions.current.insert(what),
     tick: (raw, line) => actions.current.tickStep(source, raw, line),
     cards: text => actions.current.cardsIn(source, text),
+    boxes: target => setHiding({ path: source, target }),
     ink: { store: ink, note: source },
     follow: (target, heading, how) => {
       const path = vault.links.resolve(target, source)
@@ -1026,7 +1027,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'upload-files', name: t`Upload files…`, run: () => fileActions.upload('files', '') },
     { id: 'upload-folder', name: t`Upload a folder…`, run: () => fileActions.upload('folder', ''), when: canPickFolders() },
     { id: 'attach', name: t`Insert image or file`, run: () => filePicker.current!.click(), when: onNote },
-    { id: 'picture-cards', name: t`Hide parts of a picture as flashcards`, run: () => setHiding(openPath), when: onNote },
+    { id: 'picture-cards', name: t`Hide parts of a picture as flashcards`, run: () => setHiding({ path: openPath! }), when: onNote },
     { id: 'draft-cards', name: t`Create flashcards with AI`, run: () => setDrafting({ path: openPath! }), when: onNote },
     { id: 'test-me', name: t`Test me on this note`, run: () => askAi(testMe(openPath!)), when: onNote },
     { id: 'explain', name: t`I explain this note, the AI checks`, run: () => askAi(explainMyself(openPath!)), when: onNote },
@@ -1163,7 +1164,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
                   {isRunbook(note) && on('runbooks') && <button onClick={() => beginRun(openPath)}><Play />{t`Start a run of this note`}</button>}
                   <hr />
                   {on('cards') && <button onClick={() => setDrafting({ path: openPath })}><GalleryVerticalEnd />{t`Create flashcards with AI`}</button>}
-                  {on('cards') && <button onClick={() => setHiding(openPath)}><EyeOff />{t`Hide parts of a picture as flashcards`}</button>}
+                  {on('cards') && <button onClick={() => setHiding({ path: openPath })}><EyeOff />{t`Hide parts of a picture as flashcards`}</button>}
                   {(isMeeting(note.text) || recordingsIn(openPath).length > 0) && <button onClick={() => setMinutes(openPath)}><Mic />{t`Minutes with the AI`}</button>}
                   <hr />
                   <button onClick={() => setVersionsOf(openPath)}><HistoryIcon />{t`Version history`}</button>
@@ -1361,7 +1362,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
       {comparing && <Compare vault={vault} start={comparing} onPick={pickNote} onClose={() => setComparing(null)} />}
       {deletedOpen && <Deleted vault={vault} onRestore={restoreDeleted} onRestored={path => { if (isPage(path)) open(path); setNotice({ text: t`“${nameOf(path)}” is back.` }) }} onClose={() => setDeletedOpen(false)} />}
       {palette && <Palette how={palette} commands={commands} paths={[...vault.notes.keys(), ...[...vault.files.keys()].filter(isPage)]} aliases={[...vault.notes.values()].flatMap(n => aliasesOf(n).map((a): [string, string] => [a, n.path]))} recent={recent} onOpen={(path, how) => open(path, {}, how)} onClose={() => setPalette(null)} />}
-      {hiding && <OcclusionDialog vault={vault} path={hiding} config={cardSettings} onClose={() => setHiding(null)} onSaved={n => setNotice({ text: n === 1 ? t`The picture has 1 flashcard now.` : t`The picture has ${n} flashcards now.`, brief: true })} />}
+      {hiding && <OcclusionDialog vault={vault} path={hiding.path} first={hiding.target} config={cardSettings} onClose={() => setHiding(null)} onSaved={n => setNotice({ text: n === 1 ? t`The picture has 1 flashcard now.` : t`The picture has ${n} flashcards now.`, brief: true })} />}
       {drafting && <DraftCards vault={vault} {...drafting} config={cardSettings} onClose={() => setDrafting(null)}
         onAiSettings={() => { setDrafting(null); setSettingsAt('ai') }}
         onAdded={n => setNotice({ text: n === 1 ? t`Added 1 flashcard at the end of “${nameOf(drafting.path)}”.` : t`Added ${n} flashcards at the end of “${nameOf(drafting.path)}”.`, ...(!halves.includes(drafting.path) && { action: { label: t`Open`, run: () => open(drafting.path, {}, phone ? 'here' : 'beside') } }) })} />}

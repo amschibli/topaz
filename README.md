@@ -18,6 +18,8 @@ on Topaz's own server or on a WebDAV server.
 **Nothing else is needed.** Topaz can keep the notes itself, and you can start empty or upload a folder. They stay plain Markdown files, so you can open them
 with other programs such as Obsidian too, or move them there one day. [Topaz with other programs](docs/integrations.md) says what works together, and how to bring your notes and cards along.
 
+New here? The [guide](https://topaz-notes.app/guide/) shows the most important things step by step, also [in German](https://topaz-notes.app/de/anleitung/).
+
 ## Try it
 
 With made-up notes. Needs Node 24:
@@ -565,8 +567,7 @@ review by itself. Only the highest level of headings counts. The arrow in front 
 Spaced Repetition is set to, or what you see above. Cards that are written in another way are then no longer found, so change it before you have many.
 
 **Pictures with hidden parts:** "Hide parts of a picture as flashcards" in the menu of a note. Draw boxes over a picture of the note and write what is below them.
-Each box is a card of its own: it asks for one, and the others stay covered. The same place changes them later, and boxes that stay keep their dates.
-The welcome window of a new account can add an example to try. In the note this is
+Each box is a card of its own: it asks for one, and the others stay covered. **Edit boxes** below the picture changes them later, and boxes that stay keep their dates. The editor shows only the words there. In the file this is
 
     ![[heart.png]]
     - ==Aorta== %%box 12 30 20 8%%
