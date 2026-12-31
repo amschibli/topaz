@@ -18,7 +18,7 @@ import { readFocus, startFocus, useFocus } from './focus.ts'
 import { lastDays, learnedLine } from './journal.ts'
 import { LessonsToday } from './LessonsToday.tsx'
 import { dueNotes } from './notes.ts'
-import { progressOf, type Plan } from './plans.ts'
+import { progressOf, unsureCards, type Plan } from './plans.ts'
 import { DAYS } from './week.ts'
 import { problemOf } from '../problem.ts'
 
@@ -169,6 +169,8 @@ function Exam({ plan, questions, day, dbName, onSummary, onObjectives, onRemove 
   const when = p.days < 0 ? t`is over` : p.days === 0 ? t`today` : p.days === 1 ? t`tomorrow` : t`in ${p.days} days`
   const parts = [['solid', t`Sits well`, p.solid], ['learning', t`Learning`, p.learning], ['fresh', t`New`, p.fresh]] as const
   const test = () => practise(dbName, questions, plan.deck)
+  // Earlier, there is still time for them to come again by themselves.
+  const unsure = p.days >= 0 && p.days <= 2 ? unsureCards(plan, questions, day) : []
   return (
     <article className="exam-plan" aria-label={plan.name}>
       <p><strong>{plan.name}</strong> <span className="muted">{when} · {DATE.format(Date.parse(plan.date))}</span></p>
@@ -176,11 +178,13 @@ function Exam({ plan, questions, day, dbName, onSummary, onObjectives, onRemove 
         <>
           <div className="parts" aria-hidden="true">{parts.map(([key, , n]) => n > 0 && <i key={key} className={key} style={{ flexGrow: n }} />)}</div>
           <p className="legend">{parts.map(([key, name, n]) => <span key={key}><i className={key} aria-hidden="true" />{name} {n}</span>)}</p>
-          {p.days >= 0 && <p>{p.left > 0 || p.due > 0 ? t`Today: ${p.due} to repeat, ${p.left} new` : t`Nothing to do today. You are on track.`}</p>}
+          {p.days >= 0 && <p>{p.left > 0 || p.due > 0 ? t`Today: ${p.due} to repeat, ${p.left} new` : unsure.length ? t`Nothing is due today.` : t`Nothing to do today. You are on track.`}</p>}
+          {unsure.length > 0 && <p>{unsure.length === 1 ? t`1 card is not sure yet and only comes again after the exam.` : t`${unsure.length} cards are not sure yet and only come again after the exam.`}</p>}
         </>
       )}
       <div className="deck-actions">
         {p.days >= 0 && p.due + p.fresh > 0 && <button className={p.due + p.left > 0 ? 'primary' : ''} onClick={() => { location.hash = '#review/' + encodeURIComponent(plan.deck) }}>{p.due + p.left > 0 ? t`Learn now` : t`Learn more`}</button>}
+        {unsure.length > 0 && <button onClick={() => { setExam(dbName, { items: unsure, at: 0, wrong: [] }); location.hash = '#exam' }}>{t`Repeat unsure cards`}</button>}
         {p.days >= 0 && p.total > 0 && <button onClick={test}>{t`Practice exam`}</button>}
         {p.days >= 0 && p.total > 0 && <button onClick={onSummary}>{t`Summary…`}</button>}
         {p.days >= 0 && <button onClick={onObjectives}>{t`Learning goals…`}</button>}

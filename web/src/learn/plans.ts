@@ -1,6 +1,6 @@
-import { inDeck, type ExamShare } from '../cards/deck.ts'
+import { inDeck, type ExamShare, type Item } from '../cards/deck.ts'
 import type { Question } from '../cards/parse.ts'
-import { daysBetween } from '../cards/schedule.ts'
+import { daysBetween, type Schedule } from '../cards/schedule.ts'
 import { MATURE } from '../cards/stats.ts'
 
 /** An exam, and the cards to know by then. An empty deck means all cards. */
@@ -24,6 +24,17 @@ export const isExamStart = (v: unknown): v is ExamStart => {
   const s = v as ExamStart | null
   return !!s && typeof s === 'object' && typeof s.day === 'string' && !!s.fresh && typeof s.fresh === 'object' && !Array.isArray(s.fresh) && Object.values(s.fresh).every(n => typeof n === 'number')
 }
+/** After one evening of learning, the next break is shorter than this. Only an answer on a later day makes it longer. */
+const KNOWN = 5
+/** Whether a card that is not asked again before the exam will still be known then. */
+const isKnown = (s: Schedule) => s.interval >= MATURE || (s.interval >= KNOWN && (!s.fsrs || s.fsrs.reps > 1))
+/** Cards that were learned, but too shortly before the exam to rely on them, and that only come again after it. The least known come first. */
+export function unsureCards(p: Plan, questions: Question[], today: string): Item[] {
+  if (p.date < today) return []
+  const breakOf = (i: Item) => i.q.cards[i.index]!.schedule!.interval
+  return questions.filter(q => inDeck(q, p.deck)).flatMap(q => q.cards.flatMap((c, index) => (!c.locked && c.schedule && c.schedule.due > p.date && !isKnown(c.schedule) ? [{ q, index }] : [])))
+    .sort((a, b) => breakOf(a) - breakOf(b))
+}
 export function progressOf(p: Plan, questions: Question[], today: string, start?: ExamStart): Progress {
   const r: Progress = { days: daysBetween(today, p.date), total: 0, due: 0, fresh: 0, learning: 0, solid: 0, perDay: 0, left: 0 }
   for (const q of questions) {
@@ -33,8 +44,8 @@ export function progressOf(p: Plan, questions: Question[], today: string, start?
       r.total++
       if (!c.schedule) { r.fresh++; continue }
       if (c.schedule.due <= today) r.due++
-      // Such a card is not even asked again before the exam, or sits well anyway.
-      if ((c.schedule.due > p.date && r.days >= 0) || c.schedule.interval >= MATURE) r.solid++
+      // Not to be asked again before the exam is not enough: the evening before, that is so for every card after two answers.
+      if (c.schedule.interval >= MATURE || (r.days >= 0 && c.schedule.due > p.date && isKnown(c.schedule))) r.solid++
       else r.learning++
     }
   }
