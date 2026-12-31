@@ -160,6 +160,7 @@ const ClipDialog = later(async () => (await import('./clip/ClipDialog.tsx')).Cli
 const CalendarDialogs = later(async () => (await import('./calendar/CalendarDialogs.tsx')).CalendarDialogs)
 const WeekReview = later(async () => (await import('./learn/WeekReview.tsx')).WeekReview)
 const Objectives = later(async () => (await import('./learn/Objectives.tsx')).Objectives)
+const OldExam = later(async () => (await import('./learn/OldExam.tsx')).OldExam, <PageLoads />)
 const OutboxDialog = later(async () => (await import('./calendar/OutboxDialog.tsx')).OutboxDialog)
 const MinutesDialog = later(async () => (await import('./recording/MinutesDialog.tsx')).MinutesDialog)
 const TranscribeDialog = later(async () => (await import('./recording/TranscribeDialog.tsx')).TranscribeDialog)
@@ -983,6 +984,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
     { id: 'learn', name: t`Learn`, key: 'Alt+L', run: go('#learn') },
     { id: 'summary', name: t`Write an exam summary`, run: () => setSummary({ topic: '', ...(openPath && vault.notes.has(openPath) && { paths: [openPath] }) }) },
     { id: 'objectives', name: t`Compare notes with learning goals`, run: () => setObjectives({ topic: '' }) },
+    { id: 'old-exam', name: t`Practise an old exam`, run: go('#old-exam') },
     { id: 'graph', name: t`Graph`, key: 'Alt+G', run: go('#graph') },
     { id: 'own-tools', name: t`Own tools`, key: 'Alt+X', run: () => startTool(ownTools.length === 1 ? ownTools[0]! : null) },
     ...ownTools.map(x => ({ id: `own-tool-${x.id}`, name: t`Tool: ${x.name}`, run: () => startTool(x) })),
@@ -1086,7 +1088,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
   const canRate = !!openNote && !!cardSettings.settings && !cardSettings.problem
   const review = canRate ? reviewOf(openNote, cardSettings.settings!) : null
   const hint = (id: string, text: string) => { const c = commands.find(x => x.id === id)!; const k = keyOf(c, prefs.keys); return k ? `${text} (${k})` : text }
-  const current: View | null = cards ? 'cards' : graph ? 'graph' : page === 'cleanup' ? null : page ?? (shown ? (isPhone() ? 'notes' : null) : isPhone() ? 'notes' : 'home')
+  const current: View | null = cards ? 'cards' : graph ? 'graph' : page === 'cleanup' ? null : page === 'old-exam' ? 'learn' : page ?? (shown ? (isPhone() ? 'notes' : null) : isPhone() ? 'notes' : 'home')
   const inNote = !!shown || (!!cards && cards.deck !== null)
   const home = page === 'home' || (!hashPath && !cards && !graph && !page)
   const runs = useMemo(() => (home ? [...vault.notes.values()].filter(n => runOf(n)?.running) : []), [home, vault, vault.textVersion, vault.listVersion])
@@ -1111,7 +1113,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
           <button className="desktop-only icon" aria-label={t`Show or hide the sidebar`} title={hint('sidebar', t`Sidebar`)} aria-expanded={sidebarShown} onClick={() => showSidebar(!sidebarShown)}><PanelLeft /></button>
           {cards && <div className="note-title">{cards.deck === null ? t`Flashcards` : cards.exam ? t`Exam` : cards.listen ? t`Listen` : cards.deck.replaceAll('/', ' / ') || t`All flashcards`}</div>}
           {graph && <div className="note-title">{graph.around ? t`Around “${nameOf(graph.around)}”` : t`Graph`}</div>}
-          {page && <div className="note-title">{{ calendar: t`Calendar`, tasks: t`Tasks`, home: t`Home`, learn: t`Learn`, cleanup: t`Clean up` }[page]}</div>}
+          {page && <div className="note-title">{{ calendar: t`Calendar`, tasks: t`Tasks`, home: t`Home`, learn: t`Learn`, 'old-exam': t`Practise an old exam`, cleanup: t`Clean up` }[page]}</div>}
           {!shown && has('scratch') && <button className="phone-only icon" aria-label={t`Scratchpad`} onClick={() => void toggleScratch()}><StickyNote /></button>}
           {openPath && note && (
             <>
@@ -1302,6 +1304,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         {page === 'learn' && <Learn vault={vault} dbName={dbName} config={cardSettings} settings={vaultSettings} day={day} onOpen={path => open(path)} onNote={line => noteDown(line)} onLookBack={paths => askAi(lookBack(paths))} onSummary={(topic, deck) => setSummary({ topic, ...(deck !== null && { choice: { kind: 'deck', name: deck } }) })} onGoal={() => setSettingsAt('cards')}
           lessons={{ notes: lessonsToday, onAsk: paths => askAi(repeatLessons(paths)), onCards: path => setDrafting({ path }), onOpen: path => open(path) }} onReview={() => setReviewing(true)} onLesson={o => void openLesson(o)} onNotice={setNotice}
           onObjectives={(topic, deck) => setObjectives({ topic, ...(deck !== null && { choice: { kind: 'deck', name: deck } }) })} />}
+        {page === 'old-exam' && <OldExam key={dbName} vault={vault} texts={texts} dbName={dbName} cards={cardSettings.problem ? null : cardSettings.settings} attachments={vaultSettings?.attachmentFolder ?? null}
+          onPick={(title, paths, run) => setPicking({ title, paths, run })} onOpen={path => open(path)} onAiSettings={() => setSettingsAt('ai')} />}
         {page === 'tasks' && <Tasks groups={tasks} day={localDay} onTick={tick} onOpen={openTask} onPriority={(task, p) => swapLine(task.path, task.line, task.raw, withPriority(task.raw, p))} onNewBoard={newBoard} onNames={() => setSettingsAt('calendar')} onAddIssue={addIssue} onOpenNote={path => open(path)} onPlan={task => setPlanning({ kind: 'task', task })} />}
         {page === 'calendar' && (
             <Calendar expiries={expiries} vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} onDaily={d => void openToday(d)} onTick={tick} onOpenTask={openTask} onLesson={o => void openLesson(o)} onPlan={setPlanning} onNotice={setNotice} />
@@ -1336,7 +1340,8 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         onPick={(title, paths, run) => setPicking({ title, paths, run })} onOpen={path => open(path)} onAiSettings={() => { setObjectives(null); setSettingsAt('ai') }} onClose={() => setObjectives(null)} />}
       {planning && <CalendarDialogs key={planning.kind} what={planning} dbName={dbName} tasks={allTasks} onChange={setPlanning} onNotice={setNotice} onClose={() => setPlanning(p => (p === planning ? null : p))} />}
       {newCard && cardSettings.settings && <NewCardDialog path={newCard.path} front={newCard.front} settings={cardSettings.settings} onClose={() => setNewCard(null)} text={() => vault.notes.get(newCard.path)?.text ?? ''} onChange={text => changeNote(newCard.path, () => text)} />}
-      {prefs.welcome && !clip && <Welcome onRestore={restoreZip} onClose={() => settings.set('welcome', false)} />}
+      {prefs.welcome && !clip && <Welcome onRestore={restoreZip} empty={vault.state.kind === 'synced' && !vault.notes.size}
+        onExample={on('cards') && vaultSettings && cardSettings.settings && !cardSettings.problem ? () => { void import('./example.ts').then(m => m.addExample(vault, vaultSettings.attachmentFolder, cardSettings.settings!)).then(path => open(path), e => setNotice({ text: errorText(e) })) } : null} onClose={() => settings.set('welcome', false)} />}
       {deciding && <OutboxDialog onClose={() => setDeciding(false)} />}
       {reviewing && vaultSettings && <WeekReview vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} expiries={expiries} today={localDay} onOpen={path => open(path)} onClose={() => setReviewing(false)} />}
       {minutes && <MinutesDialog vault={vault} path={minutes} today={localDay} silent={prefs.transcribeAi ? silentRecordings(minutes) : []} onWriteOut={files => { setMinutes(null); setWriteOut({ note: minutes, files }) }}

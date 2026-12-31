@@ -3,9 +3,10 @@ name: Desktop
 on:
   push:
     branches: ['**']
-    paths: ['desktop/**', '.github/workflows/desktop.yml', server/src/localVault.ts, web/src/desktop.ts]
+    # The program is made of all these parts.
+    paths: ['desktop/**', '.github/workflows/desktop.yml', 'server/**', 'web/**', 'shared/**', package.json, package-lock.json, '!server/test/**', '!web/test/**']
   pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', '.github/workflows/desktop.yml', 'server/**', 'web/**', 'shared/**', package.json, package-lock.json, '!server/test/**', '!web/test/**']
   workflow_dispatch:
   # publish.yml, for a new version.
   workflow_call:
@@ -22,6 +23,8 @@ defaults:
 jobs:
   build:
     name: ${{ matrix.name }}
+    # A branch of this repo was checked when it was pushed.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     strategy:
       fail-fast: false
       matrix:

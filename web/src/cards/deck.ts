@@ -57,8 +57,11 @@ export function deckTree(questions: Question[], day: string): Deck {
   return root
 }
 
+/** New cards of a deck with an exam ahead: still to learn today, and for a whole day. */
+export interface ExamShare { deck: string; left: number; perDay: number }
+/** `newLimit` is for new cards without an exam ahead. Those of an exam are as many as its plan says, whichever deck is open. */
+export interface QueueOptions { newLimit?: number; exams?: ExamShare[]; oldestFirst?: boolean; shuffleNew?: boolean }
 /** Cards to review now: due ones in random order, then new ones in the order of the notes. */
-export interface QueueOptions { newLimit?: number; oldestFirst?: boolean; shuffleNew?: boolean }
 export function reviewQueue(questions: Question[], deck: string, day: string, s: CardSettings, random = Math.random, o: QueueOptions = {}): Item[] {
   const due: Item[] = []
   const fresh: Item[] = []
@@ -81,8 +84,22 @@ export function reviewQueue(questions: Question[], deck: string, day: string, s:
   const seen = new Set<Question>()
   if (s.burySiblingCards) queue = queue.filter(x => !seen.has(x.q) && seen.add(x.q))
   const first = new Set(due)
-  let left = o.newLimit ?? Infinity
-  return queue.filter(x => first.has(x) || left-- > 0)
+  const exams = o.exams ?? []
+  const pick = (share: 'left' | 'perDay') => {
+    let left = o.newLimit ?? Infinity
+    const open = exams.map(e => e[share])
+    return queue.filter(x => {
+      if (first.has(x)) return true
+      const mine = [...exams.keys()].filter(i => inDeck(x.q, exams[i]!.deck))
+      if (!mine.length) return left-- > 0
+      // A card for two exams is learned only once.
+      if (!mine.some(i => open[i]! > 0)) return false
+      for (const i of mine) open[i]!--
+      return true
+    })
+  }
+  const today = pick('left')
+  return today.length ? today : pick('perDay')
 }
 
 function histogram(questions: Question[], day: string): Histogram {

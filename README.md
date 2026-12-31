@@ -632,8 +632,12 @@ changed sentence share. That is why it can miss a change, or show a card that is
 
 **Learn** (Alt+L) is for planning and looking back: your week, exams and how the last days went. What is due right now is on the home page.
 
+- **New flashcards:** a new account gets 20 per session, so that a large deck from Anki does not come all at once. **Learn more** at the end brings the next ones.
+  Settings → Flashcards has other numbers.
 - **Exams:** enter a date and a deck, or pick an exam from your calendar. Topaz says how many new cards to learn each day, so that
-  all are known two days before. **Learn now** offers just that many. What you have learned today is taken off, on all your devices.
+  all are known two days before. You get just that many, with **Learn now** as well as when you review all decks. What you have learned today is taken off, on all your devices.
+  A card only counts as sitting well once you knew it again on a later day. In the last two days, **Repeat unsure cards** asks those that would not come again
+  before the exam.
 - **Exam summary:** **Write a summary…** lets the AI write one page from a deck, a folder, a tag or single notes, also with PDF, Word and PowerPoint files. Each point links to
   the note it comes from. Click such a link to compare it with what your note says. Points for which the AI gives no source are left out,
   unless you want them. Nothing is saved before you choose **Save**. The text of the chosen notes goes to the AI service, with passwords and keys
@@ -642,6 +646,11 @@ changed sentence share. That is why it can miss a change, or show a card that is
   above. The AI compares it with your notes and shows what is missing, what is only partly there and what is covered, with the place in your notes. A goal
   for which it names no place never counts as covered. Goals it did not answer are listed as "Not checked". You can save the result as a note, with the gaps as tasks,
   and compare again later. It says whether something is in your notes, not whether it is right.
+- **Old exams:** **Practise an old exam…** takes a PDF, a Word file or photos, also with a separate sheet of solutions. The AI finds the tasks with their points and the
+  time allowed. Look at them, start the clock and write your answers. Closing Topaz does not stop the clock, and your answers stay on this device. When the time is over you hand in, or take 10 more
+  minutes. The AI then says for each task what was right, what is missing and how many points it would give, and suggests flashcards for the gaps. You can correct the points, and
+  save it all as a note, with the cards in a second one. Without solutions, the points are only an estimate. Pictures in the exam are not shown with the tasks; open the file for them.
+  Scans and photos need an AI that can read pictures. The text of the exam and your answers go to the AI service, so only use exams that you are allowed to have.
 - **Lessons without notes:** the lessons of the last two weeks that have no note yet, or an empty one, for example after you were ill. One click makes the note, and
   **Ask someone for notes** copies the list as a message. Topaz counts all events of a calendar that is set to lessons, and otherwise those whose subject already
   has notes. The × hides a lesson, and then offers to leave out the whole subject.
