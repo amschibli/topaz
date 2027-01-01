@@ -408,6 +408,8 @@ export const de: Record<string, string> = {
   'Also possible: “exact words”, -“not these”, after:2026-09, before:2026-12-24': 'Auch möglich: «genau diese Wörter», -«diese nicht», after:2026-09, before:2026-12-24',
   'If there was no good backup for two days': 'Wenn es zwei Tage lang keine gute Sicherung gab',
   'Nightly backup': 'Nächtliche Sicherung',
+  'Daily backup': 'Tägliche Sicherung',
+  'Topaz copies your notes and settings on each day that it is open, and keeps the last three copies. They are on this computer, so save one somewhere else from time to time with “Download as ZIP”.': 'Topaz kopiert deine Notizen und Einstellungen an jedem Tag, an dem es geöffnet ist, und behält die letzten drei Kopien. Sie liegen auf diesem Computer. Speichere deshalb ab und zu eine an einem anderen Ort, mit «Als ZIP herunterladen».',
   'Recommended for studying': 'Zum Lernen empfohlen',
   'Each night the server of Topaz copies your notes, accounts and settings, and reads the copy back to be sure that it works.': 'Jede Nacht kopiert der Server von Topaz deine Notizen, Konten und Einstellungen und liest die Kopie zur Kontrolle wieder ein.',
   'What to copy': 'Was gesichert wird',

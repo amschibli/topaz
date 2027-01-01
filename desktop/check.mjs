@@ -54,6 +54,7 @@ const steps = {
     await until('The folder', () => existsSync(notes))
     await page.locator('.sidebar, aside, nav').first().waitFor()
     // Somebody new is greeted, but only once.
+    await page.locator('.welcome').getByRole('button', { name: 'Bring back from ZIP…' }).waitFor()
     await page.locator('.welcome').getByRole('button', { name: /^Everything/ }).click()
     // There are no notes yet, so the example is offered. The steps below want to be alone with their files.
     const example = page.locator('.welcome').getByRole('checkbox', { name: /^Add an example/ })
