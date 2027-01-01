@@ -2,8 +2,13 @@
 
 # Topaz
 
-A self-hosted app for Markdown notes, flashcards and your day, in the browser, on the PC and on the phone. The notes are plain files in a folder
-on Topaz's own server or on a WebDAV server.
+A free app for school and university, from the first note to the exam. It runs on your own computer, without an account and without a cloud, and your notes are
+plain Markdown files in a folder you choose. For the same notes on all your devices, you can run it on a server of your own.
+
+> **This is a beta version.** Topaz is new and still being tested. Keep a second copy of your notes ([how](docs/desktop.md#where-everything-is)), and report what goes wrong
+> [on GitHub](https://github.com/amschibli/topaz/issues) or to info@topaz-notes.app.
+
+[**Download it**](https://topaz-notes.app/#install) for Windows, macOS or Linux, or read the [guide](https://topaz-notes.app/guide/), also [in German](https://topaz-notes.app/de/anleitung/).
 
 - **Notes** with links, tags, search, graph, tables, diagrams, templates and version history. They also work offline.
 - **Flashcards** with spaced repetition, written in the notes themselves, and exam plans. Anki decks and tables with cards can be imported and exported.
@@ -15,19 +20,8 @@ on Topaz's own server or on a WebDAV server.
 - **Your own tools:** scripts and services as commands, and MCP servers for the AI.
 - In English and German.
 
-**Nothing else is needed.** Topaz can keep the notes itself, and you can start empty or upload a folder. They stay plain Markdown files, so you can open them
+**Nothing else is needed.** You can start empty or with a folder you already have. The notes stay plain Markdown files, so you can open them
 with other programs such as Obsidian too, or move them there one day. [Topaz with other programs](docs/integrations.md) says what works together, and how to bring your notes and cards along.
-
-New here? The [guide](https://topaz-notes.app/guide/) shows the most important things step by step, also [in German](https://topaz-notes.app/de/anleitung/).
-
-## Try it
-
-With made-up notes. Needs Node 24:
-
-    npm install
-    npm run demo
-
-Open `http://localhost:18000` and log in with `demo` / `demo-password`. Nothing you change is kept. Other devices in your network can open it, too.
 
 ## Install it
 
@@ -51,6 +45,15 @@ Open `http://localhost:18000` on the same computer and enter the setup code. The
 - **A WebDAV server**, such as Nextcloud: connect the folder with your notes; use a copy of it while you try Topaz out.
 
 At the first start, the home page asks what you use Topaz for: school, IT or everything. It then shows only [the parts you need](#home-commands-and-settings).
+
+### Try it with made-up notes
+
+Needs Node 24:
+
+    npm install
+    npm run demo
+
+Open `http://localhost:18000` and log in with `demo` / `demo-password`. Nothing you change is kept. Other devices in your network can open it, too.
 
 ### Several people
 

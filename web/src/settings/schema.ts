@@ -3,7 +3,7 @@ import { isExamStart, isPlan, type ExamStart, type Plan } from '../learn/plans.t
 import { anyOn, type Area, type Part } from './areas.ts'
 import type { NoteKind } from '../calendar/lessons.ts'
 import { COLORINGS, type Coloring } from '../graphColors.ts'
-import { phoneApp } from '../desktop.ts'
+import { alone, desktop, phoneApp } from '../desktop.ts'
 import { t } from '../i18n.ts'
 import { isHoliday, type Holiday } from '../reminders/quiet.ts'
 import { isSavedSearch, type SavedSearch } from '../queries.ts'
@@ -433,7 +433,7 @@ export const SECTIONS: Section[] = [
     { title: t`Version history`, note: t`Before you change or delete a note, its old text is kept, encrypted, on the server of Topaz.`, items: [
       { key: 'versionDays', label: t`Keep old versions`, hint: t`A shorter time removes older versions at once.`, type: 'select', options: [['30', t`30 days`], ['90', t`90 days`], ['365', t`1 year`], ['off', t`Never`]] },
     ] },
-    ...(phoneApp ? [] : [{ title: t`Nightly backup`, note: t`Each night the server of Topaz copies your notes, accounts and settings, and reads the copy back to be sure that it works.`, items: [
+    ...(phoneApp ? [] : [{ title: desktop ? t`Daily backup` : t`Nightly backup`, note: desktop ? t`Topaz copies your notes and settings on each day that it is open, and keeps the last three copies. They are on this computer, so save one somewhere else from time to time with “Download as ZIP”.` : t`Each night the server of Topaz copies your notes, accounts and settings, and reads the copy back to be sure that it works.`, items: [
       { key: 'backup', label: t`What to copy`, type: 'select', options: [['all', t`Notes and all other files`], ['notes', t`Only notes`], ['off', t`Nothing`]] },
     ] } satisfies Group]),
   ] },
@@ -447,7 +447,7 @@ export function sectionsFor(s: Settings, hasPlugins = false): (Section & { more:
 }
 /** What the simple mode shows. The rest is behind “Show more settings”. */
 const FEW = new Set<Key>(['language', 'theme', 'accent', 'uiSize', 'textSize', 'spellcheck', 'weekStart', 'newCards', 'cardSize', 'goalKind', 'goalCards', 'goalMinutes', 'remindTime', 'remindCards', 'remindEvents'])
-const ALONE: SectionId[] = ['areas', 'calendar', 'account', ...(phoneApp ? ['sync' as const] : [])]
+const ALONE: SectionId[] = ['areas', 'calendar', 'account', ...(alone ? ['sync' as const] : [])]
 export const fewSections = (all: ReturnType<typeof sectionsFor>) => all.map(x => ({ ...x, more: [], groups: x.groups.map(g => ({ ...g, items: g.items.filter(i => FEW.has(i.key)) })).filter(g => g.items.length) })).filter(x => x.groups.length || ALONE.includes(x.id))
 export const ITEMS = SECTIONS.flatMap(s => s.groups.flatMap(g => g.items))
 export const DEVICE_KEYS = new Set<string>(ITEMS.filter(i => i.device).map(i => i.key))

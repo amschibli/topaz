@@ -17,7 +17,8 @@ For one computer, without a server, an account or Docker. Your notes are plain f
 
 Windows and macOS warn about programs whose maker has not paid for a certificate. Topaz has none. Only go on if you downloaded the file from the page above.
 
-- **Windows:** at “Windows protected your PC”, click **More info**, then **Run anyway**.
+- **Windows:** at “Windows protected your PC”, click **More info**, then **Run anyway**. If Windows 11 blocks Topaz without such a button, its **Smart App Control** is on. It allows
+  no exceptions for single programs.
 - **Mac:** open the `.dmg` and drag Topaz into **Applications**. Start it, and close the warning. Then open **System Settings → Privacy & Security**, scroll down and
   click **Open Anyway**. This is needed once for each new version.
 - **Linux, `.AppImage`:** allow it to run first: right mouse button → **Properties** → executable, or `chmod +x Topaz-Linux.AppImage`. On Ubuntu, take the `.deb`.
@@ -91,5 +92,11 @@ The notes are in the folder you chose. Settings, older versions of notes and bac
 | macOS | `~/Library/Application Support/Topaz` |
 | Linux | `~/.config/Topaz` |
 
-Topaz makes a backup each day that it is open, and keeps the last three. They are on the same disk, so also keep a copy somewhere else.
+Topaz makes a backup each day that it is open, and keeps the last three. They are on the same disk, so also keep a copy somewhere else:
+
+- **Make a copy:** Settings → **Sync** → **Download as ZIP**. The file has all notes, pictures and other files, and the schedules of your flashcards, which are in the notes. Put it on
+  a USB stick or into a cloud. Your settings are not in it.
+- **Bring it back:** in the same place, **Bring back from ZIP…**. On a new computer, the window that greets you has the same button. Notes that are there already stay as they are.
+- **From the daily backup:** the folder `topaz/backups` in the data folder has one folder for each day. Its `vault-1.zip` can be brought back in the same way.
+
 **Uninstalling deletes neither the notes nor this folder.** Changes that could not be saved into the files yet are also in there, so don't delete it while Topaz shows any.

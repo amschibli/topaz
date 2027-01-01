@@ -1828,6 +1828,7 @@ textarea.summary-text { width: 100%; height: 52vh; padding: 12px 14px; font: .9r
 .packs button { display: grid; gap: 2px; padding: 12px 14px; border-color: var(--line); background: var(--raised); text-align: left; }
 .packs button:hover { border-color: var(--edge); }
 .packs button[aria-pressed=true] { border-color: var(--accent); background: var(--tint); }
+.packs em { justify-self: start; padding: 1px 8px; border-radius: 99px; background: var(--tint); font-size: .8rem; font-style: normal; }
 .packs small { color: var(--muted); font-size: .867rem; line-height: 1.4; }
 .welcome h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 1.5rem; outline: 0; }
 .welcome h2 img { width: 36px; height: 36px; }

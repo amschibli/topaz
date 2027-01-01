@@ -9,7 +9,7 @@ export function Packs({ onChosen }: { onChosen?: () => void }) {
   const s = useSettings()
   const now = (p: typeof PACKS[number]) => !onChosen && !Object.keys(s.display).length && s.simple === !!p.simple && (s.simple || same(s.areasOff, p.off))
   return <div className="packs">{PACKS.map(p => (
-    <button key={p.name} aria-pressed={onChosen ? undefined : now(p)} onClick={() => { settings.set('areasOff', p.off); settings.set('display', {}); settings.set('simple', !!p.simple); onChosen?.() }}><strong>{p.name}</strong><small>{p.about}</small></button>
+    <button key={p.name} aria-pressed={onChosen ? undefined : now(p)} onClick={() => { settings.set('areasOff', p.off); settings.set('display', {}); settings.set('simple', !!p.simple); onChosen?.() }}><strong>{p.name}</strong>{onChosen && p.recommended && <em>{t`Recommended for studying`}</em>}<small>{p.about}</small></button>
   ))}</div>
 }
 

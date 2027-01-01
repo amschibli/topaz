@@ -6,9 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Topaz notes app</title>
   <meta name="description"
-    content="Topaz is a free, self-hosted app for Markdown notes, flashcards and your calendar. Everything stays in plain files in a folder you own.">
+    content="Topaz is a free app for school and university, with notes, flashcards and exam plans. It runs on your own computer, without an account and without a cloud.">
   <meta property="og:title" content="Topaz: notes, flashcards and calendar in a folder you own">
-  <meta property="og:description" content="A free app you run yourself. Your notes stay plain files.">
+  <meta property="og:description" content="Free, without an account and without a cloud. Your notes stay plain files.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://topaz-notes.app/">
   <meta property="og:image" content="https://topaz-notes.app/preview.png">
@@ -251,6 +251,21 @@
       position: relative;
       grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
       padding: clamp(36px, 5vw, 64px) 0
+    }
+
+    .hero .beta {
+      margin-top: 24px;
+      max-width: 46ch;
+      font-size: 1rem
+    }
+
+    .beta b {
+      margin-right: 8px;
+      padding: 2px 10px;
+      border-radius: 99px;
+      background: var(--accent);
+      color: var(--on);
+      font-size: .88rem
     }
 
     .hero p {
@@ -1653,9 +1668,9 @@
       <div class="two">
         <div>
           <h1>Your notes, with the flashcards already in them</h1>
-          <p>Topaz is a free app for notes, spaced repetition and your calendar. You run it yourself, and everything
-            stays in plain files in a folder you own.</p>
-          <div class="row"><a class="btn main" href="#install">Get Topaz</a><a class="btn" href="#app">See what it does</a></div>
+          <p>Topaz is a free app for school and university, from the first note to the exam. It runs on your own computer, without an account and without a cloud.</p>
+          <div class="row"><a class="btn main" href="#install">Download Topaz</a><a class="btn" href="#app">See what it does</a></div>
+          <p class="beta"><b>Beta</b>Topaz is new and still being tested. Keep a second copy of your notes, and <a href="mailto:info@topaz-notes.app">write to me</a> if something goes wrong.</p>
         </div>
         <div class="gem">
           <svg viewBox="8 0 48 64" aria-hidden="true">
@@ -1745,13 +1760,13 @@
               <use href="#i-list-checks" />
             </svg>
             <h3>Shows only what you need</h3>
-            <p>When you start, choose school, IT or everything. You can switch each part on or off later.</p>
+            <p>When you start, choose what you use Topaz for, such as school and studies. You can switch each part on or off later.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
-              <use href="#i-users" />
+              <use href="#i-wifi-off" />
             </svg>
-            <h3>Several people on one server</h3>
-            <p>Invite your family or classmates with a link. They all get an account and notes of their own.</p>
+            <h3>Runs on your computer alone</h3>
+            <p>No account, no cloud and no server. You can write and learn without the internet.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-archive-restore" />
@@ -1861,10 +1876,10 @@
             <p>Listen to a deck: first the question, then the answer when you are ready.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
-              <use href="#i-users" />
+              <use href="#i-clock" />
             </svg>
-            <h3>For the whole class</h3>
-            <p>Share a note, a chapter or a whole deck with a link. Your classmates can read it and study the cards without an account, but not change anything.</p>
+            <h3>Practise old exams</h3>
+            <p>Connect an AI and solve an old exam against the clock. The AI estimates your points and suggests cards for your gaps.</p>
           </div>
         </div>
       </div>
@@ -1985,8 +2000,8 @@
 
     <section class="band own" id="own">
       <div class="in">
-        <h2>Your server, your folder, your notes</h2>
-        <p>There is no company behind Topaz and nowhere to sign up. Your devices talk to your server, and your server to your folder.</p>
+        <h2>No account, no cloud</h2>
+        <p>There is no company behind Topaz and nowhere to sign up. On one computer, the app is all you need. For the same notes on all your devices, you can run Topaz on a server of your own.</p>
         <div class="way">
           <div><svg class="ic" aria-hidden="true">
               <use href="#i-monitor-smartphone" />
@@ -2018,8 +2033,8 @@
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-archive-restore" />
             </svg>
-            <h3>Backed up every night</h3>
-            <p>Each backup is opened and checked. An encrypted copy can go to a second place.</p>
+            <h3>Backed up every day</h3>
+            <p>On each day that you use it, Topaz makes a backup and checks it. You can also save all notes as a ZIP file, for example on a USB stick.</p>
           </div>
           <div class="fact"><svg class="ic" aria-hidden="true">
               <use href="#i-shield" />
@@ -2033,21 +2048,8 @@
 
     <section class="band">
       <div class="in">
-        <div class="two">
-          <div>
-            <h2>Useful if you run servers, too</h2>
-            <p>Runbooks with a start button and a log, commands with blanks to fill in, and a warning before a
-              certificate runs out.</p>
-            <p>Scripts can add lines to today’s note, and AI tools such as Claude Code can search the folders you allow,
-              over MCP.</p>
-          </div>
-          <pre class="term"><i># a line in today’s note</i>
-topaz add Disk replaced, rebuild runs
-<i># the output of a command</i>
-df -h | topaz add -c Disk space
-<i># a task with a date</i>
-topaz task -d 2027-01-10 Renew certificate</pre>
-        </div>
+        <h2>And much more</h2>
+        <p>Topaz can also help at work, with runbooks, expiry dates and access for AI tools. <a href="https://github.com/amschibli/topaz#runbooks">More about that on GitHub</a>.</p>
         <ul class="all" id="all" aria-label="More features"></ul>
       </div>
     </section>
@@ -2056,16 +2058,17 @@ topaz task -d 2027-01-10 Renew certificate</pre>
       <div class="in two" style="align-items:start">
         <div>
           <h2>Download Topaz</h2>
-          <p>Free and open source.</p>
+          <p>Free and open source. This is a beta version, so keep a second copy of your notes.</p>
           <div class="places" id="places" role="group" aria-label="Where Topaz runs" hidden><button data-place="one">On one device</button><button data-place="all">On your own server</button></div>
           <div class="place" id="place-one">
           <div class="systems" id="systems" role="group" aria-label="Your device" hidden></div>
           <div class="for" data-for="windows">
             <h3>Windows</h3>
             <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Windows.exe">Download for Windows</a></div>
+            <p class="mind"><strong>Why is there a warning?</strong> It comes with every program whose maker has not bought a certificate. Only go on if you downloaded the file from this page.</p>
             <ol class="how">
               <li>Open the downloaded file.</li>
-              <li>Windows says that it protected your PC, because Topaz has no paid certificate. Click “More info”, then “Run anyway”.</li>
+              <li>Windows says that it protected your PC. Click “More info”, then “Run anyway”.</li>
               <li>Choose a folder for your notes and start writing. You need no account.</li>
             </ol>
           </div>
@@ -2073,10 +2076,11 @@ topaz task -d 2027-01-10 Renew certificate</pre>
             <h3>Mac</h3>
             <div class="row"><a class="btn main" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Mac-Apple.dmg">Mac with an Apple chip</a><a class="btn" href="https://github.com/amschibli/topaz/releases/latest/download/Topaz-Mac-Intel.dmg">Mac with Intel</a></div>
             <p class="small">Macs since late 2020 have an Apple chip. To check, open the Apple menu and “About This Mac”.</p>
+            <p class="mind"><strong>Why is there a warning?</strong> It comes with every program whose maker has not bought a certificate. Only go on if you downloaded the file from this page.</p>
             <ol class="how">
               <li>Open the downloaded file and drag Topaz into “Applications”.</li>
-              <li>Start Topaz and close the warning. It comes because Topaz has no paid certificate.</li>
-              <li>In the system settings, open “Privacy &amp; Security”, scroll down and click “Open Anyway”.</li>
+              <li>Start Topaz and close the warning.</li>
+              <li>In the system settings, open “Privacy &amp; Security”, scroll down and click “Open Anyway”. This is needed again after each update.</li>
               <li>Choose a folder for your notes and start writing. You need no account.</li>
             </ol>
           </div>
@@ -2342,7 +2346,7 @@ npm run demo</pre><button class="copy">Copy</button>
       }
       ask('')
 
-      $('all').innerHTML = ['Search that forgives typing mistakes', 'Search by meaning, with a model on your server', 'Kanban boards', 'Voice notes, turned into text by an AI', 'Two notes side by side, and tabs', 'Templates and a daily note', 'Save web pages without the ads', 'Word and PowerPoint files to read and quote', 'Reminders on your phone, with quiet times', 'A focus timer and a daily goal', 'Plugins that can only do what you allow', 'Weekly review', 'Notes for meetings, with open tasks carried over', 'Spelling and grammar with your own LanguageTool', 'Issues from GitHub, GitLab and Forgejo', 'Mails that become notes or tasks', 'Your own scripts as commands', 'Login with fingerprint, face or PIN', 'A shortcut for nearly everything', 'Pause flashcards you do not need for now'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
+      $('all').innerHTML = ['Search that forgives typing mistakes', 'Search by meaning, with a model on your server', 'Kanban boards', 'Voice notes, turned into text by an AI', 'Two notes side by side, and tabs', 'Templates and a daily note', 'Save web pages without the ads', 'Word and PowerPoint files to read and quote', 'Reminders on your phone, with quiet times', 'A focus timer and a daily goal', 'Plugins that can only do what you allow', 'Weekly review', 'Notes for meetings, with open tasks carried over', 'Spelling and grammar with your own LanguageTool', 'Issues from GitHub, GitLab and Forgejo', 'Mails that become notes or tasks', 'Your own scripts as commands', 'Login with fingerprint, face or PIN', 'Share notes and decks with your class, with a server of your own', 'Accounts for several people on one server', 'A shortcut for nearly everything', 'Pause flashcards you do not need for now'].map(x => `<li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${x}</li>`).join('')
       $('docker').textContent = `mkdir topaz\ncd topaz\ncurl -fLO ${REPO.replace('github.com', 'raw.githubusercontent.com')}/main/examples/compose.yaml\ndocker compose up -d --wait\ndocker compose logs topaz`
       for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
         try {await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Copied'} catch {b.textContent = 'Select the text to copy it'}

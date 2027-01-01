@@ -1,6 +1,6 @@
 import { GalleryVerticalEnd, PenLine, Search, Settings } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { phoneApp } from './desktop.ts'
+import { alone } from './desktop.ts'
 import { t } from './i18n.ts'
 import { isPhone } from './screen.ts'
 import { Packs } from './settings/AreasPart.tsx'
@@ -36,7 +36,7 @@ export function Welcome({ onClose, onRestore, onExample, empty }: { onClose: () 
           <h3>{t`What do you use Topaz for?`}</h3>
           <p className="muted">{t`Topaz then shows only what you need. You can change that at any time.`}</p>
           <Packs onChosen={() => setChosen(true)} />
-          <div className="actions">{phoneApp && <button onClick={() => { onRestore(); ref.current!.close() }}>{t`Bring back from ZIP…`}</button>}<button onClick={() => ref.current!.close()}>{t`Skip`}</button></div>
+          <div className="actions">{alone && <button onClick={() => { onRestore(); ref.current!.close() }}>{t`Bring back from ZIP…`}</button>}<button onClick={() => ref.current!.close()}>{t`Skip`}</button></div>
         </>
       ) : (
         <>
