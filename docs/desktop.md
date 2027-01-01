@@ -17,7 +17,8 @@ For one computer, without a server, an account or Docker. Your notes are plain f
 
 Windows and macOS warn about programs whose maker has not paid for a certificate. Topaz has none. Only go on if you downloaded the file from the page above.
 
-- **Windows:** at “Windows protected your PC”, click **More info**, then **Run anyway**.
+- **Windows:** at “Windows protected your PC”, click **More info**, then **Run anyway**. If Windows 11 blocks Topaz without such a button, its **Smart App Control** is on. It allows
+  no exceptions for single programs.
 - **Mac:** open the `.dmg` and drag Topaz into **Applications**. Start it, and close the warning. Then open **System Settings → Privacy & Security**, scroll down and
   click **Open Anyway**. This is needed once for each new version.
 - **Linux, `.AppImage`:** allow it to run first: right mouse button → **Properties** → executable, or `chmod +x Topaz-Linux.AppImage`. On Ubuntu, take the `.deb`.
