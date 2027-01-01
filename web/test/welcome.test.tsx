@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Packs } from '../src/settings/AreasPart.tsx'
 import { Welcome } from '../src/Welcome.tsx'
 
 let root: Root
@@ -41,4 +42,12 @@ it('offers no example without flashcards', async () => {
   await show(true, null)
   await press(/^School/)
   expect(box()).toBeNull()
+})
+it('recommends school and studies first, and only here', async () => {
+  await show(true)
+  const packs = [...document.querySelectorAll('.packs button')].map(b => b.textContent!)
+  expect(packs[0]).toMatch(/^School and studies.*Recommended/)
+  expect(packs.filter(x => x.includes('Recommended'))).toHaveLength(1)
+  await act(async () => root.render(<Packs />))
+  expect(document.body.textContent).not.toContain('Recommended')
 })

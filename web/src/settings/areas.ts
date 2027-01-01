@@ -16,9 +16,9 @@ export const AREAS: Record<Area, [name: string, about: string]> = {
 }
 export const ALL_AREAS = Object.keys(AREAS) as Area[]
 /** Ready-made choices, with what they switch off. */
-export const PACKS: { name: string; about: string; off: Area[]; simple?: true }[] = [
+export const PACKS: { name: string; about: string; off: Area[]; simple?: true; /** Marked for those who start. */ recommended?: true }[] = [
+  { name: t`School and studies`, about: t`Flashcards, exams and notes for lessons`, off: ['meetings', 'runbooks', 'upkeep', 'issues', 'mail', 'tools'], recommended: true },
   { name: t`Simple`, about: t`Only notes, flashcards and your calendar, with few buttons`, off: ['issues', 'mail', 'runbooks'], simple: true },
-  { name: t`School and studies`, about: t`Flashcards, exams and notes for lessons`, off: ['meetings', 'runbooks', 'upkeep', 'issues', 'mail', 'tools'] },
   { name: t`IT and work`, about: t`Runbooks, expiry dates, meetings and issues`, off: ['cards', 'learn'] },
   { name: t`Everything`, about: t`All of it, to look around`, off: [] },
 ]
