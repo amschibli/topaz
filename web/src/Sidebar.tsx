@@ -1,5 +1,5 @@
 import { t } from './i18n.ts'
-import { Image, Bookmark, BookmarkX, CalendarPlus, Combine, CopyCheck, Ellipsis, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, Settings, SlidersHorizontal, Tag, Trash2, Upload } from 'lucide-react'
+import { Image, Bookmark, BookmarkX, CalendarPlus, Combine, CopyCheck, Ellipsis, FilePlus2, FolderInput, FolderPlus, Pin, RefreshCw, Search, SlidersHorizontal, Tag, Trash2, Upload } from 'lucide-react'
 import { useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { ContextMenu, menuAt, type MenuAt } from './ContextMenu.tsx'
 import { allFolders, type FileActions } from './files.ts'
@@ -45,7 +45,6 @@ interface Props {
   /** Null if the user has switched it off. */
   onGraph: (() => void) | null
   onScratch: () => void
-  onSettings: () => void
   onSync: () => void
   /** Shows what was deleted, to bring it back. */
   onDeleted: () => void
@@ -170,7 +169,6 @@ export function Sidebar(p: Props) {
             // On a PC these are at the left.
             ...(isPhone() ? [...(isShown(settings.get(), 'scratch') ? [{ name: t`Scratchpad`, run: p.onScratch }] : []), ...(p.onGraph ? [{ name: t`Graph`, run: p.onGraph }] : [])] : []),
           ]))}><Ellipsis /></button>
-          <button className="icon phone-only" onClick={p.onSettings} aria-label={t`Settings`}><Settings /></button>
         </div>
         {!searching && !simple && (
           <div className="tabs" role="group" aria-label={t`Browse by`}>

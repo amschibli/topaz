@@ -4370,7 +4370,8 @@ The disk is small.
   })
   await step('log out removes the local copy', async () => {
     await page.getByRole('button', { name: 'Back to all notes' }).tap()
-    await page.getByRole('button', { name: 'Settings' }).tap()
+    await rail('Home').tap()
+    await page.locator('.home').getByRole('button', { name: 'Settings' }).tap()
     await shot('phone-settings')
     await page.locator('.settings-list').getByRole('button', { name: 'Account' }).tap()
     await page.getByRole('button', { name: 'Log out', exact: true }).tap()

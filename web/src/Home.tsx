@@ -1,5 +1,5 @@
 import { locale, t } from './i18n.ts'
-import { CalendarX, SquareTerminal, CalendarPlus, ClipboardCheck, FileText, GraduationCap, Hourglass, ListChecks, NotebookPen, Pin } from 'lucide-react'
+import { CalendarX, SquareTerminal, CalendarPlus, ClipboardCheck, FileText, GraduationCap, Hourglass, ListChecks, NotebookPen, Pin, Settings } from 'lucide-react'
 import { lazy, Suspense, type ComponentProps } from 'react'
 import { QuickNote } from './QuickNote.tsx'
 import { folderOf, nameOf } from './links.ts'
@@ -31,6 +31,7 @@ interface Props {
   onReview: () => void
   /** Opens the settings of the daily goal. */
   onGoal: () => void
+  onSettings: () => void
   tasks: Groups
   due: number
   /** Cards that are due or new. Null while that is not known. */
@@ -78,6 +79,8 @@ export function Home(p: Props) {
       <div className="home-page">
         <header>
           <h1>{DAY.format(new Date())}</h1>
+          {/* On a PC it is at the left. */}
+          <button className="icon phone-only" onClick={p.onSettings} aria-label={t`Settings`}><Settings /></button>
           <button onClick={p.onToday}><CalendarPlus />{t`Today's note`}</button>
         </header>
         {shown('quick') && <QuickNote {...p.capture} />}
