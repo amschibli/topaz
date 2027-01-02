@@ -355,7 +355,6 @@ try {
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 40, bottom: 20 } })
     await page.goto(address + '/#home')
     await page.reload()
-    await page.getByRole('button', { name: 'Notizen', exact: true }).click()
     await page.getByRole('button', { name: 'Einstellungen' }).first().click()
     await page.getByRole('button', { name: 'Synchronisation', exact: true }).click()
     const heading = page.locator('.settings-body h2')
