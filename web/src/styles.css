@@ -125,7 +125,7 @@ aside header { padding: 12px 12px 6px 6px; display: grid; grid-template-columns:
 aside .new { display: flex; gap: 2px; }
 aside .new button:has(span) { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .933rem; white-space: nowrap; }
 aside .new button > span { overflow: hidden; text-overflow: ellipsis; }
-aside .new button:not(:has(span), .phone-only) { flex: none; margin-left: auto; }
+aside .new button:not(:has(span)) { flex: none; margin-left: auto; }
 /* Cut-off words help nobody. The names are still there as tooltips. */
 aside .new { container: new-row / inline-size; }
 @container new-row (max-width: 18rem) { aside .new button:has(span) { gap: 4px; padding-inline: 2px; } }
@@ -983,7 +983,8 @@ dialog form.password, dialog form.ai-provider { max-width: 420px; gap: 14px; jus
   .home-page { padding: 8px 16px 32px; }
   .history-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .history-body > ul { max-height: 150px; }
-  .home h1 { font-size: 1.667rem; }
+  /* The button for the settings stays beside the day, and today's note goes below. */
+  .home h1 { flex: 1 0 calc(100% - 60px); width: 0; font-size: 1.667rem; }
   .reading { padding: 10px 16px 30vh; }
   .palette { margin-top: 12px; }
   /* In the app, the clock lies above the page. */

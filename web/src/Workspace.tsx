@@ -1104,7 +1104,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
         onOpen={open} onCreate={askNew} onNewNote={newNote} onNewFolder={() => newFolder()} onReplace={setReplacing} files={fileActions} pins={pins} searches={prefs.searches}
         onSaveSearch={saveSearch} onForgetSearch={query => settings.set('searches', prefs.searches.filter(x => x.query !== query))}
         query={query} onQuery={setQuery} onRenameTag={askRenameTag} onToday={() => void openToday()}
-        onGraph={on('graph') ? go('#graph') : null} onScratch={() => void toggleScratch()} onSettings={() => setSettingsAt('')} onSync={() => void vault.sync()} onDeleted={() => setDeletedOpen(true)} />
+        onGraph={on('graph') ? go('#graph') : null} onScratch={() => void toggleScratch()} onSync={() => void vault.sync()} onDeleted={() => setDeletedOpen(true)} />
       <main>
         {(tabs.current.tabs.length > 1 || halves.length > 1) && !phone && <TabBar open={tabs.current} shown={shown} onOpen={open} onClose={closeTab} onMove={(path, to) => setTabs(o => moved(o, path, to))} onNew={() => setPalette('tab')} />}
         <header className="note-bar">
@@ -1311,7 +1311,7 @@ function Notes({ vault, username, address, dbName, onLogout, onChangeVault }: Pr
             <Calendar expiries={expiries} vault={vault} dbName={dbName} settings={vaultSettings} tasks={tasks} onDaily={d => void openToday(d)} onTick={tick} onOpenTask={openTask} onLesson={o => void openLesson(o)} onPlan={setPlanning} onNotice={setNotice} />
         )}
         {hashPath && !shown && <p className="empty muted">{vault.notes.size ? t`There is no note “${nameOf(hashPath)}” here.` : t`Loading notes…`}</p>}
-        {home && <Home onGoal={() => setSettingsAt('cards')} onSnippets={anySnippets ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} hasCards={!!allCards?.total} focus={focusToday} pins={pins} recent={recent} runs={runs} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: has('draw') ? draw : undefined, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
+        {home && <Home onGoal={() => setSettingsAt('cards')} onSettings={() => setSettingsAt('')} onSnippets={anySnippets ? () => setSnippets(true) : null} checks={checks.length} expiring={expiring} dbName={dbName} vault={vault} onLesson={o => void openLesson(o)} day={day} tasks={tasks} due={due} left={allCards && allCards.due + allCards.fresh} hasCards={!!allCards?.total} focus={focusToday} pins={pins} recent={recent} runs={runs} capture={{ draft, onRecord: Recorder.possible() ? record : undefined, onDraw: has('draw') ? draw : undefined, into: capturePath ? t`“${nameOf(capturePath + '.md')}”` : t`today’s note`, onSave: capture, onPickNote: run => setPicking({ title: t`Save to a note`, paths: [...vault.notes.keys()], run }) }}
           lessons={{ notes: toRepeat(lessonsToday, formatDate(new Date(), 'HH:mm')), onAsk: paths => askAi(repeatLessons(paths)), onCards: path => setDrafting({ path }), onOpen: path => open(path) }} onPlan={setPlanning} onReview={() => setReviewing(true)}
           onOpen={path => open(path)} onTick={tick} onOpenTask={openTask} onToday={() => void openToday()} />}
         </Crash>
